@@ -457,13 +457,13 @@ class MainActivity : ComponentActivity() {
             }
             webView = WebView(this)
             browserEngineAvailable = true
-            controls.addView(webView, LinearLayout.LayoutParams(
+            root.addView(webView, LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 0.58f
             ))
         } catch (_: RuntimeException) {
             browserEngineAvailable = false
             statusText.text = engineUnavailableMessage
-            controls.addView(browserUnavailableView(engineUnavailableMessage), LinearLayout.LayoutParams(
+            root.addView(browserUnavailableView(engineUnavailableMessage), LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 0.58f
             ))
         }
