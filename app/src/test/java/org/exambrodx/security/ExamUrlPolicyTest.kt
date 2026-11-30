@@ -50,4 +50,26 @@ class ExamUrlPolicyTest {
         assertNull(ExamUrlPolicy.parseAllowedHost("exam.example."))
         assertNull(ExamUrlPolicy.parseAllowedHost("bücher.example"))
     }
+
+    @Test fun rejectsDnsLabelsOutsideAsciiHostnameSyntax() {
+        val invalidHosts = listOf(
+            "-exam.example",
+            "exam-.example",
+            "exam..example",
+            "exam.example#fragment",
+            "exam.example?query"
+        )
+        invalidHosts.forEach { candidate ->
+            assertNull("Expected invalid hostname to be rejected: $candidate", ExamUrlPolicy.parseAllowedHost(candidate))
+        }
+    }
+
+    @Test fun rejectsDnsNamesBeyondLabelAndTotalLengthLimits() {
+        assertNull(ExamUrlPolicy.parseAllowedHost("a".repeat(64) + ".example"))
+        assertNull(ExamUrlPolicy.parseAllowedHost((1..4).joinToString(".") { "a".repeat(63) }))
+    }
+
+    @Test fun acceptsCaseInsensitiveHostnameAndNormalizesIt() {
+        assertEquals("exam.example", ExamUrlPolicy.parseAllowedHost(" EXAM.EXAMPLE "))
+    }
 }
