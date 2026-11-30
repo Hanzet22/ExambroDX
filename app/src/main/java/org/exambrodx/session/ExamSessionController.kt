@@ -1,6 +1,6 @@
 package org.exambrodx.session
 
-import java.util.Locale
+import org.exambrodx.security.ExamUrlPolicy
 
 enum class ExamSessionPhase {
     IDLE,
@@ -28,8 +28,8 @@ class ExamSessionController {
         get() = phase == ExamSessionPhase.ACTIVE
 
     fun start(exactHost: String): Boolean {
-        val host = exactHost.trim().lowercase(Locale.ROOT)
-        if (host.isEmpty() || phase != ExamSessionPhase.IDLE) return false
+        val host = ExamUrlPolicy.parseAllowedHost(exactHost) ?: return false
+        if (phase != ExamSessionPhase.IDLE) return false
         snapshot = ExamSessionSnapshot(ExamSessionPhase.ACTIVE, host)
         return true
     }
