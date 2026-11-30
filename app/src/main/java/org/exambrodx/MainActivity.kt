@@ -138,6 +138,8 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState.getBoolean(STATE_SESSION_CLEARING)) {
             isEndingSession = true
             addressBar.isEnabled = false
+            // Preserve exam-window protection while a recreated Activity resumes cleanup.
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
             sessionStateText.text = "Session: ended — clearing website data"
             statusText.text = "Resuming exam-session data cleanup."
             clearWebsiteData {
