@@ -1,5 +1,7 @@
+import builtins
 import json
 import unittest
+from unittest.mock import patch
 
 import exambrodx_animation as animation
 
@@ -17,6 +19,21 @@ class AnimationRuntimeTests(unittest.TestCase):
         self.assertEqual(info["numpy"], "2.3.2")
         self.assertEqual(info["scipy"], "1.16.1")
         self.assertEqual(info["pillow"], "13.0.0")
+
+    def test_native_dependency_info_allows_scipy_to_be_deferred(self):
+        original_import = builtins.__import__
+
+        def import_without_scipy(name, *args, **kwargs):
+            if name == "scipy":
+                raise ModuleNotFoundError("No module named 'scipy'", name="scipy")
+            return original_import(name, *args, **kwargs)
+
+        with patch("builtins.__import__", side_effect=import_without_scipy):
+            info = json.loads(animation.native_dependency_info())
+
+        self.assertEqual(info["scipy"], "not-installed")
+        self.assertTrue(info["numpy"])
+        self.assertTrue(info["pillow"])
 
     def test_intro_plan_is_declarative_and_bounded(self):
         plan = json.loads(animation.create_intro_plan("ExambroDX"))
