@@ -17,6 +17,18 @@ class ExamUrlPolicyTest {
         assertNull(ExamUrlPolicy.parseInitialUrl("javascript:alert(1)"))
     }
 
+    @Test fun rejectsMalformedDnsLabelsBeforeInitialNavigation() {
+        val invalidUrls = listOf(
+            "https://-exam.example/",
+            "https://exam-.example/",
+            "https://exam..example/",
+            "https://a".plus("a".repeat(63)).plus(".example/")
+        )
+        invalidUrls.forEach { candidate ->
+            assertNull("Expected malformed host to be rejected: $candidate", ExamUrlPolicy.parseInitialUrl(candidate))
+        }
+    }
+
     @Test fun rejectsUserInfoAndNonDefaultPorts() {
         assertNull(ExamUrlPolicy.parseInitialUrl("https://user:pass@exam.example/"))
         assertNull(ExamUrlPolicy.parseInitialUrl("https://@exam.example/"))
