@@ -398,11 +398,14 @@ class MainActivity : ComponentActivity() {
         if (!examSessionController.end()) return
         webView.stopLoading()
         webView.loadData("", "text/html", "UTF-8")
-        addressBar.isEnabled = true
+        addressBar.isEnabled = false
         examOrigin = null
-        sessionStateText.text = "Session: ended"
+        sessionStateText.text = "Session: ended — clearing website data"
         statusText.text = "Exam session ended. Clearing website data."
-        clearWebsiteData()
+        clearWebsiteData {
+            addressBar.isEnabled = true
+            sessionStateText.text = "Session: ended"
+        }
     }
 
     private fun confirmClearWebsiteData() {
@@ -417,7 +420,7 @@ class MainActivity : ComponentActivity() {
             .show()
     }
 
-    private fun clearWebsiteData() {
+    private fun clearWebsiteData(onComplete: (() -> Unit)? = null) {
         webView.stopLoading()
         webView.clearCache(true)
         webView.clearHistory()
@@ -429,6 +432,7 @@ class MainActivity : ComponentActivity() {
             runOnUiThread {
                 statusText.text = "Website data cleared. Allowed hosts were kept."
                 Toast.makeText(this, "Website data cleared.", Toast.LENGTH_SHORT).show()
+                onComplete?.invoke()
             }
         }
     }
