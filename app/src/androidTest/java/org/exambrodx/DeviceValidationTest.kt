@@ -46,7 +46,7 @@ class DeviceValidationTest {
                 assertFalse(settings.allowUniversalAccessFromFileURLs)
                 assertTrue(settings.mixedContentMode == android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW)
                 assertFalse(settings.javaScriptCanOpenWindowsAutomatically)
-                assertFalse(settings.supportMultipleWindows)
+                assertFalse(settings.supportMultipleWindows())
                 assertTrue(settings.javaScriptEnabled)
                 assertTrue(settings.domStorageEnabled)
             }
