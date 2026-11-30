@@ -6,9 +6,44 @@ pub struct HttpsTarget {
     pub port: u16,
 }
 
+fn raw_authority(raw: &str) -> Option<&str> {
+    let (_, remainder) = raw.trim().split_once("://")?;
+    Some(
+        remainder
+            .split(|character| {
+                character == '/' || character == '?' || character == '#'
+                    || character as u32 == 92
+            })
+            .next()
+            .unwrap_or_default(),
+    )
+}
+
+fn authority_contains_userinfo(raw: &str) -> bool {
+    raw_authority(raw).map_or(true, |authority| authority.contains('@'))
+}
+
+fn is_valid_ascii_domain(host: &str) -> bool {
+    !host.is_empty()
+        && host.len() <= 253
+        && !host.ends_with('.')
+        && host.split('.').all(|label| {
+            !label.is_empty()
+                && label.len() <= 63
+                && label.as_bytes().first().is_some_and(|byte| byte.is_ascii_alphanumeric())
+                && label.as_bytes().last().is_some_and(|byte| byte.is_ascii_alphanumeric())
+                && label.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+        })
+}
+
 /// Parse an HTTPS URL using the WHATWG URL parser.
-/// Credentials and non-default ports are rejected.
+/// Credentials, malformed DNS labels and non-default ports are rejected.
 pub fn parse_https_target(raw: &str) -> Option<HttpsTarget> {
+    if authority_contains_userinfo(raw)
+        || !raw_authority(raw).is_some_and(str::is_ascii)
+    {
+        return None;
+    }
     let parsed = Url::parse(raw.trim()).ok()?;
     if parsed.scheme() != "https" || !parsed.username().is_empty() || parsed.password().is_some() {
         return None;
@@ -17,13 +52,16 @@ pub fn parse_https_target(raw: &str) -> Option<HttpsTarget> {
         return None;
     }
     let host = match parsed.host()? {
-        Host::Domain(value) => value.to_ascii_lowercase(),
+        Host::Domain(value) => {
+            let normalized = value.to_ascii_lowercase();
+            if !is_valid_ascii_domain(&normalized) {
+                return None;
+            }
+            normalized
+        }
         Host::Ipv4(value) => value.to_string(),
         Host::Ipv6(value) => format!("[{value}]"),
     };
-    if host.is_empty() || host.ends_with('.') {
-        return None;
-    }
     Some(HttpsTarget { host, port: 443 })
 }
 
@@ -31,6 +69,7 @@ pub fn parse_https_target(raw: &str) -> Option<HttpsTarget> {
 pub fn normalize_allowed_host(raw: &str) -> Option<String> {
     let candidate = raw.trim();
     if candidate.is_empty()
+        || !candidate.is_ascii()
         || candidate.chars().any(|c| matches!(c, '/' | ':' | '@' | '?' | '#' | '*'))
         || candidate.chars().any(char::is_whitespace)
     {
@@ -47,13 +86,16 @@ pub fn normalize_allowed_host(raw: &str) -> Option<String> {
         return None;
     }
     let host = match parsed.host()? {
-        Host::Domain(value) => value.to_ascii_lowercase(),
+        Host::Domain(value) => {
+            let normalized = value.to_ascii_lowercase();
+            if !is_valid_ascii_domain(&normalized) {
+                return None;
+            }
+            normalized
+        }
         Host::Ipv4(value) => value.to_string(),
         Host::Ipv6(_) => return None,
     };
-    if host.ends_with('.') || host.split('.').any(|label| label.is_empty()) {
-        return None;
-    }
     Some(host)
 }
 
@@ -83,7 +125,12 @@ mod tests {
     fn rejects_http_credentials_and_non_default_ports() {
         assert!(parse_https_target("http://example.com").is_none());
         assert!(parse_https_target("https://user:pass@example.com").is_none());
+        assert!(parse_https_target("https://@example.com").is_none());
         assert!(parse_https_target("https://example.com:8443").is_none());
+        assert!(parse_https_target("https://bad_host.example").is_none());
+        assert!(parse_https_target("https://example.com.").is_none());
+        assert!(parse_https_target("https://bücher.example").is_none());
+        assert!(parse_https_target("https://xn--bcher-kva.example").is_some());
     }
 
     #[test]
@@ -92,6 +139,9 @@ mod tests {
         assert!(normalize_allowed_host("*.example.com").is_none());
         assert!(normalize_allowed_host("https://example.com/path").is_none());
         assert!(normalize_allowed_host("example.com:443").is_none());
+        assert!(normalize_allowed_host("bad_host.example").is_none());
+        assert!(normalize_allowed_host("..example.com").is_none());
+        assert!(normalize_allowed_host("bücher.example").is_none());
     }
 
     #[test]
@@ -100,9 +150,10 @@ mod tests {
         assert!(allows_main_frame_navigation("https://example.com/test", &allowed));
         assert!(!allows_main_frame_navigation("https://evil-example.com", &allowed));
         assert!(!allows_main_frame_navigation("https://sub.example.com", &allowed));
+        assert!(!allows_main_frame_navigation("https://example.com.", &allowed));
+        assert!(!allows_main_frame_navigation("https://@example.com", &allowed));
     }
 }
-
 
 /// Narrow JNI adapter. DNS and network resolution remain owned by Android.
 #[cfg(target_os = "android")]
