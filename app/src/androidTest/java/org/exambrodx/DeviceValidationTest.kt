@@ -108,6 +108,35 @@ class DeviceValidationTest {
     }
 
     @Test
+    fun activeExamSessionRestoresAfterActivityRecreation() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val root = activity.findViewById<ViewGroup>(android.R.id.content)
+                val address = requireNotNull(findEditText(root))
+                address.setText("https://exam.example")
+                requireButton(root, "Open").performClick()
+                requireButton(root, "Start exam session").performClick()
+                assertFalse(address.isEnabled)
+            }
+
+            scenario.recreate()
+
+            scenario.onActivity { activity ->
+                val root = activity.findViewById<ViewGroup>(android.R.id.content)
+                val address = requireNotNull(findEditText(root))
+                val sessionState = requireNotNull(
+                    findByDescription(root, "Exam session state")
+                ) as TextView
+                val secureFlags = activity.window.attributes.flags
+
+                assertTrue(sessionState.text.toString().contains("active"))
+                assertFalse(address.isEnabled)
+                assertTrue((secureFlags and WindowManager.LayoutParams.FLAG_SECURE) != 0)
+            }
+        }
+    }
+
+    @Test
     fun nativePolicyOrKotlinFallbackEnforcesExactHostRules() {
         // On an ARM64 device the JNI library should load. Other emulator ABIs
         // may exercise the documented Kotlin fallback instead.
