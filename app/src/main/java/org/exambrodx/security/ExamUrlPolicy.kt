@@ -36,7 +36,10 @@ object ExamUrlPolicy {
     fun allowsMainFrameNavigation(raw: String, allowedHosts: Set<String>): Boolean {
         val uri = parseHttpsUri(raw) ?: return false
         val host = uri.host?.lowercase(Locale.ROOT) ?: return false
-        return host in allowedHosts
+        return allowedHosts
+            .asSequence()
+            .mapNotNull(::parseAllowedHost)
+            .any { it == host }
     }
 
     private fun parseHttpsUri(raw: String): URI? {
@@ -46,6 +49,7 @@ object ExamUrlPolicy {
             if (!uri.scheme.equals("https", ignoreCase = true)) return null
             if (uri.rawUserInfo != null || uri.host.isNullOrBlank()) return null
             if (uri.port != -1 && uri.port != 443) return null
+            if (uri.host.endsWith('.')) return null
             uri
         } catch (_: Exception) {
             null
