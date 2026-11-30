@@ -38,3 +38,8 @@ On every run, test and lint reports are uploaded when present. A successful buil
 - It does not claim physical-device validation or complete exam-site compatibility.
 - Native Rust, C++, and Go compilation will be added to CI when those modules have real build targets and integration points.
 - A failed CI run is diagnostic input. Development can continue while the underlying issue is investigated and corrected.
+
+
+## SDK setup correction
+
+The v3 \`android-actions/setup-android\` action defaults to requesting the legacy SDK package \`tools\`. Google no longer serves that package. This repository overrides the action input to install \`platform-tools\` only, then explicitly installs \`platforms;android-36\` and \`build-tools;36.0.0\`.

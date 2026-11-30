@@ -64,9 +64,10 @@ A local package only. It must not open a listening network service. Use gomobile
 - Validate every top-level navigation and handle redirects deliberately.
 - Keep JavaScript enabled only because modern exam sites require it; do not equate JavaScript support with a native bridge.
 - Do not enable file access from arbitrary local paths.
-- Use Android's document picker for user-selected files.
+- Use Android's system document picker for user-selected attachments; pass only user-granted content URIs to WebView.
 - Mediate camera/microphone permission requests through native UI and deny by default.
 - Handle downloads through an explicit policy and user-visible action.
+- Provide a confirmation-gated local website-data clearing action.
 - Clear WebView cookies, cache, and site data through a documented local control.
 
 ## 5. Focus mode

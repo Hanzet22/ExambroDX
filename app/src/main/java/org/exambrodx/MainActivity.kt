@@ -169,7 +169,7 @@ class MainActivity : Activity() {
             override fun onShowFileChooser(
                 webView: WebView?,
                 filePathCallback: ValueCallback<Array<Uri>>,
-                fileChooserParams: FileChooserParams
+                fileChooserParams: WebChromeClient.FileChooserParams
             ): Boolean {
                 pendingFileCallback?.onReceiveValue(null)
                 pendingFileCallback = filePathCallback
@@ -183,7 +183,35 @@ class MainActivity : Activity() {
         val acceptedTypes = params.acceptTypes
             .flatMap { it.split(",") }
             .map { it.trim() }
-            .filter { it.matches(Regex("[A-Za-z0-9!#    private fun openAddress() {
+            .filter { it.matches(Regex("[A-Za-z0-9!#    private fun confirmClearWebsiteData() {
+        AlertDialog.Builder(this)
+            .setTitle("Clear website data?")
+            .setMessage(
+                "This removes WebView cookies, cached files, form data, site storage, and session history. " +
+                    "You may be signed out of exam websites. Your locally saved allowed-host list will remain."
+            )
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Clear data") { _, _ -> clearWebsiteData() }
+            .show()
+    }
+
+    private fun clearWebsiteData() {
+        webView.stopLoading()
+        webView.clearCache(true)
+        webView.clearHistory()
+        webView.clearFormData()
+        webView.clearSslPreferences()
+        WebStorage.getInstance().deleteAllData()
+        CookieManager.getInstance().removeAllCookies {
+            CookieManager.getInstance().flush()
+            runOnUiThread {
+                statusText.text = "Website data cleared. Allowed hosts were kept."
+                Toast.makeText(this, "Website data cleared.", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun openAddress() {
 ^_.+-]+/[A-Za-z0-9!#    private fun openAddress() {
 ^_.+*-]+")) }
             .distinct()

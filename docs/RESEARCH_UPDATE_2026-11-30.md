@@ -75,3 +75,34 @@ The Android source now includes a native browser screen, a Java WebView settings
 The exact-host allowlist is local and explicit. It currently governs top-level navigation; subresource requests are handled by WebView and the remote exam page. This is not a complete browser sandbox or an anti-cheat guarantee.
 
 CI/CD can catch build and regression issues, but implementation and manual device validation continue independently of pipeline status.
+
+
+## CI failure diagnosis
+
+The first Android CI run failed before Gradle was installed or any tests ran. The Android SDK setup action attempted to install the removed legacy SDK package \`tools\`, producing \`Failed to find package 'tools'\`. The workflow now requests only \`platform-tools\` from the setup action and explicitly installs \`platforms;android-36\` and \`build-tools;36.0.0\` with \`sdkmanager\`. This is an environment setup failure, not an application source failure.
+
+## File chooser and local website-data controls
+
+The native WebView host now mediates page-requested file selection through Android's system document picker. Only user-selected \`content://\` URIs are returned to the WebView callback. No broad storage permission is added, and camera capture is not implicitly granted.
+
+A confirmation-gated **Clear website data** action removes WebView cookies, cache, history, form data, SSL preferences, and Web Storage. It retains ExambroDX's locally stored exact-host allowlist. Users are warned this may sign them out of external exam sites.
+
+## Evidence and implementation implications
+
+- Android's WebView security guidance recommends disabling local file access for untrusted web content. ExambroDX keeps file/content access disabled and uses the Android document picker for explicit user selection.
+- Android security guidance warns against privileged JavaScript interfaces for untrusted pages and recommends HTTPS plus scheme/host validation. ExambroDX exposes no JavaScript-to-native bridge.
+- An empirical MOOC study involving 765 learners reported associations between screen-reader/caption use and assessment performance in its specific course setting. This is not causal evidence and is not a direct test of exam-browser software; it supports testing assistive-technology compatibility rather than assuming it.
+- A 2024 systematic review of digital accessibility research found uneven attention across disability groups. ExambroDX should validate TalkBack, captions where media is rendered, keyboard/focus behavior, text scaling, and clear error/status announcements rather than treating a single automated score as sufficient.
+
+## Additional sources
+
+- Android WebView unsafe file inclusion: https://developer.android.com/privacy-and-security/risks/webview-unsafe-file-inclusion
+- Android WebView native bridges: https://developer.android.com/privacy-and-security/risks/insecure-webview-native-bridges
+- Android WebView management and Safe Browsing: https://developer.android.com/develop/ui/views/layout/webapps/managing-webview
+- Android document picker: https://developer.android.com/training/data-storage/shared/documents-files
+- Android SDK setup action: https://github.com/android-actions/setup-android
+- Rodriguez-Ascaso et al. (2024): https://doi.org/10.1371/journal.pone.0299090
+- Chemnad & Othman (2024): https://doi.org/10.3389/frai.2024.1349668
+- Almeida et al. (2020): https://doi.org/10.3233/WOR-203085
+
+These papers do not validate ExambroDX itself; their methods and populations constrain how their findings should be applied.
