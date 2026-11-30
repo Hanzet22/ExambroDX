@@ -29,6 +29,7 @@ class DeviceValidationTest {
                 assertNotNull(findByDescription(root, "Android system DNS and Private DNS status"))
                 assertNotNull(findByDescription(root, "Exam session state"))
                 requireButton(root, "Stop")
+                requireButton(root, "Enter focus mode")
             }
         }
     }
@@ -49,6 +50,26 @@ class DeviceValidationTest {
 
                 assertTrue(browserStatus.text.toString().contains("loading stopped"))
                 assertTrue(sessionState.text.toString().contains("idle"))
+            }
+        }
+    }
+
+    @Test
+    fun focusedFullscreenModeCanBeEnteredAndExited() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val root = activity.findViewById<ViewGroup>(android.R.id.content)
+                requireButton(root, "Enter focus mode").performClick()
+
+                val exitButton = requireButton(root, "Exit focus mode")
+                val browserStatus = requireNotNull(
+                    findByDescription(root, "Browser status")
+                ) as TextView
+                assertTrue(browserStatus.text.toString().contains("Focus mode enabled"))
+
+                exitButton.performClick()
+                requireButton(root, "Enter focus mode")
+                assertTrue(browserStatus.text.toString().contains("Focus mode disabled"))
             }
         }
     }
