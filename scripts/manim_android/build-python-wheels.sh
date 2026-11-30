@@ -12,10 +12,8 @@ SDISTS="$WORK/sdists"
 SOURCES="$WORK/sources"
 WHEELS="$WORK/wheelhouse"
 
-# cibuildwheel's Android environment sets PKG_CONFIG_LIBDIR to the temporary
-# cross-Python prefix. Keep that target-only search root, and add the vcpkg
-# target .pc files through PKG_CONFIG_PATH (higher priority, without replacing
-# cibuildwheel's cross-build search directories).
+# Add the vcpkg target .pc files without replacing cibuildwheel's Android
+# cross-Python pkg-config directory.
 export PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig:$PREFIX/share/pkgconfig"
 export ANDROID_API_LEVEL=31
 export CIBW_BUILD="cp313-android_arm64_v8a"
@@ -23,9 +21,12 @@ export CIBW_BUILD_FRONTEND=build
 export CIBW_TEST_SKIP="*"
 export CIBW_BUILD_VERBOSITY=1
 export CIBW_ENVIRONMENT="PKG_CONFIG_PATH=$PKG_CONFIG_PATH"
-# Fail early with a useful diagnostic if the target Cairo/Pango metadata is
-# not visible inside cibuildwheel's actual Android cross-build environment.
-export CIBW_BEFORE_BUILD="python \"$ROOT/scripts/manim_android/patch-python-pkgconfig.py\" && pkg-config --modversion cairo pangocairo && pkg-config --libs python-3.13"
+
+# cibuildwheel 3.1.3 prepares its Android Python prefix under /tmp, but its
+# before_build hook runs before Android's PKG_CONFIG_LIBDIR exports are applied.
+# Resolve that generated prefix explicitly so the patch and pkg-config checks
+# operate on the target Python metadata, not the host Python installation.
+export CIBW_BEFORE_BUILD="export PKG_CONFIG_LIBDIR=\"\$(find /tmp -type d -path '*/cp313-android_arm64_v8a/python/prefix/lib/pkgconfig' -print -quit)\" && test -n \"\$PKG_CONFIG_LIBDIR\" && python \"$ROOT/scripts/manim_android/patch-python-pkgconfig.py\" && pkg-config --modversion cairo pangocairo && pkg-config --libs python-3.13"
 
 mkdir -p "$SDISTS" "$SOURCES" "$WHEELS"
 # Download pinned source archives directly from PyPI. "pip download" may run
