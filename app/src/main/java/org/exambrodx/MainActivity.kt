@@ -397,7 +397,7 @@ class MainActivity : ComponentActivity() {
     private fun endExamSession() {
         if (!examSessionController.end()) return
         webView.stopLoading()
-        webView.loadUrl("about:blank")
+        webView.loadData("", "text/html", "UTF-8")
         addressBar.isEnabled = true
         examOrigin = null
         sessionStateText.text = "Session: ended"
