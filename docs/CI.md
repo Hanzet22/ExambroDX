@@ -44,7 +44,7 @@ On every run, test and lint reports are uploaded when present. The debug APK is 
 - It does not claim physical-device validation or complete exam-site compatibility.
 - Rust is compiled for `aarch64-linux-android` and packaged for `arm64-v8a`.
 - C++ and Go remain reserved modules and are not represented as implemented or tested features.
-- A failed CI run is diagnostic input. Development can continue while the underlying issue is investigated and corrected.
+- A failed CI run is diagnostic input. Development can continue while the underlying issue is investigated and corrected. New commits on the same branch no longer cancel an active validation run; GitHub may keep the newest pending run queued behind it.
 
 
 ## SDK setup correction
