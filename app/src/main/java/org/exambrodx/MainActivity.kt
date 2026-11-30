@@ -2,6 +2,9 @@ package org.exambrodx
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
 import android.graphics.Color
 import android.os.Bundle
 import android.text.InputType
@@ -9,7 +12,10 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
+import android.webkit.CookieManager
 import android.webkit.SafeBrowsingResponse
+import android.webkit.ValueCallback
+import android.webkit.WebStorage
 import android.webkit.SslErrorHandler
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -32,6 +38,7 @@ class MainActivity : Activity() {
     private lateinit var webView: WebView
     private var examOrigin: ExamOrigin? = null
     private var allowedHosts: Set<String> = emptySet()
+    private var pendingFileCallback: ValueCallback<Array<Uri>>? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -83,6 +90,7 @@ class MainActivity : Activity() {
         root.addView(actions, matchWrap())
 
         root.addView(actionButton("Allowed hosts") { editAllowedHosts() }, matchWrap())
+        root.addView(actionButton("Clear website data") { confirmClearWebsiteData() }, matchWrap())
 
         progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 100
@@ -157,6 +165,97 @@ class MainActivity : Activity() {
                 progressBar.visibility = if (newProgress in 1..99) View.VISIBLE else View.GONE
                 if (newProgress in 1..99) statusText.text = "Loading: " + newProgress + "%"
             }
+
+            override fun onShowFileChooser(
+                webView: WebView?,
+                filePathCallback: ValueCallback<Array<Uri>>,
+                fileChooserParams: FileChooserParams
+            ): Boolean {
+                pendingFileCallback?.onReceiveValue(null)
+                pendingFileCallback = filePathCallback
+                launchDocumentPicker(fileChooserParams)
+                return true
+            }
+        }
+    }
+
+    private fun launchDocumentPicker(params: WebChromeClient.FileChooserParams) {
+        val acceptedTypes = params.acceptTypes
+            .flatMap { it.split(",") }
+            .map { it.trim() }
+            .filter { it.matches(Regex("[A-Za-z0-9!#    private fun openAddress() {
+^_.+-]+/[A-Za-z0-9!#    private fun openAddress() {
+^_.+*-]+")) }
+            .distinct()
+            .toTypedArray()
+        val allowMultiple = params.mode == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE
+        val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = if (acceptedTypes.size == 1) acceptedTypes[0] else "*/*"
+            if (acceptedTypes.size > 1) putExtra(Intent.EXTRA_MIME_TYPES, acceptedTypes)
+            putExtra(Intent.EXTRA_ALLOW_MULTIPLE, allowMultiple)
+        }
+        try {
+            startActivityForResult(
+                Intent.createChooser(picker, "Choose exam attachment"),
+                FILE_CHOOSER_REQUEST
+            )
+        } catch (_: ActivityNotFoundException) {
+            pendingFileCallback?.onReceiveValue(null)
+            pendingFileCallback = null
+            statusText.text = "No compatible document picker is available."
+        }
+    }
+
+    @Deprecated("Required for the platform document-picker result on this Activity base class.")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != FILE_CHOOSER_REQUEST) return
+        val selectedUris = if (resultCode == RESULT_OK && data != null) {
+            val candidates = buildList {
+                data.clipData?.let { clip ->
+                    for (index in 0 until clip.itemCount) add(clip.getItemAt(index).uri)
+                } ?: data.data?.let(::add)
+            }
+            candidates.filter { it.scheme == "content" }
+                .distinct()
+                .toTypedArray()
+                .takeIf { it.isNotEmpty() }
+        } else null
+        pendingFileCallback?.onReceiveValue(selectedUris)
+        pendingFileCallback = null
+        statusText.text = if (selectedUris == null) {
+            "File selection cancelled."
+        } else {
+            "Selected " + selectedUris.size + " attachment(s)."
+        }
+    }
+
+    private fun confirmClearWebsiteData() {
+        AlertDialog.Builder(this)
+            .setTitle("Clear website data?")
+            .setMessage(
+                "This removes WebView cookies, cached files, form data, site storage, and session history. " +
+                    "You may be signed out of exam websites. Your locally saved allowed-host list will remain."
+            )
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Clear data") { _, _ -> clearWebsiteData() }
+            .show()
+    }
+
+    private fun clearWebsiteData() {
+        webView.stopLoading()
+        webView.clearCache(true)
+        webView.clearHistory()
+        webView.clearFormData()
+        webView.clearSslPreferences()
+        WebStorage.getInstance().deleteAllData()
+        CookieManager.getInstance().removeAllCookies {
+            CookieManager.getInstance().flush()
+            runOnUiThread {
+                statusText.text = "Website data cleared. Allowed hosts were kept."
+                Toast.makeText(this, "Website data cleared.", Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
@@ -213,6 +312,7 @@ class MainActivity : Activity() {
             text = label
             textSize = 12f
             minHeight = dp(48)
+            contentDescription = label
             setOnClickListener { action() }
         }
 
@@ -234,6 +334,8 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        pendingFileCallback?.onReceiveValue(null)
+        pendingFileCallback = null
         if (::webView.isInitialized) {
             webView.stopLoading()
             webView.webChromeClient = null
@@ -247,5 +349,6 @@ class MainActivity : Activity() {
     companion object {
         private const val PREFERENCES = "exambrodx_local_preferences"
         private const val ALLOWED_HOSTS_KEY = "allowed_exact_https_hosts"
+        private const val FILE_CHOOSER_REQUEST = 4102
     }
 }
