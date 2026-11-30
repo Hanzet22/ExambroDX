@@ -13,7 +13,7 @@ ExambroDX reports a small set of Android-owned environment signals that help the
 |---|---:|---|---|
 | Secure window | 31 | Applies FLAG_SECURE only while an exam session is active | Blocks ordinary screenshots and non-secure display capture, but cannot stop an external camera or guarantee every vendor capture path is blocked |
 | Screen-recording visibility | 35 | Uses DETECT_SCREEN_RECORDING and WindowManager.addScreenRecordingCallback while an exam session is active | Reports whether ExambroDX is visible in a system screen recording; does not identify the recorder, cover every capture path, or prove that recording is absent |
-| Lock-task mode | 31 | Reads ActivityManager.lockTaskModeState and distinguishes standard mode, user screen pinning, and managed lock-task mode | Does not provision or activate kiosk mode; managed lock task requires DPC/device-owner setup |
+| Lock-task mode | 31 | Reads ActivityManager.lockTaskModeState: 0 standard, 1 managed lock task, 2 user screen pinning | Does not provision or activate kiosk mode; managed lock task requires DPC/device-owner setup |
 
 ## Why the Android 14 screenshot callback is not used
 

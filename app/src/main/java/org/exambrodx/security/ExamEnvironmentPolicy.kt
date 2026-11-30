@@ -1,14 +1,16 @@
 package org.exambrodx.security
 
+import android.app.ActivityManager
+
 /**
  * Human-readable descriptions of Android-owned exam environment signals.
  * These values are informational; they are not a cheating or device-integrity verdict.
  */
 object ExamEnvironmentPolicy {
     fun lockTaskModeLabel(androidState: Int): String = when (androidState) {
-        0 -> "standard (not pinned)"
-        1 -> "screen pinned (user can exit)"
-        2 -> "managed lock task (DPC-controlled)"
+        ActivityManager.LOCK_TASK_MODE_NONE -> "standard (not pinned)"
+        ActivityManager.LOCK_TASK_MODE_LOCKED -> "managed lock task (DPC-controlled)"
+        ActivityManager.LOCK_TASK_MODE_PINNED -> "screen pinned (user can exit)"
         else -> "unknown Android lock-task state"
     }
 

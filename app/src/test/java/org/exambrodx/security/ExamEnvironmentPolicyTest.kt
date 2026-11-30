@@ -7,8 +7,8 @@ class ExamEnvironmentPolicyTest {
     @Test
     fun distinguishesStandardPinnedAndManagedLockTaskModes() {
         assertEquals("standard (not pinned)", ExamEnvironmentPolicy.lockTaskModeLabel(0))
-        assertEquals("screen pinned (user can exit)", ExamEnvironmentPolicy.lockTaskModeLabel(1))
-        assertEquals("managed lock task (DPC-controlled)", ExamEnvironmentPolicy.lockTaskModeLabel(2))
+        assertEquals("managed lock task (DPC-controlled)", ExamEnvironmentPolicy.lockTaskModeLabel(1))
+        assertEquals("screen pinned (user can exit)", ExamEnvironmentPolicy.lockTaskModeLabel(2))
     }
 
     @Test
