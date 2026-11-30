@@ -16,6 +16,8 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.view.WindowInsets
+import android.view.WindowInsetsController
 import android.view.inputmethod.EditorInfo
 import android.webkit.CookieManager
 import android.webkit.DownloadListener
@@ -52,6 +54,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var dnsStatusText: TextView
     private lateinit var sessionStateText: TextView
     private lateinit var environmentStatusText: TextView
+    private lateinit var focusModeButton: Button
+    private var focusModeEnabled = false
     private var screenRecordingCallbackRegistered = false
     private var screenRecordingState: Int? = null
     private var screenRecordingDetectionFailed = false
@@ -109,6 +113,9 @@ class MainActivity : ComponentActivity() {
         connectivityManager = getSystemService(ConnectivityManager::class.java)
         refreshDnsStatus()
         restoreSavedSessionState(savedInstanceState)
+        if (savedInstanceState?.getBoolean(STATE_FOCUS_MODE) == true) {
+            setFocusedFullscreen(true, updateStatus = false)
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -121,6 +128,7 @@ class MainActivity : ComponentActivity() {
         if (isEndingSession) {
             outState.putBoolean(STATE_SESSION_CLEARING, true)
         }
+        outState.putBoolean(STATE_FOCUS_MODE, focusModeEnabled)
     }
 
     private fun restoreSavedSessionState(savedInstanceState: Bundle?) {
@@ -217,7 +225,39 @@ class MainActivity : ComponentActivity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) refreshEnvironmentStatus()
+        if (hasFocus) {
+            if (focusModeEnabled) window.insetsController?.hide(WindowInsets.Type.systemBars())
+            refreshEnvironmentStatus()
+        }
+    }
+
+    private fun setFocusedFullscreen(enabled: Boolean, updateStatus: Boolean = true) {
+        val controller = window.insetsController
+        if (controller == null) {
+            focusModeEnabled = false
+            focusModeButton.text = "Enter focus mode"
+            statusText.text = "System-bar visibility control is unavailable on this device."
+            return
+        }
+
+        if (enabled) {
+            controller.systemBarsBehavior =
+                WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(WindowInsets.Type.systemBars())
+        } else {
+            controller.show(WindowInsets.Type.systemBars())
+        }
+        focusModeEnabled = enabled
+        focusModeButton.text = if (enabled) "Exit focus mode" else "Enter focus mode"
+        focusModeButton.contentDescription = focusModeButton.text
+        refreshEnvironmentStatus()
+        if (updateStatus) {
+            statusText.text = if (enabled) {
+                "Focus mode enabled. Swipe from a screen edge to temporarily reveal Android system bars."
+            } else {
+                "Focus mode disabled. Android system bars are visible."
+            }
+        }
     }
 
     private fun registerScreenRecordingDetection() {
@@ -265,6 +305,7 @@ class MainActivity : ComponentActivity() {
         }
         environmentStatusText.text = "Environment: secure-window flag " +
             (if (secureWindowEnabled) "enabled" else "disabled") +
+            "; focus mode " + (if (focusModeEnabled) "on" else "off") +
             "; device mode " + lockTaskDescription + "; " + recordingDescription + "."
     }
 
@@ -333,6 +374,10 @@ class MainActivity : ComponentActivity() {
         root.addView(actionButton("Allowed hosts") { editAllowedHosts() }, matchWrap())
         root.addView(actionButton("Start exam session") { startExamSession() }, matchWrap())
         root.addView(actionButton("End exam session") { confirmEndExamSession() }, matchWrap())
+        focusModeButton = actionButton("Enter focus mode") {
+            setFocusedFullscreen(!focusModeEnabled)
+        }
+        root.addView(focusModeButton, matchWrap())
         sessionStateText = TextView(this).apply {
             text = "Session: idle"
             textSize = 12f
@@ -864,5 +909,6 @@ class MainActivity : ComponentActivity() {
         private const val STATE_SESSION_CLEARING = "state_session_clearing"
         private const val STATE_EXAM_URL = "state_exam_url"
         private const val STATE_EXAM_HOST = "state_exam_host"
+        private const val STATE_FOCUS_MODE = "state_focused_fullscreen"
     }
 }
