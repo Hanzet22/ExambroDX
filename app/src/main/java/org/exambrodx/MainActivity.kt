@@ -365,9 +365,14 @@ class MainActivity : ComponentActivity() {
         }, weightedButton())
         actions.addView(actionButton("Stop") {
             if (!isEndingSession && browserEngineAvailable) {
-                webView.stopLoading()
-                progressBar.visibility = View.GONE
-                statusText.text = "Page loading stopped."
+                try {
+                    webView.stopLoading()
+                    statusText.text = "Page loading stopped."
+                } catch (_: RuntimeException) {
+                    statusText.text = "The browser renderer is unavailable. Restart ExambroDX to continue."
+                } finally {
+                    progressBar.visibility = View.GONE
+                }
             }
         }, weightedButton())
         root.addView(actions, matchWrap())
@@ -481,6 +486,13 @@ class MainActivity : ComponentActivity() {
         }
         browserEngineAvailable = false
         examOrigin = null
+        try {
+            pendingFileCallback?.onReceiveValue(null)
+        } catch (_: RuntimeException) {
+            // A dead renderer may already have detached the file chooser callback.
+        } finally {
+            pendingFileCallback = null
+        }
         browserBackCallback.isEnabled = false
         statusText.text = message
     }
@@ -709,9 +721,13 @@ class MainActivity : ComponentActivity() {
         if (!examSessionController.end()) return
         isEndingSession = true
         unregisterScreenRecordingDetection()
-        if (browserEngineAvailable && ::webView.isInitialized) {
-            webView.stopLoading()
-            webView.loadData("", "text/html", "UTF-8")
+        if (browserEngineAvailable && ::webView.isInitialized && !webViewDestroyed) {
+            try {
+                webView.stopLoading()
+                webView.loadData("", "text/html", "UTF-8")
+            } catch (_: RuntimeException) {
+                // Continue local website-data cleanup even if the renderer is no longer responsive.
+            }
         }
         addressBar.isEnabled = false
         examOrigin = null
