@@ -28,6 +28,27 @@ class DeviceValidationTest {
                 assertNotNull(findByDescription(root, "Browser status"))
                 assertNotNull(findByDescription(root, "Android system DNS and Private DNS status"))
                 assertNotNull(findByDescription(root, "Exam session state"))
+                requireButton(root, "Stop")
+            }
+        }
+    }
+
+    @Test
+    fun stopControlStopsLoadingWithoutChangingSessionState() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val root = activity.findViewById<ViewGroup>(android.R.id.content)
+                requireButton(root, "Stop").performClick()
+
+                val browserStatus = requireNotNull(
+                    findByDescription(root, "Browser status")
+                ) as TextView
+                val sessionState = requireNotNull(
+                    findByDescription(root, "Exam session state")
+                ) as TextView
+
+                assertTrue(browserStatus.text.toString().contains("loading stopped"))
+                assertTrue(sessionState.text.toString().contains("idle"))
             }
         }
     }
@@ -101,7 +122,7 @@ class DeviceValidationTest {
                 val secureFlags = activity.window.attributes.flags
                 assertTrue((secureFlags and WindowManager.LayoutParams.FLAG_SECURE) != 0)
                 val status = requireNotNull(findByDescription(root, "Exam environment status")) as TextView
-                assertTrue(status.text.toString().contains("screen protection on"))
+                assertTrue(status.text.toString().contains("secure-window flag enabled"))
                 assertTrue(status.text.toString().contains("device mode"))
             }
         }
