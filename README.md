@@ -52,7 +52,7 @@ Security features are platform-dependent. Screen pinning is user-controlled; str
 android/       Native Android application and UI
 rust-core/     Rust library for platform-independent core logic
 cpp-engine/    C++ / Android NDK components
-go-services/   Local Go library components (not a network server)
+go-services/  Local Go library components (not a network server)
 docs/          Product, architecture, and research documentation
 scripts/       Build and maintenance helpers
 ```
@@ -73,6 +73,7 @@ Expected toolchain components:
 
 - [Product specification](docs/PRODUCT_SPECIFICATION.md)
 - [Architecture](docs/ARCHITECTURE.md)
+- [Accessibility and WebView security baseline](docs/ACCESSIBILITY_AND_SECURITY.md)
 - [Reference research](docs/REFERENCE_RESEARCH.md)
 - [Contributing](CONTRIBUTING.md)
 - [Security policy](SECURITY.md)
