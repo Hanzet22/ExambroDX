@@ -12,14 +12,20 @@ SDISTS="$WORK/sdists"
 SOURCES="$WORK/sources"
 WHEELS="$WORK/wheelhouse"
 
-export PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig:$PREFIX/share/pkgconfig"
-export PKG_CONFIG_PATH=""
+# cibuildwheel's Android environment sets PKG_CONFIG_LIBDIR to the temporary
+# cross-Python prefix. Keep that target-only search root, and add the vcpkg
+# target .pc files through PKG_CONFIG_PATH (higher priority, without replacing
+# cibuildwheel's cross-build search directories).
+export PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig:$PREFIX/share/pkgconfig"
 export ANDROID_API_LEVEL=31
 export CIBW_BUILD="cp313-android_arm64_v8a"
 export CIBW_BUILD_FRONTEND=build
 export CIBW_TEST_SKIP="*"
 export CIBW_BUILD_VERBOSITY=1
-export CIBW_ENVIRONMENT="PKG_CONFIG_LIBDIR=$PKG_CONFIG_LIBDIR PKG_CONFIG_PATH=''"
+export CIBW_ENVIRONMENT="PKG_CONFIG_PATH=$PKG_CONFIG_PATH"
+# Fail early with a useful diagnostic if the target Cairo/Pango metadata is
+# not visible inside cibuildwheel's actual Android cross-build environment.
+export CIBW_BEFORE_BUILD="pkg-config --modversion cairo pangocairo"
 
 mkdir -p "$SDISTS" "$SOURCES" "$WHEELS"
 # Download pinned source archives directly from PyPI. "pip download" may run
