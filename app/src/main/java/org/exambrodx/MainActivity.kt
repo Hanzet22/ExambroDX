@@ -1,8 +1,10 @@
 package org.exambrodx
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.graphics.Color
 import android.os.Bundle
+import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -29,6 +31,7 @@ class MainActivity : Activity() {
     private lateinit var progressBar: ProgressBar
     private lateinit var webView: WebView
     private var examOrigin: ExamOrigin? = null
+    private var allowedHosts: Set<String> = emptySet()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -53,8 +56,7 @@ class MainActivity : Activity() {
         addressBar = EditText(this).apply {
             hint = "https://exam.example"
             singleLine = true
-            inputType = android.text.InputType.TYPE_CLASS_TEXT or
-                android.text.InputType.TYPE_TEXT_VARIATION_URI
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             imeOptions = EditorInfo.IME_ACTION_GO
             contentDescription = "Examination website address"
             setOnEditorActionListener { _, actionId, _ ->
@@ -79,6 +81,8 @@ class MainActivity : Activity() {
         }, weightedButton())
         actions.addView(actionButton("Reload") { webView.reload() }, weightedButton())
         root.addView(actions, matchWrap())
+
+        root.addView(actionButton("Allowed hosts") { editAllowedHosts() }, matchWrap())
 
         progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 100
@@ -112,14 +116,13 @@ class MainActivity : Activity() {
                 request: WebResourceRequest
             ): Boolean {
                 if (!request.isForMainFrame) return false
-                val origin = examOrigin ?: return true
-                if (ExamUrlPolicy.allowsMainFrameNavigation(request.url.toString(), origin)) {
-                    return false
-                }
-                statusText.text = "Blocked navigation outside the starting HTTPS host."
+                if (ExamUrlPolicy.allowsMainFrameNavigation(
+                        request.url.toString(), allowedHosts
+                    )) return false
+                statusText.text = "Blocked host or insecure top-level navigation."
                 Toast.makeText(
                     this@MainActivity,
-                    "External host blocked by the initial navigation policy.",
+                    "Host not allowlisted. Review Allowed hosts to add an exact hostname.",
                     Toast.LENGTH_LONG
                 ).show()
                 return true
@@ -166,8 +169,43 @@ class MainActivity : Activity() {
         }
         addressBar.error = null
         examOrigin = parsed.second
+        val saved = getSharedPreferences(PREFERENCES, MODE_PRIVATE)
+            .getStringSet(ALLOWED_HOSTS_KEY, emptySet()).orEmpty()
+        allowedHosts = saved.toSet() + parsed.second.host
         statusText.text = "Opening " + parsed.second.host
         webView.loadUrl(parsed.first.toString())
+    }
+
+    private fun editAllowedHosts() {
+        val saved = getSharedPreferences(PREFERENCES, MODE_PRIVATE)
+            .getStringSet(ALLOWED_HOSTS_KEY, emptySet()).orEmpty()
+        val editor = EditText(this).apply {
+            minLines = 4
+            maxLines = 8
+            inputType = InputType.TYPE_CLASS_TEXT or
+                InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            hint = "login.example.com\nexam-cdn.example.com"
+            setText(saved.sorted().joinToString("\n"))
+            contentDescription = "Exact HTTPS hostnames, one per line"
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Allowed HTTPS hosts")
+            .setMessage("Add exact hostnames only, one per line. Wildcards, URL paths, ports, and HTTP are not accepted. Only add hosts you trust for this exam.")
+            .setView(editor)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Save") { _, _ ->
+                val parsedHosts = editor.text.toString()
+                    .lineSequence()
+                    .mapNotNull(ExamUrlPolicy::parseAllowedHost)
+                    .toSet()
+                getSharedPreferences(PREFERENCES, MODE_PRIVATE).edit()
+                    .putStringSet(ALLOWED_HOSTS_KEY, parsedHosts)
+                    .apply()
+                allowedHosts = parsedHosts + listOfNotNull(examOrigin?.host)
+                statusText.text = "Saved " + parsedHosts.size + " exact allowed host(s)."
+            }
+            .show()
     }
 
     private fun actionButton(label: String, action: () -> Unit): Button =
@@ -204,5 +242,10 @@ class MainActivity : Activity() {
             webView.destroy()
         }
         super.onDestroy()
+    }
+
+    companion object {
+        private const val PREFERENCES = "exambrodx_local_preferences"
+        private const val ALLOWED_HOSTS_KEY = "allowed_exact_https_hosts"
     }
 }

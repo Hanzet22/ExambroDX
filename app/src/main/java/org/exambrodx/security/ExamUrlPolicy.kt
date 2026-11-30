@@ -13,11 +13,30 @@ object ExamUrlPolicy {
         return uri to ExamOrigin(host, port)
     }
 
-    fun allowsMainFrameNavigation(raw: String, origin: ExamOrigin): Boolean {
+    fun parseAllowedHost(raw: String): String? {
+        val candidate = raw.trim()
+        if (candidate.isEmpty() || candidate.any { it in "/:@?#*" }) return null
+        return try {
+            val uri = URI("https://$candidate")
+            if (!uri.scheme.equals("https", ignoreCase = true)) return null
+            if (uri.rawUserInfo != null || uri.port != -1) return null
+            if (uri.rawPath.isNotEmpty() || uri.rawQuery != null || uri.rawFragment != null) return null
+            val host = uri.host?.lowercase(Locale.ROOT) ?: return null
+            if (host.startsWith(".") || host.endsWith(".") || ".." in host) return null
+            if (host.split(".").any { label ->
+                    label.isEmpty() || label.length > 63 ||
+                    !label.first().isLetterOrDigit() || !label.last().isLetterOrDigit()
+                }) return null
+            host
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    fun allowsMainFrameNavigation(raw: String, allowedHosts: Set<String>): Boolean {
         val uri = parseHttpsUri(raw) ?: return false
         val host = uri.host?.lowercase(Locale.ROOT) ?: return false
-        val port = if (uri.port == -1) 443 else uri.port
-        return host == origin.host && port == origin.port
+        return host in allowedHosts
     }
 
     private fun parseHttpsUri(raw: String): URI? {

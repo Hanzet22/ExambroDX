@@ -5,12 +5,14 @@ The native Android Gradle project is rooted at this repository.
 ## Current baseline
 
 - Kotlin native Activity and browser lifecycle.
+- Java `WebViewSettingsAdapter` centralizes hardened Android WebView settings.
 - Android System WebView as the external exam-page renderer.
 - minSdk 31 (Android 12), compile/target SDK 36.
-- HTTPS-only initial URL policy; exact starting-host top-level navigation.
+- HTTPS-only navigation on the default port.
+- Exact-host allowlist, editable locally through the Allowed hosts dialog.
 - Safe Browsing enabled, TLS errors cancelled, mixed content disabled.
 - Local file/content access disabled; no JavaScript-to-native bridge.
-- Native URL bar, Open, Back, Forward, Reload, and loading/status indicators.
+- Native URL bar, Open, Back, Forward, Reload, loading/status indicators.
 
 ## Build
 
@@ -25,7 +27,7 @@ The resulting debug APK is under `app/build/outputs/apk/debug/`.
 
 ## Important limitations
 
-This is an early implementation baseline, not a finished exam browser. The exact-host navigation policy may block legitimate authentication redirects or exam-site subdomains. A configurable, locally stored exact-host allowlist is the next browser-policy milestone.
+This is an early implementation baseline, not a finished exam browser. Additional exact hostnames must be entered by the user or organizer; wildcard hosts are intentionally unsupported. Only top-level navigation is checked by this policy. Subresource requests are still handled by WebView and the remote site.
 
 Managed Lock Task Mode requires authorized device-owner/DPC provisioning. Screen pinning and fullscreen are not equivalent to managed kiosk security.
 

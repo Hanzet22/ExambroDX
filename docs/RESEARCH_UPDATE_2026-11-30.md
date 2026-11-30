@@ -12,7 +12,7 @@ Official Android guidance reinforces these requirements:
 - Disable local file and content access unless a documented feature requires them. Do not enable universal file-URL access. Prefer `WebViewAssetLoader` for future app-owned local content.
 - Disable mixed content and cleartext network traffic. Cancel TLS certificate errors; never offer a bypass.
 - Handle external navigation, uploads, downloads, and device permissions through explicit native policy.
-- A same-origin policy is a safe first implementation baseline, but may block legitimate identity-provider or CDN redirects. Future support must use a visible, exact-host allowlist rather than weakening validation.
+- Use a local exact-host allowlist for legitimate login/CDN redirects. Never substitute wildcard or substring matching for explicit trust.
 
 Official references:
 - https://developer.android.com/privacy-and-security/security-best-practices
@@ -60,17 +60,18 @@ Public GitHub search again surfaced existing Android exam-browser examples and k
 
 ## 5. Current implementation decisions
 
-- Kotlin owns the native activity and browser lifecycle.
+- Kotlin owns the native activity, UI, and browser lifecycle.
+- Java `WebViewSettingsAdapter` centralizes the security-sensitive WebView configuration.
 - Android System WebView is the renderer; the surrounding application remains native.
-- The first navigation-policy implementation accepts HTTPS on the default port and restricts top-level navigation to the exact starting hostname.
+- HTTPS is required on the default port. A local exact-host allowlist supports explicitly trusted authentication/CDN hosts; wildcard matching is rejected.
 - JavaScript is enabled only because external exam sites commonly require it; no JavaScript-to-native bridge is exposed.
 - Local file/content access and mixed content are disabled. Safe Browsing is enabled. TLS errors are cancelled.
 - Rust, C++, and Go remain separate native modules and will be integrated only behind narrow interfaces with a concrete requirement. Their presence in the architecture does not justify unnecessary duplicate code or a local server.
 
 ## 6. Validation status and known limitations
 
-The first Android project source has been added, including URL-policy unit tests. It has not yet been built or run on a physical device in this research pass. No claim of APK readiness, runtime correctness, or accessibility conformance is made.
+The Android source now includes a native browser screen, a Java WebView settings adapter, URL/host policy logic, and unit tests. It has not yet been built or run on a physical device in this research pass. No claim of APK readiness, runtime correctness, or accessibility conformance is made.
 
-The initial exact-host policy is intentionally restrictive and may reject exam systems that redirect to separate authentication hosts. The next iteration should add a local, explicit host-allowlist workflow and tests for redirects without accepting unsafe schemes or hostname lookalikes.
+The exact-host allowlist is local and explicit. It currently governs top-level navigation; subresource requests are handled by WebView and the remote exam page. This is not a complete browser sandbox or an anti-cheat guarantee.
 
 CI/CD can catch build and regression issues, but implementation and manual device validation continue independently of pipeline status.

@@ -1,7 +1,9 @@
 package org.exambrodx.security
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -11,20 +13,30 @@ class ExamUrlPolicyTest {
     }
 
     @Test fun rejectsCleartextAndScriptSchemes() {
-        assertTrue(ExamUrlPolicy.parseInitialUrl("http://exam.example") == null)
-        assertTrue(ExamUrlPolicy.parseInitialUrl("javascript:alert(1)") == null)
+        assertNull(ExamUrlPolicy.parseInitialUrl("http://exam.example"))
+        assertNull(ExamUrlPolicy.parseInitialUrl("javascript:alert(1)"))
     }
 
     @Test fun rejectsUserInfoAndNonDefaultPorts() {
-        assertTrue(ExamUrlPolicy.parseInitialUrl("https://user:pass@exam.example/") == null)
-        assertTrue(ExamUrlPolicy.parseInitialUrl("https://exam.example:8443/") == null)
+        assertNull(ExamUrlPolicy.parseInitialUrl("https://user:pass@exam.example/"))
+        assertNull(ExamUrlPolicy.parseInitialUrl("https://exam.example:8443/"))
     }
 
-    @Test fun onlyAllowsExactStartingHost() {
-        val (_, origin) = ExamUrlPolicy.parseInitialUrl("https://exam.example/start")!!
-        assertTrue(ExamUrlPolicy.allowsMainFrameNavigation("https://exam.example/next", origin))
-        assertFalse(ExamUrlPolicy.allowsMainFrameNavigation("https://exam.example.attacker.test/", origin))
-        assertFalse(ExamUrlPolicy.allowsMainFrameNavigation("https://other.example/", origin))
-        assertFalse(ExamUrlPolicy.allowsMainFrameNavigation("http://exam.example/", origin))
+    @Test fun exactHostAllowlistRejectsHostnameLookalikes() {
+        val allowed = setOf("exam.example", "login.example")
+        assertTrue(ExamUrlPolicy.allowsMainFrameNavigation("https://exam.example/next", allowed))
+        assertTrue(ExamUrlPolicy.allowsMainFrameNavigation("https://login.example/auth", allowed))
+        assertFalse(ExamUrlPolicy.allowsMainFrameNavigation("https://exam.example.attacker.test/", allowed))
+        assertFalse(ExamUrlPolicy.allowsMainFrameNavigation("http://exam.example/", allowed))
+        assertFalse(ExamUrlPolicy.allowsMainFrameNavigation("https://attacker.test/", allowed))
+    }
+
+    @Test fun allowedHostInputMustBeAnExactHostname() {
+        assertEquals("exam.example", ExamUrlPolicy.parseAllowedHost("exam.example"))
+        assertNull(ExamUrlPolicy.parseAllowedHost("*.example.com"))
+        assertNull(ExamUrlPolicy.parseAllowedHost("https://exam.example"))
+        assertNull(ExamUrlPolicy.parseAllowedHost("exam.example/path"))
+        assertNull(ExamUrlPolicy.parseAllowedHost("exam.example:8443"))
+        assertNull(ExamUrlPolicy.parseAllowedHost("user@exam.example"))
     }
 }
