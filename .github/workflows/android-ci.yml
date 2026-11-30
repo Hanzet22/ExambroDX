@@ -67,23 +67,20 @@ jobs:
           --no-daemon
           --stacktrace
 
-      - name: Run Android instrumentation tests on emulator
-        uses: ReactiveCircus/android-emulator-runner@v2
-        env:
-          ANDROID_I_WANT_MY_TCG: yes
-        with:
-          api-level: 35
-          target: default
-          arch: x86_64
-          profile: pixel_2
-          emulator-boot-timeout: 900
-          disable-animations: true
-          script: gradle :app:connectedDebugAndroidTest --no-daemon --stacktrace
-
       - name: Verify packaged ARM64 Rust library
         run: |
           test -f app/src/main/jniLibs/arm64-v8a/libexambrodx_policy.so
           unzip -l app/build/outputs/apk/debug/app-debug.apk | grep 'lib/arm64-v8a/libexambrodx_policy.so'
+
+      # Publish the installable build before emulator tests. A hosted-runner
+      # emulator boot failure must not hide a successfully built APK.
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: exambrodx-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Upload unit-test and lint reports
         if: always()
@@ -97,11 +94,16 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-      - name: Upload debug APK
-        if: success()
-        uses: actions/upload-artifact@v4
+      - name: Run Android instrumentation tests on emulator
+        uses: ReactiveCircus/android-emulator-runner@v2
+        env:
+          ANDROID_I_WANT_MY_TCG: yes
         with:
-          name: exambrodx-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 14
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: gradle :app:connectedDebugAndroidTest --no-daemon --stacktrace
