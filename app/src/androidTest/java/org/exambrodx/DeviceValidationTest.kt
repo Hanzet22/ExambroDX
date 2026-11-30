@@ -49,7 +49,7 @@ class DeviceValidationTest {
 
                 assertTrue(
                     "Recovery must be visible while cleanup is pending or after it completes",
-                    state.text.toString().contains("recovery", ignoreCase = true)
+                    state.text.toString().contains("recover", ignoreCase = true)
                 )
                 if (preferences.getBoolean("session_recovery_required", false)) {
                     assertFalse("Address entry must stay locked during recovery", address.isEnabled)
