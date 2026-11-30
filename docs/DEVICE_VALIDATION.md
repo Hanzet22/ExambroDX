@@ -29,7 +29,7 @@ Run these checks on an Android 12+ ARM64 device using the CI debug APK:
 8. Verify camera, microphone, geolocation, popup, and download requests are denied.
 9. Start a session after opening an exam host. Confirm address and allowlist editing are blocked while active.
 10. End the session and confirm the page stops, site data is cleared, the local allowlist remains, and a new session can start after reopening a host.
-11. Rotate the device and background/foreground the app during a session; record any state loss or unexpected navigation.
+11. Recreate the Activity by rotating the device during a session. Confirm the validated exam host is restored, the address bar remains locked, FLAG_SECURE is re-applied, and the page reloads. Confirm this does not claim to preserve WebView history or form state. Also background/foreground the app and record any state loss or unexpected navigation.
 12. Test TalkBack, large font scale, landscape layout, and touch targets.
 
 ## Evidence to record
