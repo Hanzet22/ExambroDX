@@ -46,7 +46,7 @@ ExambroDX is an open-source Android application intended to provide a focused br
 - Downloads are explicitly blocked in this development build; no automatic file transfer occurs.
 - Unit tests cover URL parsing (including malformed DNS labels before the first load), exact-host allowlisting, DNS reporting, and exam-session state transitions.
 - Android instrumentation tests cover Activity startup, scrollable-control/WebView separation, WebView security settings, and URL-policy behavior on an emulator.
-- Exam sessions have explicit Idle, Active, and Ended states; ending a session requires confirmation and clears WebView site data.
+- Exam sessions have explicit Idle, Active, and Ended states; ending a session requires confirmation and clears WebView cookies, cache, form data, SSL preferences, Web Storage, and cached HTTP authentication.
 - Activity recreation restores the validated active-session URL/host, secure-window flag, and user-selected focus-mode state; WebView page state is reloaded rather than preserved.
 - Android FLAG_SECURE is enabled only during an active exam session.
 - The environment panel reports Android screen-pinning / managed lock-task state and, on Android 15+, the OS screen-recording visibility signal.
