@@ -100,7 +100,7 @@ Rendering runs on the Android animation system and must remain lightweight. More
 
 ## Build and validation
 
-The Android CI runner provides JDK 17, Android SDK 36, Gradle 8.13 and host Python 3.13. Host Python tests pass; the ARM64 device variant builds and the x86_64 CI flavor runs embedded-runtime instrumentation tests. A previous ARM64 debug APK measured 75.7 MB with SciPy included; the device flavor now excludes SciPy, and its new artifact size is being measured. Physical ARM64 device imports and 16 KB ELF inspection remain required before production enablement.
+The Android CI runner provides JDK 17, Android SDK 36, Gradle 8.13 and host Python 3.13. Host Python tests pass, including the no-SciPy fallback test; the ARM64 device variant builds and the x86_64 CI flavor passes embedded-runtime instrumentation tests. With SciPy included, the ARM64 debug APK measured 75,743,068 bytes. The device flavor without SciPy measures 41,084,588 bytes, a reduction of 34,658,480 bytes (45.8%). Inspection of the packaged requirements archive confirms that SciPy is absent from the device APK. Physical ARM64 device imports and 16 KB ELF inspection remain required before production enablement.
 
 ## Next milestones
 
