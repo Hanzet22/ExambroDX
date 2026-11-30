@@ -92,3 +92,9 @@ This literature summary is based on the workspace's search summary, abstracts, a
 - [WindowManager API reference](https://developer.android.com/reference/android/view/WindowManager)
 - [ActivityManager API reference](https://developer.android.com/reference/android/app/ActivityManager)
 - [ExambroDX privacy-preserving exam environment literature review](https://app.undermind.ai/projects/a92080e4-67c7-4d8a-9175-cb666cb1959c?path=%2FPrivacy-preserving%20exam%20environment%20detection)
+
+### AOSP implementation note: recording visibility versus secure pixels
+
+Android's public API defines recording visibility in terms of activities owned by the registering process UID being included in a system screen-recording session. The Android Open Source Project's Android 16 `ScreenRecordingCallbackController` implementation determines this UID-level visibility by finding visible `ActivityRecord` instances in the recorded window container; that visibility calculation is separate from the secure-surface flag used to protect captured pixels. Therefore, an OS callback indicating that the app is visible in a recording must not be interpreted as proof that protected pixels were successfully captured. This is evidence about the AOSP implementation, not a guarantee that every OEM build behaves identically.
+
+AOSP source: [ScreenRecordingCallbackController.java (Android 16 release)](https://raw.githubusercontent.com/aosp-mirror/platform_frameworks_base/android16-release/services/core/java/com/android/server/wm/ScreenRecordingCallbackController.java)

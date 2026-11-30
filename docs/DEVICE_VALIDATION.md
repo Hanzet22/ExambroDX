@@ -6,7 +6,9 @@ This checklist separates automated emulator coverage from physical ARM64 validat
 
 The Android CI workflow runs `app/src/androidTest` on an API 35 x86_64 emulator and covers:
 
-- MainActivity starts and exposes accessible browser, DNS, and session status controls.
+- MainActivity starts and exposes accessible browser, DNS, session, Stop, and focus-mode controls.
+- Stop halts the current page load without changing the exam-session state.
+- Focus mode can be entered and exited; system bars can be temporarily revealed by an edge swipe.
 - WebView local file/content access is disabled.
 - Mixed content is blocked.
 - Automatic JavaScript windows and multiple windows are disabled.
@@ -30,7 +32,10 @@ Run these checks on an Android 12+ ARM64 device using the CI debug APK:
 9. Start a session after opening an exam host. Confirm address and allowlist editing are blocked while active.
 10. End the session and confirm the page stops, site data is cleared, the local allowlist remains, and a new session can start after reopening a host.
 11. Recreate the Activity by rotating the device during a session. Confirm the validated exam host is restored, the address bar remains locked, FLAG_SECURE is re-applied, and the page reloads. Confirm this does not claim to preserve WebView history or form state. Also background/foreground the app and record any state loss or unexpected navigation.
-12. Test TalkBack, large font scale, landscape layout, and touch targets.
+12. Enter focus mode, verify Android system bars hide, swipe from an edge to reveal transient bars, and exit focus mode from the app. Confirm this does not claim Lock Task Mode or prevent system navigation.
+13. Press Stop during a test page load; confirm loading stops, the status text updates, and the exam-session phase remains unchanged.
+14. Exercise WebView failure handling using a controlled emulator image/test fixture if available. Verify an unavailable provider or renderer termination displays an accessible recovery message; do not disable the system WebView provider on a primary-use device.
+15. Test TalkBack, large font scale, landscape layout, and touch targets.
 
 ## Evidence to record
 
@@ -47,3 +52,7 @@ A green CI run is not evidence that these physical-device checks have passed.
 - Do not record exam credentials, answers, page contents, screen images, or user identity in validation notes.
 
 Android 14 screenshot detection is not used together with FLAG_SECURE: Android documents that the screenshot callback is not invoked while FLAG_SECURE is set. ExambroDX chooses to protect the exam window during the session rather than claim that it detects every screenshot attempt.
+
+## WebView provider/renderer failure handling
+
+The app has a provider-availability check and a fallback view for provider setup failure or renderer termination. The standard CI emulator does not currently force provider absence or renderer crashes, so those failure paths are implementation coverage, not yet a passed automated acceptance test. Validate them only on a disposable test emulator image or dedicated test device.

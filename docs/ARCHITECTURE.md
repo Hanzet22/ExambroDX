@@ -45,7 +45,7 @@ lifecycle-bound `ConnectivityManager.NetworkCallback`.
 
 ### Browser host
 
-Owns WebView configuration, navigation callbacks, page-load state, safe browsing behavior, file chooser mediation, and download policy. It must not expose arbitrary native methods to page JavaScript.
+Owns WebView provider availability checks, configuration, navigation callbacks, Stop/loading state, safe browsing behavior, file chooser mediation, download policy, and renderer-failure recovery. If the provider is absent or the renderer terminates, the app replaces the dead browser surface with an accessible recovery state. It must not expose arbitrary native methods to page JavaScript.
 
 ### Rust core
 
@@ -83,7 +83,7 @@ A local package only. It must not open a listening network service. Use gomobile
 
 ## 5. Focus mode
 
-Fullscreen is a presentation feature, not a security boundary.
+Fullscreen is a presentation feature, not a security boundary. The optional focused-fullscreen toggle hides Android system bars using `WindowInsetsController` with transient swipe-to-reveal behavior; the user can exit it from the native UI. Its state is restored across Activity recreation. It does not start Lock Task Mode or block Android system navigation.
 
 Screen pinning is user-controlled. Stronger Lock Task Mode requires a device configured by an authorized device owner / DPC. The app must explain the active mode and must not pretend it can universally block system navigation on unmanaged devices.
 
@@ -104,3 +104,7 @@ Persist only user preferences and explicitly necessary local state. Do not store
 - C++: Android NDK / CMake.
 - Rust: Android aarch64 target, built as a shared library for the app.
 - Go: optional integration; no Go daemon or local HTTP server.
+
+### WebView failure recovery
+
+The app checks the current Android System WebView provider before creating the browser surface and catches provider/configuration failures. A `WebViewClient.onRenderProcessGone` callback removes and destroys the unusable WebView and displays an accessible fallback message. This is renderer recovery, not a guarantee that all page state can be recovered; the user may need to restart the app or reopen the external exam site.

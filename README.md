@@ -33,7 +33,9 @@ ExambroDX is an open-source Android application intended to provide a focused br
 
 ## Current implementation
 
-- Native Android Activity with URL entry and browser navigation controls.
+- Native Android Activity with URL entry, Open/Back/Forward/Reload/Stop controls, and accessible status messages.
+- Optional focused fullscreen mode hides Android system bars with transient swipe-to-reveal behavior; the user can exit it at any time. This is presentation mode, not kiosk enforcement.
+- Android System WebView provider availability is checked before use; provider setup failures and renderer termination produce an accessible recovery message instead of leaving a dead browser surface.
 - Android System WebView configured with safer defaults.
 - HTTPS-only top-level navigation policy with exact-host allowlisting.
 - Local allowlist management; no ExambroDX account or server is required.
@@ -45,7 +47,7 @@ ExambroDX is an open-source Android application intended to provide a focused br
 - Unit tests cover URL parsing, exact-host allowlisting, DNS reporting, and exam-session state transitions.
 - Android instrumentation tests cover Activity startup, WebView security settings, and URL-policy behavior on an emulator.
 - Exam sessions have explicit Idle, Active, and Ended states; ending a session requires confirmation and clears WebView site data.
-- Activity recreation restores the validated active-session URL/host and secure-window flag; WebView page state is reloaded rather than preserved.
+- Activity recreation restores the validated active-session URL/host, secure-window flag, and user-selected focus-mode state; WebView page state is reloaded rather than preserved.
 - Android FLAG_SECURE is enabled only during an active exam session.
 - The environment panel reports Android screen-pinning / managed lock-task state and, on Android 15+, the OS screen-recording visibility signal.
 
@@ -53,7 +55,7 @@ The allowlist currently applies to top-level navigation. It is not a complete br
 
 ## Planned capabilities
 
-- Native fullscreen presentation and orientation handling.
+- Additional orientation handling and refinements to focused fullscreen presentation.
 - Optional screen-pinning guidance and supported managed-device lock-task integration.
 - Improved navigation policy and user-visible trust controls.
 - Exam-compatible JavaScript and carefully scoped web permissions.

@@ -32,7 +32,7 @@ gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --no-daemon --st
 gradle :app:connectedDebugAndroidTest --no-daemon --stacktrace
 ```
 
-It also runs Android instrumentation tests on an API 35 x86_64 emulator, including an Activity recreation check that verifies active-session URL/host restoration and re-application of `FLAG_SECURE`. The emulator then verifies the app's UI and WebView behavior before CI checks that `libexambrodx_policy.so` exists under the ARM64 JNI library directory and is packaged into the debug APK. The emulator exercises the Kotlin fallback because the shipped native library is ARM64-only; JNI loading must still be verified on an ARM64 Android device.
+It also runs Android instrumentation tests on an API 35 x86_64 emulator, including checks for the Stop control, focused-fullscreen enter/exit behavior, Activity recreation (active-session URL/host, `FLAG_SECURE`, and saved focus-mode state), WebView settings, and URL-policy behavior. The emulator then verifies the app's UI and WebView behavior before CI checks that `libexambrodx_policy.so` exists under the ARM64 JNI library directory and is packaged into the debug APK. The emulator exercises the Kotlin fallback because the shipped native library is ARM64-only; JNI loading must still be verified on an ARM64 Android device.
 
 On every run, test and lint reports are uploaded when present. A successful build also uploads the unsigned debug APK as the `exambrodx-debug-apk` artifact.
 
@@ -54,3 +54,7 @@ The v3 \`android-actions/setup-android\` action defaults to requesting the legac
 ## Emulator software CPU fallback
 
 The instrumentation job explicitly sets ANDROID_I_WANT_MY_TCG=yes. Standard GitHub-hosted Linux runners may not expose KVM acceleration; without this setting, the emulator runner can pass -accel off and Android Emulator refuses to start unless TCG software CPU emulation is explicitly enabled. The boot timeout is 900 seconds. This is a slower infrastructure fallback, not a change to the app runtime.
+
+## WebView failure handling
+
+The app checks for an available Android System WebView provider before creating the browser surface and has a renderer-termination fallback. These paths are implemented defensively, but the current emulator workflow does not deliberately uninstall or disable the platform WebView provider to force an outage. Provider-absence and renderer-crash behavior still require controlled validation on a dedicated test image/device; do not disable the provider on a normal daily-use device.
