@@ -16,9 +16,9 @@ concurrency:
 
 jobs:
   android:
-    name: Unit tests, lint and debug APK
+    name: Python tests, Android build and runtime device tests
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
 
     steps:
       - name: Checkout source
@@ -36,7 +36,7 @@ jobs:
           python-version: '3.13'
 
       - name: Install host Python dependency test wheels
-        run: python -m pip install numpy==2.5.4 scipy==1.18.1 pillow==13.0.0
+        run: python -m pip install numpy==2.3.2 scipy==1.16.1 pillow==13.0.0
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
@@ -63,14 +63,24 @@ jobs:
           PYTHONPATH: app/src/main/python
         run: python -m unittest discover -s tests/python -v
 
-      - name: Run Android unit tests, lint and assemble debug APK
+      - name: Run ARM64 device-variant unit tests, lint and debug APK
         run: >-
           gradle
-          :app:testDebugUnitTest
-          :app:lintDebug
-          :app:assembleDebug
+          :app:testDeviceDebugUnitTest
+          :app:lintDeviceDebug
+          :app:assembleDeviceDebug
           --no-daemon
           --stacktrace
+
+      - name: Run embedded Python tests on Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: gradle :app:connectedCiDebugAndroidTest --no-daemon --stacktrace
 
       - name: Upload unit-test and lint reports
         if: always()
@@ -79,16 +89,17 @@ jobs:
           name: exambrodx-android-reports
           path: |
             app/build/reports/tests/
-            app/build/reports/lint-results-debug.html
-            app/build/test-results/testDebugUnitTest/
+            app/build/reports/lint-results-deviceDebug.html
+            app/build/test-results/
+            app/build/outputs/androidTest-results/
           if-no-files-found: ignore
           retention-days: 14
 
-      - name: Upload debug APK
+      - name: Upload ARM64 device debug APK
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: exambrodx-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: exambrodx-device-debug-apk
+          path: app/build/outputs/apk/device/debug/app-device-debug.apk
           if-no-files-found: error
           retention-days: 14

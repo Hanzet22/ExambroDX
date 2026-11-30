@@ -2,15 +2,15 @@
 
 ## Scope
 
-This change embeds Python 3.13 with Chaquopy 17.2 and adds a narrow Kotlin-to-Python bridge. The app targets Android ARM64 (arm64-v8a), minSdk 31.
+This change embeds Python 3.13 with Chaquopy 17.2 and adds a narrow Kotlin-to-Python bridge. The product device variant targets Android ARM64 (arm64-v8a), minSdk 31. A separate x86_64 CI flavor runs the same embedded runtime on an Android emulator.
 
-The Android-native renderer is the primary rendering path. Python now also imports pinned NumPy, SciPy and Pillow Android wheels at runtime. This is a scientific/image dependency foundation, not yet a full ManimCE installation.
+The Android-native renderer is the primary rendering path. Python now imports pinned NumPy, SciPy and Pillow Android wheels at runtime. This is a scientific/image dependency foundation, not yet a full ManimCE installation.
 
 ## Architecture
 
 - **Host:** Kotlin/Android owns lifecycle, UI, rendering and output.
-- **Runtime:** Chaquopy 17.2 embeds CPython 3.13 for ARM64.
-- **Scientific/image dependencies:** NumPy 2.5.4, SciPy 1.18.1 and Pillow 13.0.0 are bundled from the Py Extra Wheels Android wheel index.
+- **Runtime:** Chaquopy 17.2 embeds CPython 3.13 for ARM64 and x86_64 CI.
+- **Scientific/image dependencies:** NumPy 2.3.2, SciPy 1.16.1 and Pillow 13.0.0 are bundled from Android wheel indexes.
 - **Python API:** app/src/main/python/exambrodx_animation.py contains trusted, bundled animation-plan functions and a native dependency import probe.
 - **Bridge:** PythonAnimationRuntime initializes Python lazily and calls only named module functions. It does not expose eval, exec, arbitrary module imports, or a WebView bridge.
 - **Native backend:** AnimationPlanView renders the bounded plan using Android Canvas and Android property animations.
@@ -34,13 +34,13 @@ The audit uses the pinned upstream [ManimCE v0.22.1 pyproject](https://github.co
 | moderngl-window >=2.0.0 | Python window/context layer with platform-specific dependencies | Desktop window backends need replacement or disabling for Android |
 | moderngl >=5.7.0,<6.0.0 | Native graphics extension | No compatible Android ARM64 wheel or Android GLES context backend verified |
 | networkx >=2.6 | Pure Python | Candidate; resolve a universal wheel |
-| numpy >=2.1 | Native numerical extension | NumPy 2.5.4 cp313 Android ARM64 wheel available from Py Extra Wheels; bundled and import-probed |
-| pillow >=11.0 | Native image extension | Pillow 13.0.0 cp313 Android ARM64 wheel available from Py Extra Wheels; bundled and import-probed |
+| numpy >=2.1 | Native numerical extension | NumPy 2.3.2 cp313 Android ARM64 and x86_64 wheels available from Chaquopy's upstream wheel index; bundled and import-probed |
+| pillow >=11.0 | Native image extension | Pillow 13.0.0 cp313 Android ARM64 and x86_64 wheels available from Py Extra Wheels; bundled and import-probed |
 | pycairo >=1.14,<2.0.0 | Native Cairo binding | No compatible Android ARM64 wheel verified; requires Android Cairo/Pixman build |
 | pydub >=0.22.0 | Pure Python wrapper | Candidate as Python code, but audio workflow still depends on a usable FFmpeg/PyAV path |
 | pygments >=2.17 | Pure Python | Candidate; resolve a universal wheel |
 | rich >=12.0.0 | Pure Python | Candidate; resolve a universal wheel |
-| scipy >=1.15.0 (Python 3.13) | Native numerical extension | SciPy 1.18.1 cp313 Android ARM64 wheel available from Py Extra Wheels; bundled and import-probed |
+| scipy >=1.15.0 (Python 3.13) | Native numerical extension | SciPy 1.16.1 cp313 Android ARM64 and x86_64 wheels available from Chaquopy's upstream wheel index; bundled and import-probed |
 | screeninfo >=0.7.0 | Platform-sensitive display enumeration | Desktop monitor discovery is not an Android window API; replace with Android display metrics where needed |
 | skia-pathops >=0.9.0 | Native extension | No compatible cp313 Android ARM64 wheel verified |
 | srt >=3.0.0 | Pure Python | Candidate; resolve a universal wheel |
@@ -52,8 +52,8 @@ The audit uses the pinned upstream [ManimCE v0.22.1 pyproject](https://github.co
 ### Wheel source and verification notes (2026-11-30)
 
 - Chaquopy 17.2 supports Python 3.13, ARM64 and minSdk 24. Python 3.13 is 64-bit only and is a better baseline for Android 16 KB page-size compatibility.
-- NumPy 2.5.4 (cp313, android_24_arm64_v8a), SciPy 1.18.1 (cp313, android_26_arm64_v8a) and Pillow 13.0.0 (cp313, android_24_arm64_v8a) were found in the Py Extra Wheels index. SciPy's published build matrix reports ARM64 numerical checks; this is upstream wheel evidence, not validation on this app or user's device.
-- The wheel index is third-party. Pin exact versions, inspect provenance and native ELF dependencies, and run APK-level import tests before treating these wheels as production-ready.
+- NumPy 2.3.2 cp313 Android ARM64/x86_64 and SciPy 1.16.1 cp313 Android ARM64/x86_64 were found in Chaquopy's pypi-upstream index. Pillow 13.0.0 cp313 Android ARM64/x86_64 was found in Py Extra Wheels.
+- The wheel indexes are third-party or upstream-preview sources. Pin exact versions, inspect provenance and native ELF dependencies, and run APK-level import tests before treating these wheels as production-ready.
 - Android 16 KB support is not guaranteed by the Python version alone. Every native shared library, including transitive BLAS, Fortran, FreeType, JPEG and PNG libraries, must have compatible ELF alignment and load correctly.
 - Chaquopy 17.x pip requirements are installed from binary wheels. Desktop manylinux_aarch64 or Termux linux_aarch64 wheels are not Android wheels.
 
@@ -86,7 +86,7 @@ Rendering runs on the Android animation system and must remain lightweight. More
 
 ## Build and validation
 
-The Android CI runner provides JDK 17, Android SDK 36, Gradle 8.13 and host Python 3.13. Host Python tests import the pinned scientific/image package versions; Android Gradle packages the Android-specific wheels. Physical ARM64 device imports and 16 KB ELF inspection remain required before production enablement.
+The Android CI runner provides JDK 17, Android SDK 36, Gradle 8.13 and host Python 3.13. Host Python tests import pinned scientific/image package versions. The device variant builds ARM64; the CI flavor runs runtime instrumentation tests on an x86_64 Android emulator. Physical ARM64 device imports and 16 KB ELF inspection remain required before production enablement.
 
 ## Next milestones
 

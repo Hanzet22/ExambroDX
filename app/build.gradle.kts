@@ -13,8 +13,17 @@ android {
         versionCode = 1
         versionName = "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        ndk {
-            abiFilters += "arm64-v8a"
+    }
+    flavorDimensions += "target"
+    productFlavors {
+        create("device") {
+            dimension = "target"
+            ndk { abiFilters += "arm64-v8a" }
+        }
+        create("ci") {
+            dimension = "target"
+            applicationIdSuffix = ".ci"
+            ndk { abiFilters += "x86_64" }
         }
     }
     compileOptions {
@@ -29,9 +38,10 @@ chaquopy {
         version = "3.13"
         buildPython("python3.13")
         pip {
+            options("--extra-index-url", "https://chaquo.com/pypi-upstream/")
             options("--extra-index-url", "https://ririv.github.io/py-extra-wheels/")
-            install("numpy==2.5.4")
-            install("scipy==1.18.1")
+            install("numpy==2.3.2")
+            install("scipy==1.16.1")
             install("pillow==13.0.0")
         }
     }
@@ -39,4 +49,7 @@ chaquopy {
 dependencies {
     implementation("androidx.activity:activity-ktx:1.10.1")
     testImplementation("junit:junit:4.13.2")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test:core:1.6.1")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
 }
