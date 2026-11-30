@@ -791,10 +791,14 @@ class MainActivity : ComponentActivity() {
                 webView.clearHistory()
                 webView.clearFormData()
                 webView.clearSslPreferences()
-                WebViewDatabase.getInstance(this).clearHttpAuthUsernamePassword()
             } catch (_: RuntimeException) {
                 // Continue clearing the provider-level site data where available.
             }
+        }
+        try {
+            WebViewDatabase.getInstance(this).clearHttpAuthUsernamePassword()
+        } catch (_: RuntimeException) {
+            // Continue clearing other WebView data if HTTP-auth storage is unavailable.
         }
         try {
             WebStorage.getInstance().deleteAllData()
