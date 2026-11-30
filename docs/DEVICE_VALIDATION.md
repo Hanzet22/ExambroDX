@@ -37,3 +37,13 @@ Run these checks on an Android 12+ ARM64 device using the CI debug APK:
 Record device model, Android version, WebView provider/version, app commit SHA, whether native Rust loaded, test date, and pass/fail notes. Do not record exam credentials, answers, or page contents.
 
 A green CI run is not evidence that these physical-device checks have passed.
+
+## Exam environment signals
+
+- Start a session and confirm FLAG_SECURE is active; end the session and confirm it is cleared only after website-data cleanup finishes.
+- On Android 15+, verify that the OS screen-recording visibility status updates when supported. It reports only whether ExambroDX is visible in a system recording; it does not identify the recorder or prove that no recording exists.
+- Confirm standard mode, user-controlled screen pinning, and managed Lock Task Mode are reported distinctly. Managed Lock Task Mode must only be expected on a device provisioned by an authorized DPC/device owner.
+- Confirm the environment status remains understandable with TalkBack and enlarged text.
+- Do not record exam credentials, answers, page contents, screen images, or user identity in validation notes.
+
+Android 14 screenshot detection is not used together with FLAG_SECURE: Android documents that the screenshot callback is not invoked while FLAG_SECURE is set. ExambroDX chooses to protect the exam window during the session rather than claim that it detects every screenshot attempt.

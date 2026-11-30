@@ -1,5 +1,6 @@
 package org.exambrodx
 
+import android.app.ActivityManager
 import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -8,11 +9,13 @@ import android.net.ConnectivityManager
 import android.net.LinkProperties
 import android.net.Network
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.webkit.CookieManager
 import android.webkit.DownloadListener
@@ -32,10 +35,12 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
+import java.util.function.Consumer
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.OnBackPressedCallback
 import org.exambrodx.platform.WebViewSettingsAdapter
+import org.exambrodx.security.ExamEnvironmentPolicy
 import org.exambrodx.security.ExamOrigin
 import org.exambrodx.security.ExamUrlPolicy
 import org.exambrodx.security.RustUrlPolicy
@@ -45,6 +50,21 @@ class MainActivity : ComponentActivity() {
     private lateinit var statusText: TextView
     private lateinit var dnsStatusText: TextView
     private lateinit var sessionStateText: TextView
+    private lateinit var environmentStatusText: TextView
+    private var screenRecordingCallbackRegistered = false
+    private var screenRecordingState: Int? = null
+    private var screenRecordingDetectionFailed = false
+    private val screenRecordingCallback = Consumer<Int> { state ->
+        runOnUiThread {
+            screenRecordingState = state
+            refreshEnvironmentStatus()
+            if (examSessionController.isActive &&
+                state == WindowManager.SCREEN_RECORDING_STATE_VISIBLE) {
+                statusText.text =
+                    "Android reports that ExambroDX is visible in a screen recording."
+            }
+        }
+    }
     private val examSessionController = org.exambrodx.session.ExamSessionController()
     private lateinit var connectivityManager: ConnectivityManager
     private var dnsCallbackRegistered = false
@@ -99,6 +119,8 @@ class MainActivity : ComponentActivity() {
             }
         }
         refreshDnsStatus()
+        if (examSessionController.isActive) registerScreenRecordingDetection()
+        refreshEnvironmentStatus()
     }
 
     override fun onStop() {
@@ -110,7 +132,62 @@ class MainActivity : ComponentActivity() {
             }
             dnsCallbackRegistered = false
         }
+        unregisterScreenRecordingDetection()
+        refreshEnvironmentStatus()
         super.onStop()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) refreshEnvironmentStatus()
+    }
+
+    private fun registerScreenRecordingDetection() {
+        if (Build.VERSION.SDK_INT < 35 || screenRecordingCallbackRegistered) return
+        try {
+            val manager = getSystemService(WindowManager::class.java)
+            screenRecordingState = manager.addScreenRecordingCallback(mainExecutor, screenRecordingCallback)
+            screenRecordingCallbackRegistered = true
+            screenRecordingDetectionFailed = false
+        } catch (_: SecurityException) {
+            screenRecordingState = null
+            screenRecordingDetectionFailed = true
+            statusText.text = "Android screen-recording detection permission is unavailable."
+        } catch (_: RuntimeException) {
+            screenRecordingState = null
+            screenRecordingDetectionFailed = true
+            statusText.text = "Android screen-recording detection is unavailable on this device."
+        }
+        refreshEnvironmentStatus()
+    }
+
+    private fun unregisterScreenRecordingDetection() {
+        if (Build.VERSION.SDK_INT >= 35 && screenRecordingCallbackRegistered) {
+            try {
+                getSystemService(WindowManager::class.java).removeScreenRecordingCallback(screenRecordingCallback)
+            } catch (_: RuntimeException) {
+                // The callback may already have been removed during teardown.
+            }
+        }
+        screenRecordingCallbackRegistered = false
+        screenRecordingState = null
+    }
+
+    private fun refreshEnvironmentStatus() {
+        if (!::environmentStatusText.isInitialized) return
+        val lockTaskMode = getSystemService(ActivityManager::class.java).lockTaskModeState
+        val lockTaskDescription = ExamEnvironmentPolicy.lockTaskModeLabel(lockTaskMode)
+        val secureWindowEnabled = (window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE) != 0
+        val recordingDescription = when {
+            Build.VERSION.SDK_INT < 35 -> "recording visibility signal unavailable (Android 15+ required)"
+            screenRecordingDetectionFailed -> "recording visibility signal unavailable"
+            screenRecordingCallbackRegistered -> ExamEnvironmentPolicy.screenRecordingLabel(screenRecordingState)
+            examSessionController.isActive -> "recording visibility signal pending"
+            else -> "recording visibility check available during an exam session"
+        }
+        environmentStatusText.text = "Environment: screen protection " +
+            (if (secureWindowEnabled) "on" else "off") +
+            "; device mode " + lockTaskDescription + "; " + recordingDescription + "."
     }
 
     private fun refreshDnsStatus() {
@@ -179,6 +256,16 @@ class MainActivity : ComponentActivity() {
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
         root.addView(sessionStateText, matchWrap())
+
+        environmentStatusText = TextView(this).apply {
+            text = "Environment: screen protection is enabled only during an exam session."
+            textSize = 12f
+            setTextColor(Color.rgb(55, 65, 81))
+            setPadding(0, dp(4), 0, dp(4))
+            contentDescription = "Exam environment status"
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+        root.addView(environmentStatusText, matchWrap())
 
         dnsStatusText = TextView(this).apply {
             text = "DNS: checking Android system resolver…"
@@ -394,8 +481,11 @@ class MainActivity : ComponentActivity() {
         }
         addressBar.isEnabled = false
         browserBackCallback.isEnabled = true
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        registerScreenRecordingDetection()
+        refreshEnvironmentStatus()
         sessionStateText.text = "Session: active — ${origin.host}"
-        statusText.text = "Exam session started. Navigation remains limited to exact allowed hosts."
+        statusText.text = "Exam session started. Screen capture protection is active; navigation remains host-limited."
     }
 
     private fun confirmEndExamSession() {
@@ -414,6 +504,7 @@ class MainActivity : ComponentActivity() {
     private fun endExamSession() {
         if (!examSessionController.end()) return
         isEndingSession = true
+        unregisterScreenRecordingDetection()
         webView.stopLoading()
         webView.loadData("", "text/html", "UTF-8")
         addressBar.isEnabled = false
@@ -421,10 +512,12 @@ class MainActivity : ComponentActivity() {
         sessionStateText.text = "Session: ended — clearing website data"
         statusText.text = "Exam session ended. Clearing website data."
         clearWebsiteData {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
             isEndingSession = false
             addressBar.isEnabled = true
             sessionStateText.text = "Session: ended"
             browserBackCallback.isEnabled = webView.canGoBack()
+            refreshEnvironmentStatus()
         }
     }
 
@@ -555,6 +648,8 @@ class MainActivity : ComponentActivity() {
         (value * resources.displayMetrics.density).toInt()
 
     override fun onDestroy() {
+        unregisterScreenRecordingDetection()
+        window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         pendingFileCallback?.onReceiveValue(null)
         pendingFileCallback = null
         if (::webView.isInitialized) {

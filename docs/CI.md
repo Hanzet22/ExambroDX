@@ -50,3 +50,7 @@ On every run, test and lint reports are uploaded when present. A successful buil
 ## SDK setup correction
 
 The v3 \`android-actions/setup-android\` action defaults to requesting the legacy SDK package \`tools\`. Google no longer serves that package. This repository overrides the action input to install \`platform-tools\` only, then explicitly installs \`platforms;android-36\` and \`build-tools;36.0.0\`.
+
+## Emulator software CPU fallback
+
+The instrumentation job explicitly sets ANDROID_I_WANT_MY_TCG=yes. Standard GitHub-hosted Linux runners may not expose KVM acceleration; without this setting, the emulator runner can pass -accel off and Android Emulator refuses to start unless TCG software CPU emulation is explicitly enabled. The boot timeout is 900 seconds. This is a slower infrastructure fallback, not a change to the app runtime.

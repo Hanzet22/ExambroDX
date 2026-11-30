@@ -70,7 +70,9 @@ The initial release must not require an ExambroDX account, QR-code account bindi
 
 - Screen-pinning instructions for ordinary personal devices.
 - Optional managed-device Lock Task Mode integration for devices provisioned by an authorized device owner / DPC.
-- Screenshot protection using documented Android window security controls where appropriate.
+- Android FLAG_SECURE protection during an active exam session.
+- Android 15+ screen-recording visibility signal where the OS API is available.
+- Read-only reporting of standard, user-pinned, and managed Lock Task Mode states.
 - Focused fullscreen mode and controlled system-bar visibility.
 - User-visible explanation of which restrictions are active and which are not supported on the current device.
 
@@ -84,7 +86,9 @@ The initial release must not require an ExambroDX account, QR-code account bindi
 - Handle file uploads and downloads through explicit user-facing Android flows.
 - Request no permission until a feature needs it.
 - No location permission, contacts access, SMS access, call-log access, or unrelated device identifiers.
-- Do not describe screenshot blocking or kiosk mode as undefeatable anti-cheat.
+- Do not describe screenshot blocking, recording-visibility signals, or kiosk mode as undefeatable anti-cheat.
+- Do not infer cheating from a focus change or a single environment signal; these indicators must not automatically invalidate an exam.
+- Do not enumerate installed applications, accessibility services, or background app usage.
 - Preserve an accessible, documented exit and recovery path.
 
 ## 6. Browser-engine decision

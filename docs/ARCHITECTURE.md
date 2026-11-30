@@ -87,7 +87,11 @@ Fullscreen is a presentation feature, not a security boundary.
 
 Screen pinning is user-controlled. Stronger Lock Task Mode requires a device configured by an authorized device owner / DPC. The app must explain the active mode and must not pretend it can universally block system navigation on unmanaged devices.
 
-Screenshot protection can use Android window flags, but it is not a complete defense against external cameras or all device-level capture paths.
+During an active exam session the native shell enables FLAG_SECURE and clears it only after session cleanup. On Android 15+ it registers WindowManager.addScreenRecordingCallback while the session is active. It reports ActivityManager.lockTaskModeState as a read-only distinction between standard mode, user screen pinning, and managed Lock Task Mode.
+
+These signals are informational, not a device-integrity verdict. Screen-recording visibility does not identify the recorder or prove that recording is absent. Managed Lock Task Mode still requires authorized DPC/device-owner provisioning. The app does not enumerate installed apps or accessibility services, inspect answers, or save a behavioral event history.
+
+FLAG_SECURE is not a complete defense against external cameras or every device-level capture path.
 
 ## 6. Local-only data
 

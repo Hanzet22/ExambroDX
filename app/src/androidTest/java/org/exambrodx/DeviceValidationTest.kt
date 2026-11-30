@@ -3,6 +3,7 @@ package org.exambrodx
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
+import android.view.WindowManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
@@ -84,6 +85,24 @@ class DeviceValidationTest {
                 val sessionState = requireNotNull(findByDescription(root, "Exam session state")) as TextView
                 assertTrue(sessionState.text.toString().contains("active"))
                 assertFalse(address.isEnabled)
+            }
+        }
+    }
+
+    @Test
+    fun activeExamSessionEnablesSecureWindowAndExposesEnvironmentStatus() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val root = activity.findViewById<ViewGroup>(android.R.id.content)
+                val address = requireNotNull(findEditText(root))
+                address.setText("https://exam.example")
+                requireButton(root, "Open").performClick()
+                requireButton(root, "Start exam session").performClick()
+                val secureFlags = activity.window.attributes.flags
+                assertTrue((secureFlags and WindowManager.LayoutParams.FLAG_SECURE) != 0)
+                val status = requireNotNull(findByDescription(root, "Exam environment status")) as TextView
+                assertTrue(status.text.toString().contains("screen protection on"))
+                assertTrue(status.text.toString().contains("device mode"))
             }
         }
     }
