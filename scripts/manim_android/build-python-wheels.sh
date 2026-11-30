@@ -82,16 +82,6 @@ for archive in "$SDISTS"/*.tar.gz; do
   tar -xzf "$archive" -C "$destination" --strip-components=1
 done
 
-for package in pycairo manimpango; do
-  source_dir="$(find "$SOURCES" -mindepth 1 -maxdepth 1 -type d -iname "$package-*" -print -quit)"
-  if [[ -z "$source_dir" ]]; then
-    echo "Could not find source directory for $package" >&2
-    exit 1
-  fi
-  echo "Building Android wheel: $package from $source_dir"
-  python -m cibuildwheel --platform android --archs arm64_v8a "$source_dir" --output-dir "$WHEELS"
-done
-
 
 # ManimPango 0.7.1 treats PKG_CONFIG as one executable token, but CPython's
 # Android cross-build exports "pkg-config --define-prefix". Patch the pinned
@@ -102,6 +92,16 @@ if [[ -z "$manimpango_source" ]]; then
   exit 1
 fi
 python "$ROOT/scripts/manim_android/patch-manimpango-pkg-config.py" "$manimpango_source"
+
+for package in pycairo manimpango; do
+  source_dir="$(find "$SOURCES" -mindepth 1 -maxdepth 1 -type d -iname "$package-*" -print -quit)"
+  if [[ -z "$source_dir" ]]; then
+    echo "Could not find source directory for $package" >&2
+    exit 1
+  fi
+  echo "Building Android wheel: $package from $source_dir"
+  python -m cibuildwheel --platform android --archs arm64_v8a "$source_dir" --output-dir "$WHEELS"
+done
 
 echo "Built wheels:"
 find "$WHEELS" -maxdepth 1 -type f -name '*.whl' -print
