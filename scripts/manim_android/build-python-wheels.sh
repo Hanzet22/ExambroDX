@@ -22,8 +22,51 @@ export CIBW_BUILD_VERBOSITY=1
 export CIBW_ENVIRONMENT="PKG_CONFIG_LIBDIR=$PKG_CONFIG_LIBDIR PKG_CONFIG_PATH=''"
 
 mkdir -p "$SDISTS" "$SOURCES" "$WHEELS"
-python -m pip download --no-deps --no-binary=:all: --dest "$SDISTS" \
-  "pycairo==1.29.0" "manimpango==0.7.1"
+# Download pinned source archives directly from PyPI. "pip download" may run
+# PEP 517 metadata hooks on the host before cibuildwheel creates its Android
+# cross-build environment; Pycairo's Meson metadata step then sees host cc and
+# incorrectly attempts to link the Android AArch64 static Cairo archive.
+download_sdist() {
+  local package="$1"
+  local version="$2"
+  python - "$package" "$version" "$SDISTS" <<'PY'
+import hashlib
+import json
+import sys
+import urllib.request
+from pathlib import Path
+
+package, version, destination = sys.argv[1:]
+api_url = f"https://pypi.org/pypi/{package}/{version}/json"
+request = urllib.request.Request(api_url, headers={"User-Agent": "ExambroDX-Android-Wheel-Builder/1.0"})
+with urllib.request.urlopen(request, timeout=60) as response:
+    metadata = json.load(response)
+
+sdists = [item for item in metadata["urls"] if item["packagetype"] == "sdist"]
+if len(sdists) != 1:
+    raise SystemExit(f"Expected one sdist for {package}=={version}, found {len(sdists)}")
+
+artifact = sdists[0]
+url = artifact["url"]
+if not url.startswith("https://files.pythonhosted.org/"):
+    raise SystemExit(f"Unexpected PyPI artifact host: {url}")
+
+with urllib.request.urlopen(url, timeout=120) as response:
+    content = response.read()
+
+actual = hashlib.sha256(content).hexdigest()
+expected = artifact["digests"]["sha256"]
+if actual != expected:
+    raise SystemExit(f"SHA256 mismatch for {artifact['filename']}: {actual} != {expected}")
+
+path = Path(destination) / artifact["filename"]
+path.write_bytes(content)
+print(f"Downloaded {path.name} (sha256={actual})")
+PY
+}
+
+download_sdist "pycairo" "1.29.0"
+download_sdist "manimpango" "0.7.1"
 
 for archive in "$SDISTS"/*.tar.gz; do
   name="$(basename "$archive" .tar.gz)"

@@ -98,6 +98,10 @@ The bridge accepts a short title and returns a small JSON plan with an allowlist
 
 Rendering runs on the Android animation system and must remain lightweight. More expensive scene generation must run off the UI thread, use app-private cache locations, enforce memory/time/output limits, and be cancelled with the owning Android lifecycle. These controls are resource and API boundaries, not a sandbox for hostile Python code.
 
+## Native wheel build diagnosis (2026-11-30)
+
+The first cibuildwheel Android attempt successfully produced the ARM64 Cairo/Pango static stack, but failed before cibuildwheel started. The source-distribution acquisition step used `pip download --no-binary=:all:`, which triggered Pycairo's PEP 517 metadata hook on the x86_64 GitHub runner. Meson therefore selected host `cc` and tried to link the Android AArch64 `libcairo.a`, producing an ELF machine mismatch (`EM: 183`). The fix is to download the pinned PyPI sdist archives directly, verify each archive against the SHA-256 digest in PyPI's JSON metadata, and only then pass the extracted source directories to cibuildwheel. The Android cross-build environment must own all PEP 517 metadata and compilation steps.
+
 ## Build and validation
 
 The Android CI runner provides JDK 17, Android SDK 36, Gradle 8.13 and host Python 3.13. Host Python tests pass, including the no-SciPy fallback test; the ARM64 device variant builds and the x86_64 CI flavor passes embedded-runtime instrumentation tests. With SciPy included, the ARM64 debug APK measured 75,743,068 bytes. The device flavor without SciPy measures 41,084,588 bytes, a reduction of 34,658,480 bytes (45.8%). Inspection of the packaged requirements archive confirms that SciPy is absent from the device APK. Physical ARM64 device imports and 16 KB ELF inspection remain required before production enablement.
