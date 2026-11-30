@@ -113,8 +113,9 @@ class MainActivity : ComponentActivity() {
 
         root.addView(actionButton("Allowed hosts") { editAllowedHosts() }, matchWrap())
         root.addView(actionButton("Clear website data") { confirmClearWebsiteData() }, matchWrap())
-        animationDemoButton = actionButton("Python Animation Demo") { showPythonAnimationDemo() }
-        root.addView(animationDemoButton, matchWrap())
+        val animationButton = actionButton("Python Animation Demo") { showPythonAnimationDemo() }
+        animationDemoButton = animationButton
+        root.addView(animationButton, matchWrap())
 
         progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 100
