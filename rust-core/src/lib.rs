@@ -145,6 +145,27 @@ mod tests {
     }
 
     #[test]
+    fn rejects_malformed_dns_labels_and_overlong_labels() {
+        let invalid = [
+            "https://-exam.example/",
+            "https://exam-.example/",
+            "https://exam..example/",
+            &format!("https://{} .example/", "a".repeat(64)),
+        ];
+        for candidate in invalid {
+            assert!(
+                parse_https_target(candidate).is_none(),
+                "expected malformed hostname to be rejected: {candidate}"
+            );
+        }
+
+        assert!(normalize_allowed_host("-exam.example").is_none());
+        assert!(normalize_allowed_host("exam-.example").is_none());
+        assert!(normalize_allowed_host("exam..example").is_none());
+        assert!(normalize_allowed_host(&format!("{}.example", "a".repeat(64))).is_none());
+    }
+
+    #[test]
     fn matching_is_exact_not_suffix_based() {
         let allowed = vec!["example.com".to_string()];
         assert!(allows_main_frame_navigation("https://example.com/test", &allowed));
