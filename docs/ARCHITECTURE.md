@@ -49,7 +49,7 @@ Owns WebView configuration, navigation callbacks, page-load state, safe browsing
 
 ### Rust core
 
-Candidate responsibilities: URL normalization, allowlist matching, configuration validation, and deterministic policy logic. Keep APIs small and data-oriented.
+Owns deterministic HTTPS URL parsing, exact-host allowlist matching, and top-level navigation policy. The Android ARM64 shared library is called through a narrow JNI facade. Kotlin retains a fallback implementation if native loading fails. The Rust module never performs DNS or network I/O.
 
 ### C++ NDK module
 

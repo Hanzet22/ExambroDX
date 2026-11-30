@@ -34,6 +34,7 @@ import androidx.activity.OnBackPressedCallback
 import org.exambrodx.platform.WebViewSettingsAdapter
 import org.exambrodx.security.ExamOrigin
 import org.exambrodx.security.ExamUrlPolicy
+import org.exambrodx.security.RustUrlPolicy
 
 class MainActivity : ComponentActivity() {
     private lateinit var addressBar: EditText
@@ -194,7 +195,7 @@ class MainActivity : ComponentActivity() {
                 request: WebResourceRequest
             ): Boolean {
                 if (!request.isForMainFrame) return false
-                if (ExamUrlPolicy.allowsMainFrameNavigation(
+                if (RustUrlPolicy.allowsMainFrameNavigation(
                         request.url.toString(), allowedHosts
                     )) return false
                 statusText.text = "Blocked host or insecure top-level navigation."

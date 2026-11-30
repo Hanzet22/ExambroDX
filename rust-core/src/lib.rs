@@ -102,3 +102,25 @@ mod tests {
         assert!(!allows_main_frame_navigation("https://sub.example.com", &allowed));
     }
 }
+
+
+/// Narrow JNI adapter. DNS and network resolution remain owned by Android.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_org_exambrodx_security_RustUrlPolicy_nativeAllowsMainFrameNavigation<'local>(
+    mut env: jni::JNIEnv<'local>,
+    _class: jni::objects::JClass<'local>,
+    raw_url: jni::objects::JString<'local>,
+    raw_allowed_hosts: jni::objects::JString<'local>,
+) -> jni::sys::jboolean {
+    let url: String = match env.get_string(&raw_url) {
+        Ok(value) => value.into(),
+        Err(_) => return 0,
+    };
+    let hosts_text: String = match env.get_string(&raw_allowed_hosts) {
+        Ok(value) => value.into(),
+        Err(_) => return 0,
+    };
+    let hosts: Vec<String> = hosts_text.lines().map(str::to_owned).collect();
+    if allows_main_frame_navigation(&url, &hosts) { 1 } else { 0 }
+}

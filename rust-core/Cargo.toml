@@ -9,4 +9,5 @@ description = "Platform-independent URL and exact-host policy for ExambroDX"
 crate-type = ["rlib", "cdylib"]
 
 [dependencies]
-url = "2.5"
+jni = "=0.21.1"
+url = "=2.5.7"
