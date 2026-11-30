@@ -15,6 +15,9 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.webkit.CookieManager
+import android.webkit.DownloadListener
+import android.webkit.GeolocationPermissions
+import android.webkit.PermissionRequest
 import android.webkit.SafeBrowsingResponse
 import android.webkit.ValueCallback
 import android.webkit.WebStorage
@@ -30,6 +33,7 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.OnBackPressedCallback
 import org.exambrodx.platform.WebViewSettingsAdapter
 import org.exambrodx.security.ExamOrigin
@@ -52,6 +56,11 @@ class MainActivity : ComponentActivity() {
     private var examOrigin: ExamOrigin? = null
     private var allowedHosts: Set<String> = emptySet()
     private var pendingFileCallback: ValueCallback<Array<Uri>>? = null
+    private val documentPickerLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        handleDocumentPickerResult(result.resultCode, result.data)
+    }
     private lateinit var browserBackCallback: OnBackPressedCallback
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -221,6 +230,27 @@ class MainActivity : ComponentActivity() {
                 browserBackCallback.isEnabled = view.canGoBack()
             }
 
+            override fun onReceivedError(
+                view: WebView,
+                request: WebResourceRequest,
+                error: android.webkit.WebResourceError
+            ) {
+                if (request.isForMainFrame) {
+                    statusText.text = "Page load failed. Check the connection and try again."
+                    progressBar.visibility = View.GONE
+                }
+            }
+
+            override fun onReceivedHttpError(
+                view: WebView,
+                request: WebResourceRequest,
+                response: android.webkit.WebResourceResponse
+            ) {
+                if (request.isForMainFrame && response.statusCode >= 400) {
+                    statusText.text = "The exam website returned HTTP " + response.statusCode + "."
+                }
+            }
+
             override fun onSafeBrowsingHit(
                 view: WebView,
                 request: WebResourceRequest,
@@ -232,6 +262,25 @@ class MainActivity : ComponentActivity() {
             }
         }
         webView.webChromeClient = object : WebChromeClient() {
+            override fun onPermissionRequest(request: PermissionRequest) {
+                // External exam pages receive no camera, microphone, or other WebView grants.
+                request.deny()
+            }
+
+            override fun onGeolocationPermissionsShowPrompt(
+                origin: String,
+                callback: GeolocationPermissions.Callback
+            ) {
+                callback.invoke(origin, false, false)
+            }
+
+            override fun onCreateWindow(
+                view: WebView,
+                isDialog: Boolean,
+                isUserGesture: Boolean,
+                resultMsg: android.os.Message
+            ): Boolean = false
+
             override fun onProgressChanged(view: WebView, newProgress: Int) {
                 progressBar.progress = newProgress
                 progressBar.visibility = if (newProgress in 1..99) View.VISIBLE else View.GONE
@@ -249,6 +298,14 @@ class MainActivity : ComponentActivity() {
                 return true
             }
         }
+        webView.setDownloadListener(DownloadListener { _, _, _, _, _ ->
+            statusText.text = "Downloads are disabled in this build."
+            Toast.makeText(
+                this@MainActivity,
+                "Downloads are disabled. No file was downloaded.",
+                Toast.LENGTH_LONG
+            ).show()
+        })
     }
 
     private fun launchDocumentPicker(params: WebChromeClient.FileChooserParams) {
@@ -266,9 +323,8 @@ class MainActivity : ComponentActivity() {
             putExtra(Intent.EXTRA_ALLOW_MULTIPLE, allowMultiple)
         }
         try {
-            startActivityForResult(
-                Intent.createChooser(picker, "Choose exam attachment"),
-                FILE_CHOOSER_REQUEST
+            documentPickerLauncher.launch(
+                Intent.createChooser(picker, "Choose exam attachment")
             )
         } catch (_: ActivityNotFoundException) {
             pendingFileCallback?.onReceiveValue(null)
@@ -277,10 +333,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    @Deprecated("Required for the platform document-picker result on this Activity base class.")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != FILE_CHOOSER_REQUEST) return
+    private fun handleDocumentPickerResult(resultCode: Int, data: Intent?) {
         val selectedUris = if (resultCode == RESULT_OK && data != null) {
             val candidates = buildList {
                 data.clipData?.let { clip ->
@@ -413,6 +466,5 @@ class MainActivity : ComponentActivity() {
     companion object {
         private const val PREFERENCES = "exambrodx_local_preferences"
         private const val ALLOWED_HOSTS_KEY = "allowed_exact_https_hosts"
-        private const val FILE_CHOOSER_REQUEST = 4102
     }
 }
