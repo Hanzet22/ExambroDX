@@ -27,15 +27,19 @@ The workflow runs the Rust policy unit tests, cross-compiles the Rust shared lib
 
 ```sh
 gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --no-daemon --stacktrace
+
+# Android emulator instrumentation
+gradle :app:connectedDebugAndroidTest --no-daemon --stacktrace
 ```
 
-It also verifies that `libexambrodx_policy.so` exists under the ARM64 JNI library directory and is packaged into the debug APK.
+It also runs Android instrumentation tests on an API 35 x86_64 emulator, then verifies that `libexambrodx_policy.so` exists under the ARM64 JNI library directory and is packaged into the debug APK. The emulator exercises the Kotlin fallback because the shipped native library is ARM64-only; JNI loading must still be verified on an ARM64 Android device.
 
 On every run, test and lint reports are uploaded when present. A successful build also uploads the unsigned debug APK as the `exambrodx-debug-apk` artifact.
 
 ## Current boundaries
 
 - This workflow builds the Android debug variant only.
+- Emulator instrumentation is automated; it is not a substitute for physical ARM64 device validation.
 - It does not sign a release APK, publish to an app store, or deploy to a server.
 - It does not claim physical-device validation or complete exam-site compatibility.
 - Rust is compiled for `aarch64-linux-android` and packaged for `arm64-v8a`.
