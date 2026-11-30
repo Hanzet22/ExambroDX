@@ -56,6 +56,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var progressBar: ProgressBar
     private lateinit var webView: WebView
     private var examOrigin: ExamOrigin? = null
+    private var isEndingSession = false
     private var allowedHosts: Set<String> = emptySet()
     private var pendingFileCallback: ValueCallback<Array<Uri>>? = null
     private val documentPickerLauncher = registerForActivityResult(
@@ -69,7 +70,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         browserBackCallback = object : OnBackPressedCallback(false) {
             override fun handleOnBackPressed() {
-                if (::webView.isInitialized && webView.canGoBack()) {
+                if (isEndingSession) {
+                    statusText.text = "Please wait while exam session data is cleared."
+                } else if (::webView.isInitialized && webView.canGoBack()) {
                     webView.goBack()
                 } else if (examSessionController.isActive) {
                     statusText.text = "End the exam session before leaving the browser."
@@ -155,12 +158,14 @@ class MainActivity : ComponentActivity() {
         }
         actions.addView(actionButton("Open") { openAddress() }, weightedButton())
         actions.addView(actionButton("Back") {
-            if (webView.canGoBack()) webView.goBack()
+            if (!isEndingSession && webView.canGoBack()) webView.goBack()
         }, weightedButton())
         actions.addView(actionButton("Forward") {
-            if (webView.canGoForward()) webView.goForward()
+            if (!isEndingSession && webView.canGoForward()) webView.goForward()
         }, weightedButton())
-        actions.addView(actionButton("Reload") { webView.reload() }, weightedButton())
+        actions.addView(actionButton("Reload") {
+            if (!isEndingSession) webView.reload()
+        }, weightedButton())
         root.addView(actions, matchWrap())
 
         root.addView(actionButton("Allowed hosts") { editAllowedHosts() }, matchWrap())
@@ -369,6 +374,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun startExamSession() {
+        if (isEndingSession) {
+            statusText.text = "Please wait while previous session data is cleared."
+            return
+        }
         val origin = examOrigin
         if (origin == null) {
             statusText.text = "Open an allowed HTTPS exam website before starting a session."
@@ -404,6 +413,7 @@ class MainActivity : ComponentActivity() {
 
     private fun endExamSession() {
         if (!examSessionController.end()) return
+        isEndingSession = true
         webView.stopLoading()
         webView.loadData("", "text/html", "UTF-8")
         addressBar.isEnabled = false
@@ -411,6 +421,7 @@ class MainActivity : ComponentActivity() {
         sessionStateText.text = "Session: ended — clearing website data"
         statusText.text = "Exam session ended. Clearing website data."
         clearWebsiteData {
+            isEndingSession = false
             addressBar.isEnabled = true
             sessionStateText.text = "Session: ended"
             browserBackCallback.isEnabled = webView.canGoBack()
@@ -418,6 +429,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun confirmClearWebsiteData() {
+        if (isEndingSession) {
+            statusText.text = "Please wait while exam session data is cleared."
+            return
+        }
         if (examSessionController.isActive) {
             statusText.text = "End the active exam session before clearing website data."
             return
@@ -451,6 +466,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun openAddress() {
+        if (isEndingSession) {
+            statusText.text = "Please wait while exam session data is cleared."
+            return
+        }
         if (examSessionController.isActive) {
             statusText.text = "End the active exam session before changing the address."
             return
@@ -476,6 +495,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun editAllowedHosts() {
+        if (isEndingSession) {
+            statusText.text = "Please wait while exam session data is cleared."
+            return
+        }
         if (examSessionController.isActive) {
             statusText.text = "Allowed hosts cannot be edited during an active exam session."
             return
