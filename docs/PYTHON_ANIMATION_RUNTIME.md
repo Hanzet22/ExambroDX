@@ -4,13 +4,13 @@
 
 This change embeds Python 3.13 with Chaquopy 17.2 and adds a narrow Kotlin-to-Python bridge. The product device variant targets Android ARM64 (arm64-v8a), minSdk 31. A separate x86_64 CI flavor runs the same embedded runtime on an Android emulator.
 
-The Android-native renderer is the primary rendering path. Python now imports pinned NumPy, SciPy and Pillow Android wheels at runtime. This is a scientific/image dependency foundation, not yet a full ManimCE installation.
+The Android-native renderer is the primary rendering path. The ARM64 device variant bundles NumPy and Pillow. SciPy is installed only in the x86_64 CI flavor until the Manim backend needs it, avoiding an unused large native dependency in the shipped device APK. This is a Python animation foundation, not yet a full ManimCE installation.
 
 ## Architecture
 
 - **Host:** Kotlin/Android owns lifecycle, UI, rendering and output.
 - **Runtime:** Chaquopy 17.2 embeds CPython 3.13 for ARM64 and x86_64 CI.
-- **Scientific/image dependencies:** NumPy 2.3.2, SciPy 1.16.1 and Pillow 13.0.0 are bundled from Android wheel indexes.
+- **Scientific/image dependencies:** NumPy 2.3.2 and Pillow 13.0.0 are bundled in the device flavor. SciPy 1.16.1 is bundled in the CI flavor only and is tested there.
 - **Python API:** app/src/main/python/exambrodx_animation.py contains trusted, bundled animation-plan functions and a native dependency import probe.
 - **Bridge:** PythonAnimationRuntime initializes Python lazily and calls only named module functions. It does not expose eval, exec, arbitrary module imports, or a WebView bridge.
 - **Native backend:** AnimationPlanView renders the bounded plan using Android Canvas and Android property animations.
@@ -40,7 +40,7 @@ The audit uses the pinned upstream [ManimCE v0.22.1 pyproject](https://github.co
 | pydub >=0.22.0 | Pure Python wrapper | Candidate as Python code, but audio workflow still depends on a usable FFmpeg/PyAV path |
 | pygments >=2.17 | Pure Python | Candidate; resolve a universal wheel |
 | rich >=12.0.0 | Pure Python | Candidate; resolve a universal wheel |
-| scipy >=1.15.0 (Python 3.13) | Native numerical extension | SciPy 1.16.1 cp313 Android ARM64 and x86_64 wheels available from Chaquopy's upstream wheel index; bundled and import-probed |
+| scipy >=1.15.0 (Python 3.13) | Native numerical extension | SciPy 1.16.1 cp313 Android ARM64 and x86_64 wheels available from Chaquopy's upstream index; bundled and import-probed in CI flavor only, deferred from device APK until Manim backend integration |
 | screeninfo >=0.7.0 | Platform-sensitive display enumeration | Desktop monitor discovery is not an Android window API; replace with Android display metrics where needed |
 | skia-pathops >=0.9.0 | Native extension | No compatible cp313 Android ARM64 wheel verified |
 | srt >=3.0.0 | Pure Python | Candidate; resolve a universal wheel |
@@ -52,12 +52,26 @@ The audit uses the pinned upstream [ManimCE v0.22.1 pyproject](https://github.co
 ### Wheel source and verification notes (2026-11-30)
 
 - Chaquopy 17.2 supports Python 3.13, ARM64 and minSdk 24. Python 3.13 is 64-bit only and is a better baseline for Android 16 KB page-size compatibility.
-- NumPy 2.3.2 cp313 Android ARM64/x86_64 and SciPy 1.16.1 cp313 Android ARM64/x86_64 were found in Chaquopy's pypi-upstream index. Pillow 13.0.0 cp313 Android ARM64/x86_64 was found in Py Extra Wheels.
+- NumPy 2.3.2 cp313 Android ARM64/x86_64 and SciPy 1.16.1 cp313 Android ARM64/x86_64 were found in Chaquopy's pypi-upstream index. Pillow 13.0.0 cp313 Android ARM64/x86_64 was found in Py Extra Wheels. NumPy and Pillow are included in the ARM64 device flavor; SciPy is included only in the x86_64 CI flavor.
 - The wheel indexes are third-party or upstream-preview sources. Pin exact versions, inspect provenance and native ELF dependencies, and run APK-level import tests before treating these wheels as production-ready.
 - Android 16 KB support is not guaranteed by the Python version alone. Every native shared library, including transitive BLAS, Fortran, FreeType, JPEG and PNG libraries, must have compatible ELF alignment and load correctly.
 - Chaquopy 17.x pip requirements are installed from binary wheels. Desktop manylinux_aarch64 or Termux linux_aarch64 wheels are not Android wheels.
 
 Not verified means no compatible public wheel was confirmed in the inspected indexes; it does not prove no private or third-party build exists. A wheel filename is not sufficient evidence that all ELF dependencies load successfully inside the APK.
+
+## ManimCE eager import closure
+
+The upstream v0.22.1 package cannot be imported as a full Android module by adding Cairo/Pango alone. Its initializer eagerly imports modules which pull in additional dependencies:
+
+- `manim/__init__.py` imports `mobject.geometry.boolean_ops`, which imports `pathops` from `skia-pathops`.
+- `manim/__init__.py` imports `scene.scene_file_writer`, which imports PyAV (`av`) at module load time.
+- `manim/__init__.py` imports `scene.scene`; that module imports `watchdog` and the OpenGL renderer, which imports `moderngl`.
+- `manim/__init__.py` imports `mobject.text.text_mobject`, which imports `manimpango`.
+- The scene writer also imports Pillow and SRT. The Cairo renderer needs Pycairo.
+
+Upstream source references: [initializer](https://github.com/ManimCommunity/manim/blob/v0.22.1/manim/__init__.py), [scene writer](https://github.com/ManimCommunity/manim/blob/v0.22.1/manim/scene/scene_file_writer.py), [scene module](https://github.com/ManimCommunity/manim/blob/v0.22.1/manim/scene/scene.py), [OpenGL renderer](https://github.com/ManimCommunity/manim/blob/v0.22.1/manim/renderer/opengl_renderer.py), [boolean operations](https://github.com/ManimCommunity/manim/blob/v0.22.1/manim/mobject/geometry/boolean_ops.py), and [text mobject](https://github.com/ManimCommunity/manim/blob/v0.22.1/manim/mobject/text/text_mobject.py).
+
+A restricted Cairo-only port therefore needs explicit lazy/optional imports, an Android-compatible output adapter, and a defined policy for boolean geometry and desktop file watching. Do not label that patched subset as unmodified full ManimCE.
 
 ## Concrete native porting blockers
 
@@ -86,11 +100,12 @@ Rendering runs on the Android animation system and must remain lightweight. More
 
 ## Build and validation
 
-The Android CI runner provides JDK 17, Android SDK 36, Gradle 8.13 and host Python 3.13. Host Python tests import pinned scientific/image package versions. The device variant builds ARM64; the CI flavor runs runtime instrumentation tests on an x86_64 Android emulator. Physical ARM64 device imports and 16 KB ELF inspection remain required before production enablement.
+The Android CI runner provides JDK 17, Android SDK 36, Gradle 8.13 and host Python 3.13. Host Python tests pass; the ARM64 device variant builds and the x86_64 CI flavor runs embedded-runtime instrumentation tests. A previous ARM64 debug APK measured 75.7 MB with SciPy included; the device flavor now excludes SciPy, and its new artifact size is being measured. Physical ARM64 device imports and 16 KB ELF inspection remain required before production enablement.
 
 ## Next milestones
 
-1. Validate NumPy/SciPy/Pillow imports inside the installed ARM64 APK.
-2. Build and package the missing Manim native dependency stack, starting with Cairo/Pango.
-3. Add instrumentation coverage for runtime startup, native imports and Python-to-Kotlin plan exchange.
-4. Add Manim compatibility incrementally only after each dependency and scene is demonstrated on physical ARM64 devices.
+1. Measure the reduced ARM64 device APK and verify the no-SciPy fallback path.
+2. Complete the pinned Cairo/Pango cross-build, then cross-build Pycairo and ManimPango with cibuildwheel Android mode.
+3. Audit AArch64 ELF dependencies and 16 KB PT_LOAD alignment before considering wheel integration.
+4. Build the remaining Manim native dependencies and patch the import closure only after each package is validated.
+5. Add Manim compatibility incrementally only after each dependency and scene is demonstrated on physical ARM64 devices.
