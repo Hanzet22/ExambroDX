@@ -25,7 +25,7 @@ export CIBW_BUILD_VERBOSITY=1
 export CIBW_ENVIRONMENT="PKG_CONFIG_PATH=$PKG_CONFIG_PATH"
 # Fail early with a useful diagnostic if the target Cairo/Pango metadata is
 # not visible inside cibuildwheel's actual Android cross-build environment.
-export CIBW_BEFORE_BUILD="python \"$ROOT/scripts/manim_android/patch-python-pkgconfig.py\" && pkg-config --modversion cairo pangocairo"
+export CIBW_BEFORE_BUILD="python \"$ROOT/scripts/manim_android/patch-python-pkgconfig.py\" && pkg-config --modversion cairo pangocairo && pkg-config --libs python-3.13"
 
 mkdir -p "$SDISTS" "$SOURCES" "$WHEELS"
 # Download pinned source archives directly from PyPI. "pip download" may run
