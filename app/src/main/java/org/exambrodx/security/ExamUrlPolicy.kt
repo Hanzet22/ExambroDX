@@ -9,6 +9,7 @@ object ExamUrlPolicy {
     fun parseInitialUrl(raw: String): Pair<URI, ExamOrigin>? {
         val uri = parseHttpsUri(raw) ?: return null
         val host = uri.host?.lowercase(Locale.ROOT) ?: return null
+        if (!isValidAsciiDnsHost(host)) return null
         val port = if (uri.port == -1) 443 else uri.port
         return uri to ExamOrigin(host, port)
     }
@@ -22,16 +23,7 @@ object ExamUrlPolicy {
             if (uri.rawUserInfo != null || uri.port != -1) return null
             if (uri.rawPath.isNotEmpty() || uri.rawQuery != null || uri.rawFragment != null) return null
             val host = uri.host?.lowercase(Locale.ROOT) ?: return null
-            if (host.length > 253 || host.startsWith(".") || host.endsWith(".") || ".." in host) {
-                return null
-            }
-            if (host.split(".").any { label ->
-                    label.isEmpty() || label.length > 63 ||
-                    !label.first().isLetterOrDigit() || !label.last().isLetterOrDigit() ||
-                    label.any { character ->
-                        !(character in 'a'..'z' || character in '0'..'9' || character == '-')
-                    }
-                }) return null
+            if (!isValidAsciiDnsHost(host)) return null
             host
         } catch (_: Exception) {
             null
@@ -45,6 +37,20 @@ object ExamUrlPolicy {
             .asSequence()
             .mapNotNull(::parseAllowedHost)
             .any { it == host }
+    }
+
+    private fun isValidAsciiDnsHost(host: String): Boolean {
+        if (host.isEmpty() || host.length > 253 || host.startsWith(".") ||
+            host.endsWith(".") || ".." in host || host.startsWith("[") || host.endsWith("]")) {
+            return false
+        }
+        return host.split(".").all { label ->
+            label.isNotEmpty() && label.length <= 63 &&
+                label.first().isLetterOrDigit() && label.last().isLetterOrDigit() &&
+                label.all { character ->
+                    character in 'a'..'z' || character in '0'..'9' || character == '-'
+                }
+        }
     }
 
     private fun parseHttpsUri(raw: String): URI? {
