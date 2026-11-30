@@ -49,6 +49,13 @@ jobs:
           gradle --version
           sdkmanager --list_installed
 
+      - name: Set up Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Run Rust policy tests
+        run: cargo test --manifest-path rust-core/Cargo.toml --locked
+        continue-on-error: false
+
       - name: Run unit tests, Android lint and assemble debug APK
         run: >-
           gradle
