@@ -146,15 +146,15 @@ mod tests {
 
     #[test]
     fn rejects_malformed_dns_labels_and_overlong_labels() {
-        let invalid = [
-            "https://-exam.example/",
-            "https://exam-.example/",
-            "https://exam..example/",
-            &format!("https://{} .example/", "a".repeat(64)),
+        let invalid = vec![
+            "https://-exam.example/".to_string(),
+            "https://exam-.example/".to_string(),
+            "https://exam..example/".to_string(),
+            format!("https://{}.example/", "a".repeat(64)),
         ];
         for candidate in invalid {
             assert!(
-                parse_https_target(candidate).is_none(),
+                parse_https_target(&candidate).is_none(),
                 "expected malformed hostname to be rejected: {candidate}"
             );
         }
