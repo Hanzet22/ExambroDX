@@ -10,16 +10,58 @@ import android.widget.TextView
 import android.widget.ScrollView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import org.exambrodx.security.ExamUrlPolicy
 import org.exambrodx.security.RustUrlPolicy
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class DeviceValidationTest {
+    @Before
+    fun clearSessionRecoveryMarker() {
+        InstrumentationRegistry.getInstrumentation().targetContext
+            .getSharedPreferences("exambrodx_local_preferences", 0)
+            .edit()
+            .remove("session_recovery_required")
+            .commit()
+    }
+
+    @Test
+    fun interruptedSessionRecoveryKeepsBrowserLockedUntilCleanup() {
+        val preferences = InstrumentationRegistry.getInstrumentation().targetContext
+            .getSharedPreferences("exambrodx_local_preferences", 0)
+        assertTrue(preferences.edit().putBoolean("session_recovery_required", true).commit())
+
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val root = activity.findViewById<ViewGroup>(android.R.id.content)
+                val address = requireNotNull(findEditText(root))
+                val state = requireNotNull(
+                    findByDescription(root, "Exam session state")
+                ) as TextView
+                val secure = (activity.window.attributes.flags and
+                    WindowManager.LayoutParams.FLAG_SECURE) != 0
+
+                assertTrue(
+                    "Recovery must be visible while cleanup is pending or after it completes",
+                    state.text.toString().contains("recovery", ignoreCase = true)
+                )
+                if (preferences.getBoolean("session_recovery_required", false)) {
+                    assertFalse("Address entry must stay locked during recovery", address.isEnabled)
+                    assertTrue("FLAG_SECURE must stay enabled during recovery", secure)
+                } else {
+                    assertTrue("Address entry unlocks only after recovery cleanup", address.isEnabled)
+                    assertFalse("FLAG_SECURE clears after recovery cleanup", secure)
+                }
+            }
+        }
+    }
+
     @Test
     fun activityLaunchesAndExposesAccessibleStatusControls() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
