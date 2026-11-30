@@ -29,7 +29,7 @@ class ExamSessionController {
 
     fun start(exactHost: String): Boolean {
         val host = exactHost.trim().lowercase(Locale.ROOT)
-        if (host.isEmpty() || isActive) return false
+        if (host.isEmpty() || phase != ExamSessionPhase.IDLE) return false
         snapshot = ExamSessionSnapshot(ExamSessionPhase.ACTIVE, host)
         return true
     }
