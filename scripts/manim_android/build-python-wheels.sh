@@ -15,9 +15,7 @@ WHEELS="$WORK/wheelhouse"
 export PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig:$PREFIX/share/pkgconfig"
 export PKG_CONFIG_PATH=""
 export ANDROID_API_LEVEL=31
-export CIBW_PLATFORM=android
 export CIBW_BUILD="cp313-android_arm64_v8a"
-export CIBW_ARCHS=arm64_v8a
 export CIBW_BUILD_FRONTEND=build
 export CIBW_TEST_SKIP="*"
 export CIBW_BUILD_VERBOSITY=1
@@ -41,7 +39,7 @@ for package in pycairo manimpango; do
     exit 1
   fi
   echo "Building Android wheel: $package from $source_dir"
-  python -m cibuildwheel "$source_dir" --output-dir "$WHEELS"
+  python -m cibuildwheel --platform android --archs arm64_v8a "$source_dir" --output-dir "$WHEELS"
 done
 
 echo "Built wheels:"
