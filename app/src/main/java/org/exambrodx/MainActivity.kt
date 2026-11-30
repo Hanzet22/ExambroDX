@@ -115,7 +115,11 @@ class MainActivity : ComponentActivity() {
         configureBrowser()
         connectivityManager = getSystemService(ConnectivityManager::class.java)
         refreshDnsStatus()
-        restoreSavedSessionState(savedInstanceState)
+        if (savedInstanceState == null && hasInterruptedSessionMarker()) {
+            recoverInterruptedSession()
+        } else {
+            restoreSavedSessionState(savedInstanceState)
+        }
         if (savedInstanceState?.getBoolean(STATE_FOCUS_MODE) == true) {
             setFocusedFullscreen(true, updateStatus = false)
         }
@@ -134,6 +138,41 @@ class MainActivity : ComponentActivity() {
         outState.putBoolean(STATE_FOCUS_MODE, focusModeEnabled)
     }
 
+    /**
+     * A persistent marker lets a cold launch detect that the previous process
+     * ended while an exam session was active. Recovery is fail-closed: clear
+     * WebView site data before unlocking the browser for a new session.
+     */
+    private fun hasInterruptedSessionMarker(): Boolean =
+        getSharedPreferences(PREFERENCES, MODE_PRIVATE)
+            .getBoolean(SESSION_RECOVERY_REQUIRED_KEY, false)
+
+    private fun clearInterruptedSessionMarker(): Boolean =
+        getSharedPreferences(PREFERENCES, MODE_PRIVATE).edit()
+            .remove(SESSION_RECOVERY_REQUIRED_KEY)
+            .commit()
+
+    private fun recoverInterruptedSession() {
+        isEndingSession = true
+        addressBar.isEnabled = false
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        sessionStateText.text = "Session: recovery — clearing website data"
+        statusText.text = "An earlier exam session did not finish normally. Clearing website data before reopening the browser."
+        clearWebsiteData {
+            if (!clearInterruptedSessionMarker()) {
+                statusText.text = "Recovery cleanup finished, but its recovery marker could not be cleared. Keep ExambroDX open and retry."
+                return@clearWebsiteData
+            }
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            isEndingSession = false
+            addressBar.isEnabled = true
+            sessionStateText.text = "Session: ended — recovered"
+            browserBackCallback.isEnabled =
+                browserEngineAvailable && ::webView.isInitialized && webView.canGoBack()
+            refreshEnvironmentStatus()
+        }
+    }
+
     private fun restoreSavedSessionState(savedInstanceState: Bundle?) {
         if (savedInstanceState == null) return
 
@@ -145,6 +184,10 @@ class MainActivity : ComponentActivity() {
             sessionStateText.text = "Session: ended — clearing website data"
             statusText.text = "Resuming exam-session data cleanup."
             clearWebsiteData {
+                if (!clearInterruptedSessionMarker()) {
+                    statusText.text = "Website data was cleared, but recovery state could not be saved. Keep ExambroDX open and retry cleanup."
+                    return@clearWebsiteData
+                }
                 window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
                 isEndingSession = false
                 addressBar.isEnabled = true
@@ -714,6 +757,15 @@ class MainActivity : ComponentActivity() {
             statusText.text = "An exam session is already active."
             return
         }
+        val markerSaved = getSharedPreferences(PREFERENCES, MODE_PRIVATE).edit()
+            .putBoolean(SESSION_RECOVERY_REQUIRED_KEY, true)
+            .commit()
+        if (!markerSaved) {
+            examSessionController.end()
+            examSessionController.reset()
+            statusText.text = "Could not persist session recovery protection. The exam session was not started."
+            return
+        }
         addressBar.isEnabled = false
         browserBackCallback.isEnabled = true
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -753,6 +805,10 @@ class MainActivity : ComponentActivity() {
         sessionStateText.text = "Session: ended — clearing website data"
         statusText.text = "Exam session ended. Clearing website data."
         clearWebsiteData {
+            if (!clearInterruptedSessionMarker()) {
+                statusText.text = "Website data was cleared, but recovery state could not be saved. Keep ExambroDX open and retry cleanup."
+                return@clearWebsiteData
+            }
             window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
             isEndingSession = false
             addressBar.isEnabled = true
@@ -970,6 +1026,7 @@ class MainActivity : ComponentActivity() {
     companion object {
         private const val PREFERENCES = "exambrodx_local_preferences"
         private const val ALLOWED_HOSTS_KEY = "allowed_exact_https_hosts"
+        private const val SESSION_RECOVERY_REQUIRED_KEY = "session_recovery_required"
         private const val STATE_SESSION_ACTIVE = "state_session_active"
         private const val STATE_SESSION_CLEARING = "state_session_clearing"
         private const val STATE_EXAM_URL = "state_exam_url"
