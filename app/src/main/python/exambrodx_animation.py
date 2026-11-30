@@ -29,13 +29,20 @@ def runtime_info():
 def native_dependency_info():
     """Import and report the pinned scientific/image wheels in the APK."""
     import numpy
-    import scipy
     from PIL import __version__ as pillow_version
+    try:
+        import scipy
+    except ModuleNotFoundError as error:
+        if error.name != "scipy":
+            raise
+        scipy_version = "not-installed"
+    else:
+        scipy_version = scipy.__version__
 
     return json.dumps(
         {
             "numpy": numpy.__version__,
-            "scipy": scipy.__version__,
+            "scipy": scipy_version,
             "pillow": pillow_version,
         },
         separators=(",", ":"),

@@ -41,8 +41,14 @@ chaquopy {
             options("--extra-index-url", "https://chaquo.com/pypi-upstream/")
             options("--extra-index-url", "https://ririv.github.io/py-extra-wheels/")
             install("numpy==2.3.2")
-            install("scipy==1.16.1")
             install("pillow==13.0.0")
+        }
+    }
+    productFlavors {
+        getByName("ci") {
+            pip {
+                install("scipy==1.16.1")
+            }
         }
     }
 }
