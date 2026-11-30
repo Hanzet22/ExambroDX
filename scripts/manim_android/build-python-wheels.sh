@@ -26,7 +26,7 @@ export CIBW_ENVIRONMENT="PKG_CONFIG_PATH=$PKG_CONFIG_PATH"
 # before_build hook runs before Android's PKG_CONFIG_LIBDIR exports are applied.
 # Resolve that generated prefix explicitly so the patch and pkg-config checks
 # operate on the target Python metadata, not the host Python installation.
-export CIBW_BEFORE_BUILD="export PKG_CONFIG_LIBDIR=\"\$(find /tmp -type d -path '*/cp313-android_arm64_v8a/python/prefix/lib/pkgconfig' -print -quit)\" && test -n \"\$PKG_CONFIG_LIBDIR\" && python \"$ROOT/scripts/manim_android/patch-python-pkgconfig.py\" && pkg-config --modversion cairo pangocairo && pkg-config --libs python-3.13"
+export CIBW_BEFORE_BUILD="export PKG_CONFIG_LIBDIR=\"\$(find /tmp -type d -path '*/cp313-android_arm64_v8a/python/prefix/lib/pkgconfig' -print -quit)\" && test -n \"\$PKG_CONFIG_LIBDIR\" && python \"$ROOT/scripts/manim_android/patch-python-pkgconfig.py\" && pkg-config --modversion cairo pangocairo && pkg-config --cflags pangocairo pangofc && pkg-config --libs python-3.13"
 
 mkdir -p "$SDISTS" "$SOURCES" "$WHEELS"
 # Download pinned source archives directly from PyPI. "pip download" may run
@@ -91,6 +91,17 @@ for package in pycairo manimpango; do
   echo "Building Android wheel: $package from $source_dir"
   python -m cibuildwheel --platform android --archs arm64_v8a "$source_dir" --output-dir "$WHEELS"
 done
+
+
+# ManimPango 0.7.1 treats PKG_CONFIG as one executable token, but CPython's
+# Android cross-build exports "pkg-config --define-prefix". Patch the pinned
+# sdist to split that command safely so its --cflags/--libs queries reach pkg-config.
+manimpango_source="$(find "$SOURCES" -mindepth 1 -maxdepth 1 -type d -iname 'manimpango-*' -print -quit)"
+if [[ -z "$manimpango_source" ]]; then
+  echo "Could not find extracted ManimPango source directory" >&2
+  exit 1
+fi
+python "$ROOT/scripts/manim_android/patch-manimpango-pkg-config.py" "$manimpango_source"
 
 echo "Built wheels:"
 find "$WHEELS" -maxdepth 1 -type f -name '*.whl' -print
