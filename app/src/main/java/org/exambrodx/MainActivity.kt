@@ -27,6 +27,7 @@ import android.webkit.RenderProcessGoneDetail
 import android.webkit.SafeBrowsingResponse
 import android.webkit.ValueCallback
 import android.webkit.WebStorage
+import android.webkit.WebViewDatabase
 import android.webkit.SslErrorHandler
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -729,7 +730,7 @@ class MainActivity : ComponentActivity() {
         }
         AlertDialog.Builder(this)
             .setTitle("End exam session?")
-            .setMessage("This ends the local session and clears WebView cookies, cache, site storage, and history. You may be signed out of the exam website.")
+            .setMessage("This ends the local session and clears WebView cookies, cache, site storage, history, and HTTP authentication data. You may be signed out of the exam website.")
             .setNegativeButton("Continue session", null)
             .setPositiveButton("End session") { _, _ -> endExamSession() }
             .show()
@@ -774,7 +775,7 @@ class MainActivity : ComponentActivity() {
         AlertDialog.Builder(this)
             .setTitle("Clear website data?")
             .setMessage(
-                "This removes WebView cookies, cached files, form data, site storage, and session history. " +
+                "This removes WebView cookies, cached files, form data, site storage, session history, and HTTP authentication data. " +
                     "You may be signed out of exam websites. Your locally saved allowed-host list will remain."
             )
             .setNegativeButton("Cancel", null)
@@ -790,6 +791,7 @@ class MainActivity : ComponentActivity() {
                 webView.clearHistory()
                 webView.clearFormData()
                 webView.clearSslPreferences()
+                WebViewDatabase.getInstance(this).clearHttpAuthUsernamePassword()
             } catch (_: RuntimeException) {
                 // Continue clearing the provider-level site data where available.
             }
