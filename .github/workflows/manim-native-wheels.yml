@@ -71,6 +71,14 @@ jobs:
         env:
           VCPKG_INSTALL_ROOT: ${{ github.workspace }}/build/manim-native/installed
 
+      - name: Audit Android wheel ABI and 16 KB ELF alignment
+        run: >-
+          python scripts/manim_android/audit-native-wheels.py
+          --wheelhouse build/manim-native/wheelhouse
+          --readelf "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          --report build/manim-native/native-wheel-audit.json
+          --strict-16k
+
       - name: Upload native stack and Python wheels
         if: always()
         uses: actions/upload-artifact@v4
@@ -79,5 +87,6 @@ jobs:
           path: |
             build/manim-native/pango-cairo-arm64-api31.tar.gz
             build/manim-native/wheelhouse/*.whl
+            build/manim-native/native-wheel-audit.json
           if-no-files-found: warn
           retention-days: 14

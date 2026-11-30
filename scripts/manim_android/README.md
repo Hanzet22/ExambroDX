@@ -16,8 +16,23 @@ This folder contains a reproducible first-stage Android ARM64 native build for t
 1. Run build-native-stack.sh to cross-compile the static native dependency prefix.
 2. Confirm cairo and pangocairo pkg-config metadata resolves only inside the target prefix.
 3. Run build-python-wheels.sh to cross-build Pycairo 1.29.0 and ManimPango 0.7.1 as cp313 Android ARM64 wheels.
-4. Inspect each wheel and every native ELF dependency before adding it to the APK.
-5. Add the wheel files to Chaquopy through a pinned local wheelhouse. Do not point the app build at a moving third-party index for these custom native packages.
+4. Run `audit-native-wheels.py` to verify CPython/API/ABI tags, AArch64 ELF machine type, PT_LOAD alignment for 16 KB page devices, DT_NEEDED entries, hashes and bundled license files.
+5. Review the JSON audit report and every non-system ELF dependency before adding any wheel to the APK.
+6. Add the wheel files to Chaquopy through a pinned local wheelhouse. Do not point the app build at a moving third-party index for these custom native packages.
+
+## ManimCE 0.22.1 import-closure audit
+
+The upstream package is not a drop-in Android module even after the Cairo/Pango wheels exist. The pinned source has eager imports which pull in other native and desktop-oriented dependencies:
+
+- `manim/__init__.py` imports `mobject.geometry.boolean_ops`, which imports `pathops` (the `skia-pathops` distribution).
+- `manim/__init__.py` imports `scene.scene_file_writer`, which imports `av` (PyAV) at module import time.
+- `manim/__init__.py` imports `scene.scene`; that module imports `watchdog` and `renderer.opengl_renderer`, whose module imports `moderngl`.
+- `manim/__init__.py` imports `mobject.text.text_mobject`, which imports `manimpango`.
+- The scene writer also uses Pillow and SRT, while the Cairo renderer uses the Cairo/Pango stack.
+
+Upstream references: [Manim initializer](https://github.com/ManimCommunity/manim/blob/v0.22.1/manim/__init__.py), [scene writer](https://github.com/ManimCommunity/manim/blob/v0.22.1/manim/scene/scene_file_writer.py), [scene module](https://github.com/ManimCommunity/manim/blob/v0.22.1/manim/scene/scene.py), [OpenGL renderer](https://github.com/ManimCommunity/manim/blob/v0.22.1/manim/renderer/opengl_renderer.py), [boolean operations](https://github.com/ManimCommunity/manim/blob/v0.22.1/manim/mobject/geometry/boolean_ops.py), and [text mobject](https://github.com/ManimCommunity/manim/blob/v0.22.1/manim/mobject/text/text_mobject.py).
+
+Therefore, Pycairo and ManimPango alone do not make `import manim` work. A Cairo-only Android subset requires a documented source patch: make OpenGL and desktop file-watching imports optional, provide a no-video or Android MediaCodec-backed output adapter, and either port or explicitly remove the boolean-geometry and other unsupported modules. Such a build must be labelled a restricted Android Manim subset, not unmodified full ManimCE.
 
 ## Important limitations
 

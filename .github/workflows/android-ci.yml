@@ -104,10 +104,10 @@ jobs:
           retention-days: 14
 
       - name: Upload ARM64 device debug APK
-        if: success()
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: exambrodx-device-debug-apk
           path: app/build/outputs/apk/device/debug/app-device-debug.apk
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 14
