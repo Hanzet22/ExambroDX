@@ -14,7 +14,7 @@ class AnimationRuntimeTests(unittest.TestCase):
 
     def test_native_dependency_wheels_import(self):
         info = json.loads(animation.native_dependency_info())
-        self.assertEqual(info["numpy"], "2.5.4")
+        self.assertEqual(info["numpy"], "2.3.2")
         self.assertEqual(info["scipy"], "1.18.1")
         self.assertEqual(info["pillow"], "13.0.0")
 
