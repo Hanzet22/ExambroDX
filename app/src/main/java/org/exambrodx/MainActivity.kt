@@ -335,7 +335,7 @@ class MainActivity : ComponentActivity() {
         }
         val controlsScroll = ScrollView(this).apply {
             isFillViewport = true
-            addView(controls, ScrollView.LayoutParams(
+            addView(controls, ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
             ))
