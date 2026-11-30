@@ -71,6 +71,8 @@ class MainActivity : ComponentActivity() {
             override fun handleOnBackPressed() {
                 if (::webView.isInitialized && webView.canGoBack()) {
                     webView.goBack()
+                } else if (examSessionController.isActive) {
+                    statusText.text = "End the exam session before leaving the browser."
                 } else {
                     finish()
                 }
@@ -239,7 +241,7 @@ class MainActivity : ComponentActivity() {
 
             override fun onPageFinished(view: WebView, url: String) {
                 statusText.text = "Page loaded. Exam website is hosted externally."
-                browserBackCallback.isEnabled = view.canGoBack()
+                browserBackCallback.isEnabled = examSessionController.isActive || view.canGoBack()
             }
 
             override fun onReceivedError(
@@ -377,6 +379,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         addressBar.isEnabled = false
+        browserBackCallback.isEnabled = true
         sessionStateText.text = "Session: active — ${origin.host}"
         statusText.text = "Exam session started. Navigation remains limited to exact allowed hosts."
     }
@@ -405,6 +408,7 @@ class MainActivity : ComponentActivity() {
         clearWebsiteData {
             addressBar.isEnabled = true
             sessionStateText.text = "Session: ended"
+            browserBackCallback.isEnabled = webView.canGoBack()
         }
     }
 
