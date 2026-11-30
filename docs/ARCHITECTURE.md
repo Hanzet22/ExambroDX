@@ -47,6 +47,8 @@ lifecycle-bound `ConnectivityManager.NetworkCallback`.
 
 Owns WebView provider availability checks, configuration, navigation callbacks, Stop/loading state, safe browsing behavior, file chooser mediation, download policy, and renderer-failure recovery. If the provider is absent or the renderer terminates, the app replaces the dead browser surface with an accessible recovery state. It must not expose arbitrary native methods to page JavaScript.
 
+The user may explicitly enter an initial HTTPS exam URL. That exact origin is admitted for the current browsing flow; additional top-level destinations must match locally configured exact hostnames. Hostname validation rejects wildcards, credentials, non-default ports, trailing dots, malformed DNS labels, and non-ASCII hostname labels (IDN destinations must be entered as their ASCII punycode form). This is a top-level navigation policy only: WebView subresources remain subject to the browser engine and remote page behavior, so the allowlist is not a complete network sandbox.
+
 ### Rust core
 
 Owns deterministic HTTPS URL parsing, exact-host allowlist matching, and top-level navigation policy. The Android ARM64 shared library is called through a narrow JNI facade. Kotlin retains a fallback implementation if native loading fails. The Rust module never performs DNS or network I/O.
