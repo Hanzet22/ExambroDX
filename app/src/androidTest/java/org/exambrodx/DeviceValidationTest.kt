@@ -57,7 +57,7 @@ class DeviceValidationTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
                 val root = activity.findViewById<ViewGroup>(android.R.id.content)
-                val address = findViewOfType<EditText>(root)
+                val address = requireNotNull(findEditText(root))
                 address.setText("https://exam.example")
                 requireButton(root, "Open").performClick()
                 address.setText("https://different.example")
@@ -98,15 +98,14 @@ class DeviceValidationTest {
         assertFalse(ExamUrlPolicy.allowsMainFrameNavigation("http://exam.example/", allowed))
     }
 
-    private inline fun <reified T : View> findViewOfType(view: View): T {
-        if (view is T) return view
+    private fun findEditText(view: View): EditText? {
+        if (view is EditText) return view
         if (view is ViewGroup) {
             for (index in 0 until view.childCount) {
-                val match = runCatching { findViewOfType<T>(view.getChildAt(index)) }.getOrNull()
-                if (match != null) return match
+                findEditText(view.getChildAt(index))?.let { return it }
             }
         }
-        throw AssertionError("Required view type not found: ${T::class.java.simpleName}")
+        return null
     }
 
     private fun requireButton(root: View, label: String): Button {
