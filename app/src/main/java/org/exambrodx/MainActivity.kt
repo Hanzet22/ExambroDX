@@ -892,8 +892,23 @@ class MainActivity : ComponentActivity() {
             .setView(editor)
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Save") { _, _ ->
-                val parsedHosts = editor.text.toString()
+                val entries = editor.text.toString()
                     .lineSequence()
+                    .map(String::trim)
+                    .filter(String::isNotEmpty)
+                    .toList()
+                val invalidCount = entries.count { ExamUrlPolicy.parseAllowedHost(it) == null }
+                if (invalidCount > 0) {
+                    statusText.text =
+                        "Allowed hosts were not saved. $invalidCount invalid hostname(s); use exact ASCII DNS names."
+                    Toast.makeText(
+                        this,
+                        "No changes saved: correct the invalid hostname entries first.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                    return@setPositiveButton
+                }
+                val parsedHosts = entries
                     .mapNotNull(ExamUrlPolicy::parseAllowedHost)
                     .toSet()
                 getSharedPreferences(PREFERENCES, MODE_PRIVATE).edit()
