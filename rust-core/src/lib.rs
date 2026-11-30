@@ -1,0 +1,104 @@
+use url::{Host, Url};
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HttpsTarget {
+    pub host: String,
+    pub port: u16,
+}
+
+/// Parse an HTTPS URL using the WHATWG URL parser.
+/// Credentials and non-default ports are rejected.
+pub fn parse_https_target(raw: &str) -> Option<HttpsTarget> {
+    let parsed = Url::parse(raw.trim()).ok()?;
+    if parsed.scheme() != "https" || !parsed.username().is_empty() || parsed.password().is_some() {
+        return None;
+    }
+    if parsed.port_or_known_default()? != 443 {
+        return None;
+    }
+    let host = match parsed.host()? {
+        Host::Domain(value) => value.to_ascii_lowercase(),
+        Host::Ipv4(value) => value.to_string(),
+        Host::Ipv6(value) => format!("[{value}]"),
+    };
+    if host.is_empty() || host.ends_with('.') {
+        return None;
+    }
+    Some(HttpsTarget { host, port: 443 })
+}
+
+/// Validate a bare hostname for an exact-match allowlist.
+pub fn normalize_allowed_host(raw: &str) -> Option<String> {
+    let candidate = raw.trim();
+    if candidate.is_empty()
+        || candidate.chars().any(|c| matches!(c, '/' | ':' | '@' | '?' | '#' | '*'))
+        || candidate.chars().any(char::is_whitespace)
+    {
+        return None;
+    }
+    let parsed = Url::parse(&format!("https://{candidate}")).ok()?;
+    if !parsed.username().is_empty()
+        || parsed.password().is_some()
+        || parsed.port().is_some()
+        || parsed.path() != "/"
+        || parsed.query().is_some()
+        || parsed.fragment().is_some()
+    {
+        return None;
+    }
+    let host = match parsed.host()? {
+        Host::Domain(value) => value.to_ascii_lowercase(),
+        Host::Ipv4(value) => value.to_string(),
+        Host::Ipv6(_) => return None,
+    };
+    if host.ends_with('.') || host.split('.').any(|label| label.is_empty()) {
+        return None;
+    }
+    Some(host)
+}
+
+/// Allow only HTTPS top-level destinations whose normalized host is an exact entry.
+pub fn allows_main_frame_navigation(raw: &str, allowed_hosts: &[String]) -> bool {
+    let Some(target) = parse_https_target(raw) else {
+        return false;
+    };
+    allowed_hosts
+        .iter()
+        .filter_map(|host| normalize_allowed_host(host))
+        .any(|host| host == target.host)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn accepts_https_and_normalizes_host() {
+        let target = parse_https_target("HTTPS://EXAMPLE.COM/exam").unwrap();
+        assert_eq!(target.host, "example.com");
+        assert_eq!(target.port, 443);
+    }
+
+    #[test]
+    fn rejects_http_credentials_and_non_default_ports() {
+        assert!(parse_https_target("http://example.com").is_none());
+        assert!(parse_https_target("https://user:pass@example.com").is_none());
+        assert!(parse_https_target("https://example.com:8443").is_none());
+    }
+
+    #[test]
+    fn validates_bare_exact_hosts() {
+        assert_eq!(normalize_allowed_host(" EXAMPLE.com "), Some("example.com".into()));
+        assert!(normalize_allowed_host("*.example.com").is_none());
+        assert!(normalize_allowed_host("https://example.com/path").is_none());
+        assert!(normalize_allowed_host("example.com:443").is_none());
+    }
+
+    #[test]
+    fn matching_is_exact_not_suffix_based() {
+        let allowed = vec!["example.com".to_string()];
+        assert!(allows_main_frame_navigation("https://example.com/test", &allowed));
+        assert!(!allows_main_frame_navigation("https://evil-example.com", &allowed));
+        assert!(!allows_main_frame_navigation("https://sub.example.com", &allowed));
+    }
+}

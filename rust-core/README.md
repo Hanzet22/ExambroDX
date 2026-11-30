@@ -25,3 +25,32 @@ Planned API:
 Use a standards-aware URL parser. Do not implement URL parsing with string splitting or substring matching. Do not accept credentials, answer data, page text, cookies, or file contents as inputs.
 
 Target triple: \`aarch64-linux-android\` (\`arm64-v8a\`). JNI integration will follow only after a reproducible NDK build and Kotlin fallback behavior are validated. Kotlin's tested policy remains the active runtime implementation until then.
+
+
+## Implemented Rust URL-policy crate
+
+The first Rust crate lives in `rust-core/Cargo.toml` and `rust-core/src/lib.rs`.
+It implements standards-based HTTPS URL parsing, normalized exact-host allowlist
+validation, and top-level navigation decisions. Unit tests cover insecure schemes,
+credentials, non-default ports, malformed hosts, and hostname lookalikes.
+
+The crate is a policy library, not a DNS resolver. Android/Kotlin remains responsible
+for platform networking and the system WebView. JNI loading is intentionally not
+enabled until the Android NDK build and native-library packaging are reproducible.
+
+## Android system DNS and Private DNS
+
+ExambroDX observes the active network's `LinkProperties` to display Android's
+Private DNS state. It does not configure DNS servers, create a custom resolver,
+or issue DNS-over-HTTPS/DNS-over-TLS requests itself.
+
+- If Private DNS is active in strict mode, Android's resolver enforces the configured
+  provider hostname and certificate validation.
+- If Private DNS is active in opportunistic mode, Android's resolver handles the
+  encrypted-DNS behavior for the network.
+- If Private DNS is inactive, the app continues using the system resolver.
+- Network changes are observed through `ConnectivityManager`; the callback is
+  unregistered when the Activity stops.
+
+The app must not fall back to plaintext/custom DNS when Android reports Private DNS
+active. All hostname resolution remains delegated to Android and the system WebView.

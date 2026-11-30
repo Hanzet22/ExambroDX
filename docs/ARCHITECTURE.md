@@ -33,6 +33,16 @@
 
 Owns UI, activity lifecycle, user preferences, Android permissions, intents, document picker, fullscreen presentation, and browser-host lifecycle.
 
+### Android system DNS
+
+All hostname resolution is delegated to Android's system networking stack and
+Android System WebView. The app observes the active network's `LinkProperties`
+only to report Private DNS status to the user. It must not replace the system
+resolver, hard-code public DNS, or send its own plaintext DNS requests. When
+Private DNS is active, Android's resolver is responsible for applying strict or
+opportunistic encrypted DNS behavior. Network changes are observed with a
+lifecycle-bound `ConnectivityManager.NetworkCallback`.
+
 ### Browser host
 
 Owns WebView configuration, navigation callbacks, page-load state, safe browsing behavior, file chooser mediation, and download policy. It must not expose arbitrary native methods to page JavaScript.

@@ -4,6 +4,9 @@ import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
+import android.net.ConnectivityManager
+import android.net.LinkProperties
+import android.net.Network
 import android.graphics.Color
 import android.os.Bundle
 import android.text.InputType
@@ -35,6 +38,14 @@ import org.exambrodx.security.ExamUrlPolicy
 class MainActivity : ComponentActivity() {
     private lateinit var addressBar: EditText
     private lateinit var statusText: TextView
+    private lateinit var dnsStatusText: TextView
+    private lateinit var connectivityManager: ConnectivityManager
+    private var dnsCallbackRegistered = false
+    private val dnsNetworkCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) = refreshDnsStatus()
+        override fun onLost(network: Network) = refreshDnsStatus()
+        override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) = refreshDnsStatus()
+    }
     private lateinit var progressBar: ProgressBar
     private lateinit var webView: WebView
     private var examOrigin: ExamOrigin? = null
@@ -56,6 +67,43 @@ class MainActivity : ComponentActivity() {
         onBackPressedDispatcher.addCallback(this, browserBackCallback)
         buildNativeInterface()
         configureBrowser()
+        connectivityManager = getSystemService(ConnectivityManager::class.java)
+        refreshDnsStatus()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (!dnsCallbackRegistered) {
+            try {
+                connectivityManager.registerDefaultNetworkCallback(dnsNetworkCallback)
+                dnsCallbackRegistered = true
+            } catch (_: RuntimeException) {
+                dnsStatusText.text = "DNS: Android system resolver status unavailable."
+            }
+        }
+        refreshDnsStatus()
+    }
+
+    override fun onStop() {
+        if (dnsCallbackRegistered) {
+            try {
+                connectivityManager.unregisterNetworkCallback(dnsNetworkCallback)
+            } catch (_: RuntimeException) {
+                // The callback may already have been removed by the platform.
+            }
+            dnsCallbackRegistered = false
+        }
+        super.onStop()
+    }
+
+    private fun refreshDnsStatus() {
+        if (!::connectivityManager.isInitialized || !::dnsStatusText.isInitialized) return
+        val network = connectivityManager.activeNetwork
+        val properties = network?.let(connectivityManager::getLinkProperties)
+        val description = org.exambrodx.network.SystemDnsStatus.from(properties).description
+        runOnUiThread {
+            if (::dnsStatusText.isInitialized) dnsStatusText.text = description
+        }
     }
 
     private fun buildNativeInterface() {
@@ -102,6 +150,16 @@ class MainActivity : ComponentActivity() {
         root.addView(actions, matchWrap())
 
         root.addView(actionButton("Allowed hosts") { editAllowedHosts() }, matchWrap())
+
+        dnsStatusText = TextView(this).apply {
+            text = "DNS: checking Android system resolver…"
+            textSize = 12f
+            setTextColor(Color.rgb(55, 65, 81))
+            setPadding(0, dp(4), 0, dp(4))
+            contentDescription = "Android system DNS and Private DNS status"
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+        root.addView(dnsStatusText, matchWrap())
         root.addView(actionButton("Clear website data") { confirmClearWebsiteData() }, matchWrap())
 
         progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
