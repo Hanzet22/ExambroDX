@@ -20,6 +20,25 @@ This folder contains a reproducible first-stage Android ARM64 native build for t
 5. Review the JSON audit report and every non-system ELF dependency before adding any wheel to the APK.
 6. Add the wheel files to Chaquopy through a pinned local wheelhouse. Do not point the app build at a moving third-party index for these custom native packages.
 
+## ManimPango Android pkg-config compatibility patch
+
+cibuildwheel 3.1.3 derives Android cross-build variables from CPython's
+`Android/android-env.sh`, which exports `PKG_CONFIG="pkg-config --define-prefix"`.
+ManimPango 0.7.1 treats that entire value as one executable token in its
+subprocess calls instead of splitting it into the executable and arguments.
+Its setup script therefore cannot reliably query Pango/Cairo flags, leaving
+the extension compiler without the Cairo include directory.
+
+Before the ManimPango wheel build, `patch-manimpango-pkg-config.py` applies a
+strict source patch using the `shlex` module already imported upstream. It
+splits `PKG_CONFIG` for the version check, minimum-version check, linker flags,
+and compiler flags. The patch fails closed if the pinned upstream source
+layout changes. It modifies only the downloaded build workspace; no
+third-party source or wheel is committed.
+
+The preflight prints `pkg-config --cflags pangocairo pangofc` so missing
+target include paths are visible before compilation.
+
 ## ManimCE 0.22.1 import-closure audit
 
 The upstream package is not a drop-in Android module even after the Cairo/Pango wheels exist. The pinned source has eager imports which pull in other native and desktop-oriented dependencies:
