@@ -3,6 +3,9 @@ package org.exambrodx
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
+import android.widget.Button
+import android.widget.EditText
+import android.widget.TextView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.exambrodx.security.ExamUrlPolicy
@@ -50,6 +53,42 @@ class DeviceValidationTest {
     }
 
     @Test
+    fun editedAddressCannotStartSessionForPreviouslyOpenedHost() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val root = activity.findViewById<ViewGroup>(android.R.id.content)
+                val address = findViewOfType<EditText>(root)
+                address.setText("https://exam.example")
+                requireButton(root, "Open").performClick()
+                address.setText("https://different.example")
+                requireButton(root, "Start exam session").performClick()
+
+                val sessionState = requireNotNull(findByDescription(root, "Exam session state")) as TextView
+                assertTrue(sessionState.text.toString().contains("idle"))
+                assertTrue(address.isEnabled)
+            }
+        }
+    }
+
+    @Test
+    fun activeSessionCannotManuallyClearWebsiteData() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val root = activity.findViewById<ViewGroup>(android.R.id.content)
+                val address = findViewOfType<EditText>(root)
+                address.setText("https://exam.example")
+                requireButton(root, "Open").performClick()
+                requireButton(root, "Start exam session").performClick()
+                requireButton(root, "Clear website data").performClick()
+
+                val sessionState = requireNotNull(findByDescription(root, "Exam session state")) as TextView
+                assertTrue(sessionState.text.toString().contains("active"))
+                assertFalse(address.isEnabled)
+            }
+        }
+    }
+
+    @Test
     fun nativePolicyOrKotlinFallbackEnforcesExactHostRules() {
         // On an ARM64 device the JNI library should load. Other emulator ABIs
         // may exercise the documented Kotlin fallback instead.
@@ -57,6 +96,30 @@ class DeviceValidationTest {
         assertTrue(RustUrlPolicy.allowsMainFrameNavigation("https://exam.example/start", allowed))
         assertFalse(RustUrlPolicy.allowsMainFrameNavigation("https://exam.example.attacker.test/", allowed))
         assertFalse(ExamUrlPolicy.allowsMainFrameNavigation("http://exam.example/", allowed))
+    }
+
+    private inline fun <reified T : View> findViewOfType(view: View): T {
+        if (view is T) return view
+        if (view is ViewGroup) {
+            for (index in 0 until view.childCount) {
+                val match = runCatching { findViewOfType<T>(view.getChildAt(index)) }.getOrNull()
+                if (match != null) return match
+            }
+        }
+        throw AssertionError("Required view type not found: ${T::class.java.simpleName}")
+    }
+
+    private fun requireButton(root: View, label: String): Button {
+        fun search(view: View): Button? {
+            if (view is Button && view.text.toString() == label) return view
+            if (view is ViewGroup) {
+                for (index in 0 until view.childCount) {
+                    search(view.getChildAt(index))?.let { return it }
+                }
+            }
+            return null
+        }
+        return requireNotNull(search(root)) { "Button not found: $label" }
     }
 
     private fun findByDescription(view: View, description: String): View? {
