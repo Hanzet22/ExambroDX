@@ -62,7 +62,7 @@ class MainActivity : Activity() {
 
         addressBar = EditText(this).apply {
             hint = "https://exam.example"
-            singleLine = true
+            setSingleLine(true)
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             imeOptions = EditorInfo.IME_ACTION_GO
             contentDescription = "Examination website address"
