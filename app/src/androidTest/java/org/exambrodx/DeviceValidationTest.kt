@@ -75,7 +75,7 @@ class DeviceValidationTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
                 val root = activity.findViewById<ViewGroup>(android.R.id.content)
-                val address = findViewOfType<EditText>(root)
+                val address = requireNotNull(findEditText(root))
                 address.setText("https://exam.example")
                 requireButton(root, "Open").performClick()
                 requireButton(root, "Start exam session").performClick()
