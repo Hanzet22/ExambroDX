@@ -24,7 +24,7 @@ Run these checks on an Android 12+ ARM64 device using the CI debug APK:
 1. Install and launch ExambroDX; confirm no startup crash.
 2. Confirm `RustUrlPolicy.isNativeAvailable()` is true using a temporary debug diagnostic or debugger. Do not infer native loading merely from a successful URL test.
 3. Open an exact allowlisted HTTPS exam host; verify it loads.
-4. Verify an unlisted host, a hostname lookalike, HTTP, user-info URL, and non-default port are rejected.
+4. Verify an unlisted host, a hostname lookalike, malformed DNS labels (leading/trailing hyphens, empty labels, and overlong labels), HTTP, user-info URL, and non-default port are rejected.
 5. Change Android Private DNS between Off, Automatic, and a configured provider where available. Confirm the app reports Android's read-only status and never changes the device DNS setting.
 6. Toggle Wi-Fi/mobile connectivity and confirm DNS status refreshes without a crash.
 7. Request an attachment from a test page; confirm the system document picker opens, cancellation returns cleanly, and only `content://` selections are accepted.
