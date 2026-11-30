@@ -115,10 +115,14 @@ class MainActivity : ComponentActivity() {
         configureBrowser()
         connectivityManager = getSystemService(ConnectivityManager::class.java)
         refreshDnsStatus()
-        if (savedInstanceState == null && hasInterruptedSessionMarker()) {
+        restoreSavedSessionState(savedInstanceState)
+        if (hasInterruptedSessionMarker() &&
+            !examSessionController.isActive &&
+            !isEndingSession
+        ) {
+            // Saved Activity state may be absent or stale. If it did not
+            // restore a valid active session or an in-progress cleanup, fail closed.
             recoverInterruptedSession()
-        } else {
-            restoreSavedSessionState(savedInstanceState)
         }
         if (savedInstanceState?.getBoolean(STATE_FOCUS_MODE) == true) {
             setFocusedFullscreen(true, updateStatus = false)
