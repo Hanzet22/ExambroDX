@@ -26,8 +26,13 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
+import java.util.concurrent.Executors
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Future
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import org.exambrodx.animation.AnimationPlanView
+import org.exambrodx.animation.PythonAnimationRuntime
 import org.exambrodx.platform.WebViewSettingsAdapter
 import org.exambrodx.security.ExamOrigin
 import org.exambrodx.security.ExamUrlPolicy
@@ -41,6 +46,11 @@ class MainActivity : ComponentActivity() {
     private var allowedHosts: Set<String> = emptySet()
     private var pendingFileCallback: ValueCallback<Array<Uri>>? = null
     private lateinit var browserBackCallback: OnBackPressedCallback
+    private val animationExecutor: ExecutorService = Executors.newSingleThreadExecutor()
+    private var animationTask: Future<*>? = null
+    private var animationDialog: AlertDialog? = null
+    private var animationPlanView: AnimationPlanView? = null
+    private var animationDemoButton: Button? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -103,6 +113,9 @@ class MainActivity : ComponentActivity() {
 
         root.addView(actionButton("Allowed hosts") { editAllowedHosts() }, matchWrap())
         root.addView(actionButton("Clear website data") { confirmClearWebsiteData() }, matchWrap())
+        val animationButton = actionButton("Python Animation Demo") { showPythonAnimationDemo() }
+        animationDemoButton = animationButton
+        root.addView(animationButton, matchWrap())
 
         progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 100
@@ -126,6 +139,55 @@ class MainActivity : ComponentActivity() {
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
         ))
         setContentView(root)
+    }
+
+    private fun showPythonAnimationDemo() {
+        if (animationTask?.isDone == false || animationDialog?.isShowing == true) return
+        animationDemoButton?.isEnabled = false
+        statusText.text = "Starting embedded Python animation runtime..."
+        animationTask = animationExecutor.submit {
+            try {
+                val runtime = PythonAnimationRuntime.initialize(applicationContext)
+                val plan = PythonAnimationRuntime.createIntroPlan(
+                    applicationContext,
+                    "ExambroDX"
+                )
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    val animationView = AnimationPlanView(this)
+                    animationPlanView = animationView
+                    val dialog = AlertDialog.Builder(this)
+                        .setTitle("Python Animation · Python ${runtime.pythonVersion}")
+                        .setView(animationView)
+                        .setPositiveButton("Close", null)
+                        .create()
+                    dialog.setOnDismissListener {
+                        animationView.cancelAnimation()
+                        animationPlanView = null
+                        animationDialog = null
+                        animationDemoButton?.isEnabled = true
+                        if (!isFinishing && !isDestroyed) {
+                            statusText.text = "Python animation session closed."
+                        }
+                    }
+                    animationDialog = dialog
+                    dialog.show()
+                    animationView.play(plan)
+                    statusText.text = "Embedded Python runtime ready."
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    animationDemoButton?.isEnabled = true
+                    statusText.text = "Python animation initialization failed."
+                    Toast.makeText(
+                        this,
+                        error.message ?: "Unable to initialize Python animation.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }
     }
 
     private fun configureBrowser() {
@@ -339,6 +401,14 @@ class MainActivity : ComponentActivity() {
         (value * resources.displayMetrics.density).toInt()
 
     override fun onDestroy() {
+        animationTask?.cancel(true)
+        animationExecutor.shutdownNow()
+        animationPlanView?.cancelAnimation()
+        animationPlanView = null
+        animationDialog?.setOnDismissListener(null)
+        animationDialog?.dismiss()
+        animationDialog = null
+        animationDemoButton = null
         pendingFileCallback?.onReceiveValue(null)
         pendingFileCallback = null
         if (::webView.isInitialized) {

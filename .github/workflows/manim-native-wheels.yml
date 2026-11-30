@@ -1,0 +1,92 @@
+name: Manim Android Native Wheels
+
+on:
+  push:
+    branches:
+      - feature/python-animation-runtime
+    paths:
+      - '.github/workflows/manim-native-wheels.yml'
+      - 'scripts/manim_android/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-native-wheels:
+    name: Cross-build Cairo and Pango Python wheels
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout ExambroDX
+        uses: actions/checkout@v4
+
+      - name: Checkout pinned vcpkg baseline
+        uses: actions/checkout@v4
+        with:
+          repository: microsoft/vcpkg
+          ref: ba33ef1a2fb3c6519e819cd767bb8fd1677f1323
+          path: vcpkg
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Install Android NDK and CMake
+        run: sdkmanager "ndk;29.0.14206865" "cmake;3.22.1"
+
+      - name: Install host build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config ninja-build autoconf autoconf-archive automake libtool patchelf
+          echo "$GITHUB_WORKSPACE/vcpkg" >> "$GITHUB_PATH"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/29.0.14206865" >> "$GITHUB_ENV"
+          echo "VCPKG_ROOT=$GITHUB_WORKSPACE/vcpkg" >> "$GITHUB_ENV"
+          python -m pip install "cibuildwheel==3.1.3"
+
+      - name: Bootstrap vcpkg
+        run: ./vcpkg/bootstrap-vcpkg.sh -disableMetrics
+
+      - name: Build Android Pango/Cairo native stack
+        run: bash scripts/manim_android/build-native-stack.sh
+        env:
+          VCPKG_ROOT: ${{ github.workspace }}/vcpkg
+          VCPKG_INSTALL_ROOT: ${{ github.workspace }}/build/manim-native/installed
+
+      - name: Build Pycairo and ManimPango Android wheels
+        run: bash scripts/manim_android/build-python-wheels.sh
+        env:
+          VCPKG_INSTALL_ROOT: ${{ github.workspace }}/build/manim-native/installed
+
+      - name: Audit Android wheel ABI and 16 KB ELF alignment
+        run: >-
+          python scripts/manim_android/audit-native-wheels.py
+          --wheelhouse build/manim-native/wheelhouse
+          --readelf "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          --report build/manim-native/native-wheel-audit.json
+          --strict-16k
+
+      - name: Upload native stack and Python wheels
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: manim-android-arm64-native-wheels
+          path: |
+            build/manim-native/pango-cairo-arm64-api31.tar.gz
+            build/manim-native/wheelhouse/*.whl
+            build/manim-native/native-wheel-audit.json
+          if-no-files-found: warn
+          retention-days: 14
