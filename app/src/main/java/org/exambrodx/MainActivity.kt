@@ -61,13 +61,13 @@ class MainActivity : ComponentActivity() {
     private fun buildNativeInterface() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.rgb(248, 249, 252))
+            setBackgroundColor(getColor(R.color.exambrodx_surface))
             setPadding(dp(12), dp(10), dp(12), dp(8))
         }
         val heading = TextView(this).apply {
             text = "ExambroDX"
             textSize = 22f
-            setTextColor(Color.rgb(20, 31, 50))
+            setTextColor(getColor(R.color.exambrodx_ink))
             contentDescription = "ExambroDX exam browser"
         }
         root.addView(heading, matchWrap())
@@ -114,7 +114,7 @@ class MainActivity : ComponentActivity() {
         statusText = TextView(this).apply {
             text = "Ready. Enter an HTTPS examination URL."
             textSize = 13f
-            setTextColor(Color.rgb(55, 65, 81))
+            setTextColor(getColor(R.color.exambrodx_muted_ink))
             setPadding(0, dp(5), 0, dp(5))
             contentDescription = "Browser status"
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
