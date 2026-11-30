@@ -150,13 +150,7 @@ class MainActivity : ComponentActivity() {
                     animationPlanView = animationView
                     val dialog = AlertDialog.Builder(this)
                         .setTitle("Python Animation · Python ${runtime.pythonVersion}")
-                        .setView(
-                            animationView,
-                            dp(20),
-                            dp(12),
-                            dp(20),
-                            dp(12)
-                        )
+                        .setView(animationView)
                         .setPositiveButton("Close", null)
                         .create()
                     dialog.setOnDismissListener {
