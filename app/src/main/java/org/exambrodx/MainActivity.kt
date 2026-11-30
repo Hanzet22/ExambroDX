@@ -81,6 +81,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var progressBar: ProgressBar
     private lateinit var webView: WebView
     private var browserEngineAvailable = false
+    private var webViewDestroyed = false
     private var examOrigin: ExamOrigin? = null
     private var isEndingSession = false
     private var allowedHosts: Set<String> = emptySet()
@@ -471,6 +472,9 @@ class MainActivity : ComponentActivity() {
             view.destroy()
         } catch (_: RuntimeException) {
             // Cleanup continues even if the provider has already torn down the view.
+        }
+        if (::webView.isInitialized && view === webView) {
+            webViewDestroyed = true
         }
         if (parent != null && index >= 0) {
             parent.addView(browserUnavailableView(message), index, params)
@@ -892,12 +896,18 @@ class MainActivity : ComponentActivity() {
         window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         pendingFileCallback?.onReceiveValue(null)
         pendingFileCallback = null
-        if (::webView.isInitialized) {
-            webView.stopLoading()
-            webView.webChromeClient = null
-            webView.webViewClient = WebViewClient()
-            (webView.parent as? ViewGroup)?.removeView(webView)
-            webView.destroy()
+        if (::webView.isInitialized && !webViewDestroyed) {
+            try {
+                webView.stopLoading()
+                webView.webChromeClient = null
+                webView.webViewClient = WebViewClient()
+                (webView.parent as? ViewGroup)?.removeView(webView)
+                webView.destroy()
+            } catch (_: RuntimeException) {
+                // Provider teardown may already have invalidated the WebView surface.
+            } finally {
+                webViewDestroyed = true
+            }
         }
         super.onDestroy()
     }
