@@ -102,6 +102,7 @@ class MainActivity : ComponentActivity() {
         root.addView(actions, matchWrap())
 
         root.addView(actionButton("Allowed hosts") { editAllowedHosts() }, matchWrap())
+        root.addView(actionButton("Typography") { chooseTypeface() }, matchWrap())
         root.addView(actionButton("Clear website data") { confirmClearWebsiteData() }, matchWrap())
 
         progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
@@ -126,6 +127,48 @@ class MainActivity : ComponentActivity() {
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
         ))
         setContentView(root)
+        applyNativeTypeface(root, selectedTypefaceResource())
+    }
+
+    private fun chooseTypeface() {
+        val labels = arrayOf("SimpleX Sans", "Amarna", "Paperlogy", "Old Newspaper", "Orbix", "Toronto", "HS Luna Obscura")
+        val resources = intArrayOf(
+            R.font.simplex_sans, R.font.amarna, R.font.paperlogy,
+            R.font.old_newspaper, R.font.orbix, R.font.toronto, R.font.hs_luna_obscura
+        )
+        val preferences = getSharedPreferences(PREFERENCES, MODE_PRIVATE)
+        val selected = preferences.getInt(TYPEFACE_INDEX_KEY, 0).coerceIn(labels.indices)
+        AlertDialog.Builder(this)
+            .setTitle("Native interface font")
+            .setSingleChoiceItems(labels, selected) { dialog, which ->
+                preferences.edit().putInt(TYPEFACE_INDEX_KEY, which).apply()
+                applyNativeTypeface(findViewById(android.R.id.content), resources[which])
+                dialog.dismiss()
+                Toast.makeText(this, labels[which] + " applied to the native interface.", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun selectedTypefaceResource(): Int {
+        val resources = intArrayOf(
+            R.font.simplex_sans, R.font.amarna, R.font.paperlogy,
+            R.font.old_newspaper, R.font.orbix, R.font.toronto, R.font.hs_luna_obscura
+        )
+        val index = getSharedPreferences(PREFERENCES, MODE_PRIVATE)
+            .getInt(TYPEFACE_INDEX_KEY, 0).coerceIn(resources.indices)
+        return resources[index]
+    }
+
+    private fun applyNativeTypeface(root: View, fontResource: Int) {
+        val typeface = resources.getFont(fontResource)
+        fun apply(view: View) {
+            if (view is TextView) view.typeface = typeface
+            if (view is ViewGroup) {
+                for (index in 0 until view.childCount) apply(view.getChildAt(index))
+            }
+        }
+        apply(root)
     }
 
     private fun configureBrowser() {
@@ -354,6 +397,7 @@ class MainActivity : ComponentActivity() {
     companion object {
         private const val PREFERENCES = "exambrodx_local_preferences"
         private const val ALLOWED_HOSTS_KEY = "allowed_exact_https_hosts"
+        private const val TYPEFACE_INDEX_KEY = "native_typeface_index"
         private const val FILE_CHOOSER_REQUEST = 4102
     }
 }

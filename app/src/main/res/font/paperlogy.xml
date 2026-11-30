@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<font-family xmlns:app="http://schemas.android.com/apk/res-auto">
+    <font app:font="@font/paperlogy_thin" app:fontWeight="100" app:fontStyle="normal" />
+    <font app:font="@font/paperlogy_extra_light" app:fontWeight="200" app:fontStyle="normal" />
+    <font app:font="@font/paperlogy_light" app:fontWeight="300" app:fontStyle="normal" />
+    <font app:font="@font/paperlogy_regular" app:fontWeight="400" app:fontStyle="normal" />
+    <font app:font="@font/paperlogy_medium" app:fontWeight="500" app:fontStyle="normal" />
+    <font app:font="@font/paperlogy_semibold" app:fontWeight="600" app:fontStyle="normal" />
+    <font app:font="@font/paperlogy_bold" app:fontWeight="700" app:fontStyle="normal" />
+    <font app:font="@font/paperlogy_extra_bold" app:fontWeight="800" app:fontStyle="normal" />
+    <font app:font="@font/paperlogy_black" app:fontWeight="900" app:fontStyle="normal" />
+</font-family>
