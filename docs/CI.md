@@ -23,11 +23,13 @@ The project currently does not commit a Gradle Wrapper. The workflow therefore p
 
 ## Validation tasks
 
-The workflow runs:
+The workflow runs the Rust policy unit tests, cross-compiles the Rust shared library for Android ARM64, then runs:
 
 ```sh
 gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --no-daemon --stacktrace
 ```
+
+It also verifies that `libexambrodx_policy.so` exists under the ARM64 JNI library directory and is packaged into the debug APK.
 
 On every run, test and lint reports are uploaded when present. A successful build also uploads the unsigned debug APK as the `exambrodx-debug-apk` artifact.
 
@@ -36,7 +38,8 @@ On every run, test and lint reports are uploaded when present. A successful buil
 - This workflow builds the Android debug variant only.
 - It does not sign a release APK, publish to an app store, or deploy to a server.
 - It does not claim physical-device validation or complete exam-site compatibility.
-- Native Rust, C++, and Go compilation will be added to CI when those modules have real build targets and integration points.
+- Rust is compiled for `aarch64-linux-android` and packaged for `arm64-v8a`.
+- C++ and Go remain reserved modules and are not represented as implemented or tested features.
 - A failed CI run is diagnostic input. Development can continue while the underlying issue is investigated and corrected.
 
 
