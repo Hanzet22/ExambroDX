@@ -1,0 +1,40 @@
+# Android CI
+
+The repository uses GitHub Actions to continuously validate the Android application. CI is a feedback mechanism; it does not define project completion or prevent ongoing implementation.
+
+## Workflow
+
+Workflow file: `.github/workflows/android-ci.yml`
+
+Triggers:
+- Pushes to `main`
+- Pull requests
+- Manual run through GitHub Actions (`workflow_dispatch`)
+
+Toolchain:
+- JDK 17 (Temurin)
+- Android SDK installed on the hosted runner
+- Gradle 8.13 provisioned by `gradle/actions/setup-gradle`
+- Android Gradle Plugin 8.13.2
+- Kotlin Android plugin 2.2.21
+- Compile / target SDK 36; minimum SDK 31
+
+The project currently does not commit a Gradle Wrapper. The workflow therefore provisions Gradle 8.13 and invokes `gradle` directly. When a verified Gradle Wrapper is added, update the workflow to validate and use that wrapper.
+
+## Validation tasks
+
+The workflow runs:
+
+```sh
+gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --no-daemon --stacktrace
+```
+
+On every run, test and lint reports are uploaded when present. A successful build also uploads the unsigned debug APK as the `exambrodx-debug-apk` artifact.
+
+## Current boundaries
+
+- This workflow builds the Android debug variant only.
+- It does not sign a release APK, publish to an app store, or deploy to a server.
+- It does not claim physical-device validation or complete exam-site compatibility.
+- Native Rust, C++, and Go compilation will be added to CI when those modules have real build targets and integration points.
+- A failed CI run is diagnostic input. Development can continue while the underlying issue is investigated and corrected.

@@ -4,7 +4,7 @@
 
 ExambroDX is an open-source Android application intended to provide a focused browser environment for web-based examinations. It is designed as a native Android application with a browser-rendering component for exam websites.
 
-> **Project status:** Initial repository scaffold. No APK release is available yet.
+> **Project status:** Early implementation. The native Android shell and initial WebView navigation policy are in development; no release APK is published yet.
 
 ## Project principles
 
@@ -31,13 +31,21 @@ ExambroDX is an open-source Android application intended to provide a focused br
 | Backend | None |
 | Accounts / cloud | None |
 
+## Current implementation
+
+- Native Android Activity with URL entry and browser navigation controls.
+- Android System WebView configured with safer defaults.
+- HTTPS-only top-level navigation policy with exact-host allowlisting.
+- Local allowlist management; no ExambroDX account or server is required.
+- Initial unit tests for URL parsing and allowlist decisions.
+
+The allowlist currently applies to top-level navigation. It is not a complete browser sandbox, and external pages can still load their own subresources inside WebView.
+
 ## Planned capabilities
 
-- Open an exam URL supplied by the user or examination organizer.
-- Browser navigation controls with clear loading and connection states.
 - Native fullscreen presentation and orientation handling.
 - Optional screen-pinning guidance and supported managed-device lock-task integration.
-- Configurable navigation policy and optional local URL allowlist.
+- Improved navigation policy and user-visible trust controls.
 - Exam-compatible JavaScript and carefully scoped web permissions.
 - File selection for exam attachments when the site requests it.
 - Explicit download handling, with downloads disabled or restricted by policy.
@@ -49,25 +57,33 @@ Security features are platform-dependent. Screen pinning is user-controlled; str
 ## Repository layout
 
 ```text
-android/       Native Android application and UI
+android/       Native Android application notes
+app/           Android application module
 rust-core/     Rust library for platform-independent core logic
 cpp-engine/    C++ / Android NDK components
 go-services/  Local Go library components (not a network server)
-docs/          Product, architecture, and research documentation
+docs/          Product, architecture, research, and CI documentation
 scripts/       Build and maintenance helpers
 ```
 
 ## Development
 
-The initial scaffold is being established. Build instructions will be added when the Android Gradle project and native toolchain configuration are committed.
+Requirements:
+- JDK 17
+- Android SDK Platform 36 and Android Build Tools
+- Gradle 8.13 (until a verified Gradle Wrapper is committed)
 
-Expected toolchain components:
+Run from the repository root:
 
-- Android SDK / Build Tools
-- Android NDK and CMake
-- JDK and Gradle
-- Rust toolchain with the Android `aarch64-linux-android` target
-- Go toolchain and `golang.org/x/mobile` only if the Go integration remains justified
+```sh
+gradle :app:testDebugUnitTest
+gradle :app:lintDebug
+gradle :app:assembleDebug
+```
+
+The debug APK is generated at `app/build/outputs/apk/debug/app-debug.apk`.
+
+GitHub Actions runs the same unit-test, lint, and debug-APK tasks on pushes to `main`, pull requests, and manual dispatch. See [Android CI](docs/CI.md). CI is a validation loop, not a development stop condition.
 
 ## Documentation
 
@@ -75,6 +91,8 @@ Expected toolchain components:
 - [Architecture](docs/ARCHITECTURE.md)
 - [Accessibility and WebView security baseline](docs/ACCESSIBILITY_AND_SECURITY.md)
 - [Reference research](docs/REFERENCE_RESEARCH.md)
+- [Research update](docs/RESEARCH_UPDATE_2026-11-30.md)
+- [Android CI](docs/CI.md)
 - [Contributing](CONTRIBUTING.md)
 - [Security policy](SECURITY.md)
 
