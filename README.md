@@ -33,11 +33,11 @@ ExambroDX is an open-source Android application intended to provide a focused br
 
 ## Current implementation
 
-- Native Android Activity with URL entry, Open/Back/Forward/Reload/Stop controls, and accessible status messages.
+- Native Android Activity with URL entry, Open/Back/Forward/Reload/Stop controls, accessible status messages, and a scrollable controls region that preserves a separate WebView content area on compact and landscape displays.
 - Optional focused fullscreen mode hides Android system bars with transient swipe-to-reveal behavior; the user can exit it at any time. This is presentation mode, not kiosk enforcement.
 - Android System WebView provider availability is checked before use; provider setup failures and renderer termination produce an accessible recovery message instead of leaving a dead browser surface.
 - Android System WebView configured with safer defaults.
-- HTTPS-only top-level navigation policy with exact-host allowlisting.
+- HTTPS-only top-level navigation policy with exact-host allowlisting; malformed DNS labels, wildcard hosts, credentials, trailing-dot names, and non-default ports are rejected.
 - Local allowlist management; no ExambroDX account or server is required.
 - Rust URL policy core integrated through a narrow ARM64 JNI interface, with a Kotlin fallback.
 - Read-only Android Private DNS awareness; hostname resolution remains owned by Android.
@@ -45,7 +45,7 @@ ExambroDX is an open-source Android application intended to provide a focused br
 - WebView camera, microphone, geolocation, and popup requests are denied by default.
 - Downloads are explicitly blocked in this development build; no automatic file transfer occurs.
 - Unit tests cover URL parsing, exact-host allowlisting, DNS reporting, and exam-session state transitions.
-- Android instrumentation tests cover Activity startup, WebView security settings, and URL-policy behavior on an emulator.
+- Android instrumentation tests cover Activity startup, scrollable-control/WebView separation, WebView security settings, and URL-policy behavior on an emulator.
 - Exam sessions have explicit Idle, Active, and Ended states; ending a session requires confirmation and clears WebView site data.
 - Activity recreation restores the validated active-session URL/host, secure-window flag, and user-selected focus-mode state; WebView page state is reloaded rather than preserved.
 - Android FLAG_SECURE is enabled only during an active exam session.
