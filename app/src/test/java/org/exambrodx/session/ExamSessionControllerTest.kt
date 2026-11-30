@@ -34,6 +34,7 @@ class ExamSessionControllerTest {
         assertTrue(controller.end())
         assertEquals(ExamSessionPhase.ENDED, controller.phase)
         assertNull(controller.snapshot.host)
+        assertFalse(controller.start("next.example"))
         assertFalse(controller.isActive)
 
         assertTrue(controller.reset())
