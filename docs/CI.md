@@ -32,7 +32,7 @@ gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --no-daemon --st
 gradle :app:connectedDebugAndroidTest --no-daemon --stacktrace
 ```
 
-It also runs Android instrumentation tests on an API 35 x86_64 emulator, then verifies that `libexambrodx_policy.so` exists under the ARM64 JNI library directory and is packaged into the debug APK. The emulator exercises the Kotlin fallback because the shipped native library is ARM64-only; JNI loading must still be verified on an ARM64 Android device.
+It also runs Android instrumentation tests on an API 35 x86_64 emulator, including an Activity recreation check that verifies active-session URL/host restoration and re-application of `FLAG_SECURE`. The emulator then verifies the app's UI and WebView behavior before CI checks that `libexambrodx_policy.so` exists under the ARM64 JNI library directory and is packaged into the debug APK. The emulator exercises the Kotlin fallback because the shipped native library is ARM64-only; JNI loading must still be verified on an ARM64 Android device.
 
 On every run, test and lint reports are uploaded when present. A successful build also uploads the unsigned debug APK as the `exambrodx-debug-apk` artifact.
 
