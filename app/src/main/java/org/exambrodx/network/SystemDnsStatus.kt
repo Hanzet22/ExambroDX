@@ -23,8 +23,8 @@ data class SystemDnsStatus(
                 )
             }
 
-            val active = properties.isPrivateDnsActive
-            val strictHost = properties.privateDnsServerName
+            val active = properties.isPrivateDnsActive()
+            val strictHost = properties.getPrivateDnsServerName()
             val description = when {
                 active && !strictHost.isNullOrBlank() ->
                     "DNS: Private DNS strict mode active ($strictHost). Using Android resolver."

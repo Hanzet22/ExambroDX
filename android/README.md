@@ -12,7 +12,7 @@ The native Android Gradle project is rooted at this repository.
 - Exact-host allowlist, editable locally through the Allowed hosts dialog.
 - Safe Browsing enabled, TLS errors cancelled, mixed content disabled.
 - Local file/content access disabled; no JavaScript-to-native bridge.
-- Native URL bar, Open, Back, Forward, Reload, loading/status indicators.
+- Native URL bar, Open, Back, Forward, Reload, loading/status indicators.\n- Read-only Private DNS status from Android `LinkProperties`, refreshed when the default network changes.\n- All hostname resolution remains delegated to Android's system resolver / System WebView; no hard-coded DNS or custom resolver.
 
 ## Build
 
