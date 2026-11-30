@@ -28,6 +28,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import org.exambrodx.platform.ObscuredTouchPolicy
 import org.exambrodx.platform.WebViewSettingsAdapter
 import org.exambrodx.security.ExamOrigin
 import org.exambrodx.security.ExamUrlPolicy
@@ -324,6 +325,14 @@ class MainActivity : ComponentActivity() {
             textSize = 12f
             minHeight = dp(48)
             contentDescription = label
+            setOnTouchListener { _, event ->
+                val blocked = event.actionMasked == android.view.MotionEvent.ACTION_DOWN &&
+                    ObscuredTouchPolicy.isObscured(event)
+                if (blocked && ::statusText.isInitialized) {
+                    statusText.text = "Touch ignored because Android marked it as obscured by another window."
+                }
+                blocked
+            }
             setOnClickListener { action() }
         }
 
