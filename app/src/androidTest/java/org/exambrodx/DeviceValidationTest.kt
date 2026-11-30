@@ -75,6 +75,28 @@ class DeviceValidationTest {
     }
 
     @Test
+    fun focusedFullscreenModeRestoresAfterActivityRecreation() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val root = activity.findViewById<ViewGroup>(android.R.id.content)
+                requireButton(root, "Enter focus mode").performClick()
+                requireButton(root, "Exit focus mode")
+            }
+
+            scenario.recreate()
+
+            scenario.onActivity { activity ->
+                val root = activity.findViewById<ViewGroup>(android.R.id.content)
+                requireButton(root, "Exit focus mode")
+                val environment = requireNotNull(
+                    findByDescription(root, "Exam environment status")
+                ) as TextView
+                assertTrue(environment.text.toString().contains("focus mode on"))
+            }
+        }
+    }
+
+    @Test
     fun webViewKeepsLocalFileAccessAndMixedContentDisabled() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
