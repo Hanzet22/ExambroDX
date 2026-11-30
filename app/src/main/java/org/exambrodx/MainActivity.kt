@@ -44,6 +44,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var addressBar: EditText
     private lateinit var statusText: TextView
     private lateinit var dnsStatusText: TextView
+    private lateinit var sessionStateText: TextView
+    private val examSessionController = org.exambrodx.session.ExamSessionController()
     private lateinit var connectivityManager: ConnectivityManager
     private var dnsCallbackRegistered = false
     private val dnsNetworkCallback = object : ConnectivityManager.NetworkCallback() {
@@ -160,6 +162,16 @@ class MainActivity : ComponentActivity() {
         root.addView(actions, matchWrap())
 
         root.addView(actionButton("Allowed hosts") { editAllowedHosts() }, matchWrap())
+        root.addView(actionButton("Start exam session") { startExamSession() }, matchWrap())
+        root.addView(actionButton("End exam session") { confirmEndExamSession() }, matchWrap())
+        sessionStateText = TextView(this).apply {
+            text = "Session: idle"
+            textSize = 12f
+            setTextColor(Color.rgb(55, 65, 81))
+            contentDescription = "Exam session state"
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+        root.addView(sessionStateText, matchWrap())
 
         dnsStatusText = TextView(this).apply {
             text = "DNS: checking Android system resolver…"
@@ -354,6 +366,45 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun startExamSession() {
+        val origin = examOrigin
+        if (origin == null) {
+            statusText.text = "Open an allowed HTTPS exam website before starting a session."
+            return
+        }
+        if (!examSessionController.start(origin.host)) {
+            statusText.text = "An exam session is already active."
+            return
+        }
+        addressBar.isEnabled = false
+        sessionStateText.text = "Session: active — ${origin.host}"
+        statusText.text = "Exam session started. Navigation remains limited to exact allowed hosts."
+    }
+
+    private fun confirmEndExamSession() {
+        if (!examSessionController.isActive) {
+            statusText.text = "No active exam session."
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("End exam session?")
+            .setMessage("This ends the local session and clears WebView cookies, cache, site storage, and history. You may be signed out of the exam website.")
+            .setNegativeButton("Continue session", null)
+            .setPositiveButton("End session") { _, _ -> endExamSession() }
+            .show()
+    }
+
+    private fun endExamSession() {
+        if (!examSessionController.end()) return
+        webView.stopLoading()
+        webView.loadUrl("about:blank")
+        addressBar.isEnabled = true
+        examOrigin = null
+        sessionStateText.text = "Session: ended"
+        statusText.text = "Exam session ended. Clearing website data."
+        clearWebsiteData()
+    }
+
     private fun confirmClearWebsiteData() {
         AlertDialog.Builder(this)
             .setTitle("Clear website data?")
@@ -383,6 +434,14 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun openAddress() {
+        if (examSessionController.isActive) {
+            statusText.text = "End the active exam session before changing the address."
+            return
+        }
+        if (examSessionController.phase == org.exambrodx.session.ExamSessionPhase.ENDED) {
+            examSessionController.reset()
+            sessionStateText.text = "Session: idle"
+        }
         val parsed = ExamUrlPolicy.parseInitialUrl(addressBar.text.toString())
         if (parsed == null) {
             statusText.text = "Invalid address. Use a valid HTTPS URL on the default port."
@@ -399,6 +458,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun editAllowedHosts() {
+        if (examSessionController.isActive) {
+            statusText.text = "Allowed hosts cannot be edited during an active exam session."
+            return
+        }
         val saved = getSharedPreferences(PREFERENCES, MODE_PRIVATE)
             .getStringSet(ALLOWED_HOSTS_KEY, emptySet()).orEmpty()
         val editor = EditText(this).apply {
