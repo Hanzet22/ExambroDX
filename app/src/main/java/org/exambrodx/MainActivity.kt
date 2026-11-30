@@ -21,6 +21,7 @@ import android.webkit.CookieManager
 import android.webkit.DownloadListener
 import android.webkit.GeolocationPermissions
 import android.webkit.PermissionRequest
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.SafeBrowsingResponse
 import android.webkit.ValueCallback
 import android.webkit.WebStorage
@@ -75,6 +76,7 @@ class MainActivity : ComponentActivity() {
     }
     private lateinit var progressBar: ProgressBar
     private lateinit var webView: WebView
+    private var browserEngineAvailable = false
     private var examOrigin: ExamOrigin? = null
     private var isEndingSession = false
     private var allowedHosts: Set<String> = emptySet()
@@ -92,7 +94,7 @@ class MainActivity : ComponentActivity() {
             override fun handleOnBackPressed() {
                 if (isEndingSession) {
                     statusText.text = "Please wait while exam session data is cleared."
-                } else if (::webView.isInitialized && webView.canGoBack()) {
+                } else if (browserEngineAvailable && ::webView.isInitialized && webView.canGoBack()) {
                     webView.goBack()
                 } else if (examSessionController.isActive) {
                     statusText.text = "End the exam session before leaving the browser."
@@ -141,6 +143,10 @@ class MainActivity : ComponentActivity() {
         }
 
         if (!savedInstanceState.getBoolean(STATE_SESSION_ACTIVE)) return
+        if (!browserEngineAvailable || !::webView.isInitialized) {
+            statusText.text = "The previous exam session cannot be restored because Android System WebView is unavailable."
+            return
+        }
 
         val savedUrl = savedInstanceState.getString(STATE_EXAM_URL)
         val savedHost = savedInstanceState.getString(STATE_EXAM_HOST)
@@ -170,7 +176,14 @@ class MainActivity : ComponentActivity() {
         sessionStateText.text = "Session: active — ${parsed.second.host}"
         statusText.text = "Restoring the active exam session."
         refreshEnvironmentStatus()
-        webView.loadUrl(parsed.first.toString())
+        try {
+            webView.loadUrl(parsed.first.toString())
+        } catch (_: RuntimeException) {
+            showBrowserUnavailable(
+                webView,
+                "Android System WebView failed while restoring the exam page. End the session and restart ExambroDX."
+            )
+        }
     }
 
     override fun onStart() {
@@ -250,8 +263,8 @@ class MainActivity : ComponentActivity() {
             examSessionController.isActive -> "recording visibility signal pending"
             else -> "recording visibility check available during an exam session"
         }
-        environmentStatusText.text = "Environment: screen protection " +
-            (if (secureWindowEnabled) "on" else "off") +
+        environmentStatusText.text = "Environment: secure-window flag " +
+            (if (secureWindowEnabled) "enabled" else "disabled") +
             "; device mode " + lockTaskDescription + "; " + recordingDescription + "."
     }
 
@@ -300,13 +313,20 @@ class MainActivity : ComponentActivity() {
         }
         actions.addView(actionButton("Open") { openAddress() }, weightedButton())
         actions.addView(actionButton("Back") {
-            if (!isEndingSession && webView.canGoBack()) webView.goBack()
+            if (!isEndingSession && browserEngineAvailable && webView.canGoBack()) webView.goBack()
         }, weightedButton())
         actions.addView(actionButton("Forward") {
-            if (!isEndingSession && webView.canGoForward()) webView.goForward()
+            if (!isEndingSession && browserEngineAvailable && webView.canGoForward()) webView.goForward()
         }, weightedButton())
         actions.addView(actionButton("Reload") {
-            if (!isEndingSession) webView.reload()
+            if (!isEndingSession && browserEngineAvailable) webView.reload()
+        }, weightedButton())
+        actions.addView(actionButton("Stop") {
+            if (!isEndingSession && browserEngineAvailable) {
+                webView.stopLoading()
+                progressBar.visibility = View.GONE
+                statusText.text = "Page loading stopped."
+            }
         }, weightedButton())
         root.addView(actions, matchWrap())
 
@@ -323,7 +343,7 @@ class MainActivity : ComponentActivity() {
         root.addView(sessionStateText, matchWrap())
 
         environmentStatusText = TextView(this).apply {
-            text = "Environment: screen protection is enabled only during an exam session."
+            text = "Environment: secure-window protection is requested only during an exam session."
             textSize = 12f
             setTextColor(Color.rgb(55, 65, 81))
             setPadding(0, dp(4), 0, dp(4))
@@ -360,15 +380,73 @@ class MainActivity : ComponentActivity() {
         }
         root.addView(statusText, matchWrap())
 
-        webView = WebView(this)
-        root.addView(webView, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
-        ))
+        val engineUnavailableMessage =
+            "Android System WebView is unavailable. Enable or update a compatible provider, then restart ExambroDX."
+        try {
+            if (WebView.getCurrentWebViewPackage() == null) {
+                throw IllegalStateException("No Android System WebView provider is available.")
+            }
+            webView = WebView(this)
+            browserEngineAvailable = true
+            root.addView(webView, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+            ))
+        } catch (_: RuntimeException) {
+            browserEngineAvailable = false
+            statusText.text = engineUnavailableMessage
+            root.addView(browserUnavailableView(engineUnavailableMessage), LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+            ))
+        }
         setContentView(root)
     }
 
+    private fun browserUnavailableView(message: String): TextView =
+        TextView(this).apply {
+            text = message
+            textSize = 14f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(55, 65, 81))
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+            contentDescription = "Browser engine unavailable"
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+
+    private fun showBrowserUnavailable(view: WebView, message: String) {
+        val parent = view.parent as? ViewGroup
+        val index = parent?.indexOfChild(view) ?: -1
+        val params = view.layoutParams
+        try {
+            view.stopLoading()
+        } catch (_: RuntimeException) {
+            // The renderer may already be unavailable.
+        }
+        parent?.removeView(view)
+        try {
+            view.destroy()
+        } catch (_: RuntimeException) {
+            // Cleanup continues even if the provider has already torn down the view.
+        }
+        if (parent != null && index >= 0) {
+            parent.addView(browserUnavailableView(message), index, params)
+        }
+        browserEngineAvailable = false
+        examOrigin = null
+        browserBackCallback.isEnabled = false
+        statusText.text = message
+    }
+
     private fun configureBrowser() {
-        WebViewSettingsAdapter.configure(webView)
+        if (!browserEngineAvailable || !::webView.isInitialized) return
+        try {
+            WebViewSettingsAdapter.configure(webView)
+        } catch (_: RuntimeException) {
+            showBrowserUnavailable(
+                webView,
+                "Android System WebView could not initialize. Update or enable a compatible provider, then restart ExambroDX."
+            )
+            return
+        }
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(
                 view: WebView,
@@ -420,6 +498,18 @@ class MainActivity : ComponentActivity() {
                 if (request.isForMainFrame && response.statusCode >= 400) {
                     statusText.text = "The exam website returned HTTP " + response.statusCode + "."
                 }
+            }
+
+            override fun onRenderProcessGone(
+                view: WebView,
+                detail: RenderProcessGoneDetail
+            ): Boolean {
+                val reason = if (detail.didCrash()) "crashed" else "stopped unexpectedly"
+                showBrowserUnavailable(
+                    view,
+                    "Android System WebView renderer $reason. End the session if one is active, then restart ExambroDX."
+                )
+                return true
             }
 
             override fun onSafeBrowsingHit(
@@ -550,7 +640,7 @@ class MainActivity : ComponentActivity() {
         registerScreenRecordingDetection()
         refreshEnvironmentStatus()
         sessionStateText.text = "Session: active — ${origin.host}"
-        statusText.text = "Exam session started. Screen capture protection is active; navigation remains host-limited."
+        statusText.text = "Exam session started. Android secure-window protection is requested; navigation remains host-limited."
     }
 
     private fun confirmEndExamSession() {
@@ -570,8 +660,10 @@ class MainActivity : ComponentActivity() {
         if (!examSessionController.end()) return
         isEndingSession = true
         unregisterScreenRecordingDetection()
-        webView.stopLoading()
-        webView.loadData("", "text/html", "UTF-8")
+        if (browserEngineAvailable && ::webView.isInitialized) {
+            webView.stopLoading()
+            webView.loadData("", "text/html", "UTF-8")
+        }
         addressBar.isEnabled = false
         examOrigin = null
         sessionStateText.text = "Session: ended — clearing website data"
@@ -581,7 +673,8 @@ class MainActivity : ComponentActivity() {
             isEndingSession = false
             addressBar.isEnabled = true
             sessionStateText.text = "Session: ended"
-            browserBackCallback.isEnabled = webView.canGoBack()
+            browserBackCallback.isEnabled =
+                browserEngineAvailable && ::webView.isInitialized && webView.canGoBack()
             refreshEnvironmentStatus()
         }
     }
@@ -607,23 +700,53 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun clearWebsiteData(onComplete: (() -> Unit)? = null) {
-        webView.stopLoading()
-        webView.clearCache(true)
-        webView.clearHistory()
-        webView.clearFormData()
-        webView.clearSslPreferences()
-        WebStorage.getInstance().deleteAllData()
-        CookieManager.getInstance().removeAllCookies {
-            CookieManager.getInstance().flush()
-            runOnUiThread {
-                statusText.text = "Website data cleared. Allowed hosts were kept."
-                Toast.makeText(this, "Website data cleared.", Toast.LENGTH_SHORT).show()
-                onComplete?.invoke()
+        if (browserEngineAvailable && ::webView.isInitialized) {
+            try {
+                webView.stopLoading()
+                webView.clearCache(true)
+                webView.clearHistory()
+                webView.clearFormData()
+                webView.clearSslPreferences()
+            } catch (_: RuntimeException) {
+                // Continue clearing the provider-level site data where available.
             }
+        }
+        try {
+            WebStorage.getInstance().deleteAllData()
+        } catch (_: RuntimeException) {
+            // The WebView provider may be unavailable; cookie cleanup is still attempted.
+        }
+
+        val completeOnUiThread = {
+            if (!isFinishing && !isDestroyed) {
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) {
+                        statusText.text = "Website data cleared. Allowed hosts were kept."
+                        Toast.makeText(this, "Website data cleared.", Toast.LENGTH_SHORT).show()
+                        onComplete?.invoke()
+                    }
+                }
+            }
+        }
+        try {
+            CookieManager.getInstance().removeAllCookies {
+                try {
+                    CookieManager.getInstance().flush()
+                } catch (_: RuntimeException) {
+                    // The provider may have shut down during cleanup.
+                }
+                completeOnUiThread()
+            }
+        } catch (_: RuntimeException) {
+            completeOnUiThread()
         }
     }
 
     private fun openAddress() {
+        if (!browserEngineAvailable || !::webView.isInitialized) {
+            statusText.text = "Android System WebView is unavailable. Enable or update a compatible provider, then restart ExambroDX."
+            return
+        }
         if (isEndingSession) {
             statusText.text = "Please wait while exam session data is cleared."
             return
@@ -649,7 +772,14 @@ class MainActivity : ComponentActivity() {
             .getStringSet(ALLOWED_HOSTS_KEY, emptySet()).orEmpty()
         allowedHosts = saved.toSet() + parsed.second.host
         statusText.text = "Opening " + parsed.second.host
-        webView.loadUrl(parsed.first.toString())
+        try {
+            webView.loadUrl(parsed.first.toString())
+        } catch (_: RuntimeException) {
+            showBrowserUnavailable(
+                webView,
+                "Android System WebView failed while opening the page. Update or enable a compatible provider, then restart ExambroDX."
+            )
+        }
     }
 
     private fun editAllowedHosts() {
