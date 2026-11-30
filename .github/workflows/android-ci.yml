@@ -30,6 +30,11 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
@@ -46,10 +51,16 @@ jobs:
       - name: Show toolchain
         run: |
           java --version
+          python --version
           gradle --version
           sdkmanager --list_installed
 
-      - name: Run unit tests, Android lint and assemble debug APK
+      - name: Run Python animation runtime unit tests
+        env:
+          PYTHONPATH: app/src/main/python
+        run: python -m unittest discover -s tests/python -v
+
+      - name: Run Android unit tests, lint and assemble debug APK
         run: >-
           gradle
           :app:testDebugUnitTest

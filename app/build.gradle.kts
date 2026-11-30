@@ -1,6 +1,7 @@
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
+    id("com.chaquo.python")
 }
 android {
     namespace = "org.exambrodx"
@@ -12,6 +13,9 @@ android {
         versionCode = 1
         versionName = "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        ndk {
+            abiFilters += "arm64-v8a"
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -19,6 +23,12 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     testOptions { unitTests.isReturnDefaultValues = true }
+}
+chaquopy {
+    defaultConfig {
+        version = "3.11"
+        buildPython("python3.11")
+    }
 }
 dependencies {
     implementation("androidx.activity:activity-ktx:1.10.1")

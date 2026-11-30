@@ -1,0 +1,94 @@
+package org.exambrodx.animation
+
+import android.content.Context
+import com.chaquo.python.AndroidPlatform
+import com.chaquo.python.PyObject
+import com.chaquo.python.Python
+import org.json.JSONObject
+
+data class PythonRuntimeInfo(
+    val apiVersion: Int,
+    val engine: String,
+    val pythonVersion: String,
+    val nativeBackend: String,
+    val manimBackend: String
+)
+
+data class AnimationStep(
+    val operation: String,
+    val durationMs: Int,
+    val text: String? = null,
+    val factor: Double? = null
+)
+
+data class AnimationPlan(
+    val schema: String,
+    val steps: List<AnimationStep>
+)
+
+/**
+ * Bridge to the trusted Python module bundled in the APK.
+ *
+ * This is not a sandbox and must never be used to execute Python received
+ * from WebView content, exam pages, downloaded files, or arbitrary users.
+ */
+object PythonAnimationRuntime {
+    private const val MODULE_NAME = "exambrodx_animation"
+    private const val PLAN_SCHEMA = "exambrodx.animation-plan.v1"
+    private const val MAX_TITLE_LENGTH = 80
+
+    @Synchronized
+    fun initialize(context: Context): PythonRuntimeInfo {
+        val module = module(context)
+        val payload = JSONObject(module.callAttr("runtime_info").toString())
+        return PythonRuntimeInfo(
+            apiVersion = payload.getInt("api_version"),
+            engine = payload.getString("engine"),
+            pythonVersion = payload.getString("python_version"),
+            nativeBackend = payload.getString("native_backend"),
+            manimBackend = payload.getString("manim_backend")
+        )
+    }
+
+    @Synchronized
+    fun createIntroPlan(context: Context, title: String): AnimationPlan {
+        require(title.isNotBlank()) { "Title must not be empty" }
+        require(title.length <= MAX_TITLE_LENGTH) {
+            "Title exceeds the $MAX_TITLE_LENGTH-character limit"
+        }
+
+        val module = module(context)
+        val payload = JSONObject(module.callAttr("create_intro_plan", title).toString())
+        require(payload.getString("schema") == PLAN_SCHEMA) {
+            "Unsupported animation plan schema"
+        }
+
+        val sourceSteps = payload.getJSONArray("steps")
+        val steps = (0 until sourceSteps.length()).map { index ->
+            val item = sourceSteps.getJSONObject(index)
+            val operation = item.getString("op")
+            require(operation in ALLOWED_OPERATIONS) {
+                "Unsupported animation operation: $operation"
+            }
+            val duration = item.getInt("duration_ms")
+            require(duration in 0..5_000) { "Animation duration is out of bounds" }
+            AnimationStep(
+                operation = operation,
+                durationMs = duration,
+                text = if (item.has("text")) item.getString("text") else null,
+                factor = if (item.has("factor")) item.getDouble("factor") else null
+            )
+        }
+        require(steps.size <= 16) { "Animation plan contains too many steps" }
+        return AnimationPlan(PLAN_SCHEMA, steps)
+    }
+
+    private fun module(context: Context): PyObject {
+        if (!Python.isStarted()) {
+            Python.start(AndroidPlatform(context.applicationContext))
+        }
+        return Python.getInstance().getModule(MODULE_NAME)
+    }
+
+    private val ALLOWED_OPERATIONS = setOf("show_text", "fade_in", "wait", "scale")
+}
