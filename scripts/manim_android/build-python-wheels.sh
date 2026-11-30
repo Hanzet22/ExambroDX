@@ -5,7 +5,7 @@ set -euo pipefail
 : "${ANDROID_HOME:?ANDROID_HOME must point to the Android SDK}"
 : "${ANDROID_NDK_HOME:?ANDROID_NDK_HOME must point to the Android NDK}"
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 PREFIX="$VCPKG_INSTALL_ROOT/arm64-android-exambro"
 WORK="$ROOT/build/manim-native"
 SDISTS="$WORK/sdists"

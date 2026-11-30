@@ -4,7 +4,7 @@ set -euo pipefail
 : "${VCPKG_ROOT:?VCPKG_ROOT must point to the pinned vcpkg checkout}"
 : "${ANDROID_NDK_HOME:?ANDROID_NDK_HOME must point to the Android NDK}"
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 INSTALL_ROOT="${VCPKG_INSTALL_ROOT:-$ROOT/build/manim-native/installed}"
 TRIPLET="arm64-android-exambro"
 
@@ -27,6 +27,6 @@ pkg-config --static --libs pangocairo
 
 mkdir -p "$ROOT/build/manim-native"
 tar -C "$PREFIX" -czf "$ROOT/build/manim-native/pango-cairo-arm64-api31.tar.gz" \
-  include lib share licenses
+  include lib share
 
 echo "Native stack archive created."

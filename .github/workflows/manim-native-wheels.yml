@@ -1,6 +1,12 @@
 name: Manim Android Native Wheels
 
 on:
+  push:
+    branches:
+      - feature/python-animation-runtime
+    paths:
+      - '.github/workflows/manim-native-wheels.yml'
+      - 'scripts/manim_android/**'
   workflow_dispatch:
 
 permissions:
