@@ -65,14 +65,11 @@ jobs:
         env:
           VCPKG_ROOT: ${{ github.workspace }}/vcpkg
           VCPKG_INSTALL_ROOT: ${{ github.workspace }}/build/manim-native/installed
-          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/28.2.13676358
 
       - name: Build Pycairo and ManimPango Android wheels
         run: bash scripts/manim_android/build-python-wheels.sh
         env:
           VCPKG_INSTALL_ROOT: ${{ github.workspace }}/build/manim-native/installed
-          ANDROID_HOME: ${{ env.ANDROID_HOME }}
-          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/28.2.13676358
 
       - name: Upload native stack and Python wheels
         if: always()
