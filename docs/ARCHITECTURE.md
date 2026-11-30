@@ -31,7 +31,7 @@
 
 ### Android application
 
-Owns UI, activity lifecycle, user preferences, Android permissions, intents, document picker, fullscreen presentation, and browser-host lifecycle.
+Owns UI, activity lifecycle, user preferences, Android permissions, intents, document picker, fullscreen presentation, browser-host lifecycle, and the in-memory exam-session state machine. Exam sessions transition from Idle to Active to Ended; a new session requires an explicit reset after ending.
 
 ### Android system DNS
 
@@ -78,6 +78,7 @@ A local package only. It must not open a listening network service. Use gomobile
 - Deny WebView camera, microphone, geolocation, and popup-window requests by default.
 - Keep downloads disabled until a redirect-aware, exact-host, user-confirmed flow is implemented.
 - Provide a confirmation-gated local website-data clearing action.
+- Starting a session locks address and allowlist editing. Ending a session stops navigation, clears the current document, and clears WebView cookies, cache, form data, SSL preferences, and site storage. The local allowlist remains available for the next session.
 - Clear WebView cookies, cache, and site data through a documented local control.
 
 ## 5. Focus mode
