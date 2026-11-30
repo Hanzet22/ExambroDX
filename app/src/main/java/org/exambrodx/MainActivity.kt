@@ -374,6 +374,11 @@ class MainActivity : ComponentActivity() {
             statusText.text = "Open an allowed HTTPS exam website before starting a session."
             return
         }
+        val addressOrigin = ExamUrlPolicy.parseInitialUrl(addressBar.text.toString())?.second
+        if (addressOrigin != origin) {
+            statusText.text = "The address has changed. Reopen the intended HTTPS exam host before starting."
+            return
+        }
         if (!examSessionController.start(origin.host)) {
             statusText.text = "An exam session is already active."
             return
@@ -413,6 +418,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun confirmClearWebsiteData() {
+        if (examSessionController.isActive) {
+            statusText.text = "End the active exam session before clearing website data."
+            return
+        }
         AlertDialog.Builder(this)
             .setTitle("Clear website data?")
             .setMessage(
@@ -452,6 +461,7 @@ class MainActivity : ComponentActivity() {
         }
         val parsed = ExamUrlPolicy.parseInitialUrl(addressBar.text.toString())
         if (parsed == null) {
+            examOrigin = null
             statusText.text = "Invalid address. Use a valid HTTPS URL on the default port."
             addressBar.error = "HTTPS URL required"
             return
