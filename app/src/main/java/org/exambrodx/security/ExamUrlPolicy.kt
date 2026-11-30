@@ -22,10 +22,15 @@ object ExamUrlPolicy {
             if (uri.rawUserInfo != null || uri.port != -1) return null
             if (uri.rawPath.isNotEmpty() || uri.rawQuery != null || uri.rawFragment != null) return null
             val host = uri.host?.lowercase(Locale.ROOT) ?: return null
-            if (host.startsWith(".") || host.endsWith(".") || ".." in host) return null
+            if (host.length > 253 || host.startsWith(".") || host.endsWith(".") || ".." in host) {
+                return null
+            }
             if (host.split(".").any { label ->
                     label.isEmpty() || label.length > 63 ||
-                    !label.first().isLetterOrDigit() || !label.last().isLetterOrDigit()
+                    !label.first().isLetterOrDigit() || !label.last().isLetterOrDigit() ||
+                    label.any { character ->
+                        !(character in 'a'..'z' || character in '0'..'9' || character == '-')
+                    }
                 }) return null
             host
         } catch (_: Exception) {
