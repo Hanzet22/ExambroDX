@@ -106,6 +106,71 @@ class MainActivity : ComponentActivity() {
         configureBrowser()
         connectivityManager = getSystemService(ConnectivityManager::class.java)
         refreshDnsStatus()
+        restoreSavedSessionState(savedInstanceState)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        if (examSessionController.isActive) {
+            outState.putBoolean(STATE_SESSION_ACTIVE, true)
+            outState.putString(STATE_EXAM_URL, addressBar.text.toString())
+            outState.putString(STATE_EXAM_HOST, examSessionController.snapshot.host)
+        }
+        if (isEndingSession) {
+            outState.putBoolean(STATE_SESSION_CLEARING, true)
+        }
+    }
+
+    private fun restoreSavedSessionState(savedInstanceState: Bundle?) {
+        if (savedInstanceState == null) return
+
+        if (savedInstanceState.getBoolean(STATE_SESSION_CLEARING)) {
+            isEndingSession = true
+            addressBar.isEnabled = false
+            sessionStateText.text = "Session: ended — clearing website data"
+            statusText.text = "Resuming exam-session data cleanup."
+            clearWebsiteData {
+                window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                isEndingSession = false
+                addressBar.isEnabled = true
+                sessionStateText.text = "Session: ended"
+                browserBackCallback.isEnabled = webView.canGoBack()
+                refreshEnvironmentStatus()
+            }
+            return
+        }
+
+        if (!savedInstanceState.getBoolean(STATE_SESSION_ACTIVE)) return
+
+        val savedUrl = savedInstanceState.getString(STATE_EXAM_URL)
+        val savedHost = savedInstanceState.getString(STATE_EXAM_HOST)
+        val parsed = savedUrl?.let(ExamUrlPolicy::parseInitialUrl)
+        if (parsed == null || savedHost.isNullOrBlank() || parsed.second.host != savedHost) {
+            statusText.text = "Previous exam session could not be safely restored. Reopen the exam page."
+            return
+        }
+
+        val savedHosts = getSharedPreferences(PREFERENCES, MODE_PRIVATE)
+            .getStringSet(ALLOWED_HOSTS_KEY, emptySet()).orEmpty()
+        allowedHosts = savedHosts.toSet() + parsed.second.host
+        if (!RustUrlPolicy.allowsMainFrameNavigation(parsed.first.toString(), allowedHosts)) {
+            statusText.text = "Saved exam address failed validation. Reopen the exam page."
+            return
+        }
+        if (!examSessionController.start(parsed.second.host)) {
+            statusText.text = "Previous exam session state could not be restored."
+            return
+        }
+
+        examOrigin = parsed.second
+        addressBar.setText(parsed.first.toString())
+        addressBar.isEnabled = false
+        browserBackCallback.isEnabled = true
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        sessionStateText.text = "Session: active — ${parsed.second.host}"
+        statusText.text = "Restoring the active exam session."
+        refreshEnvironmentStatus()
+        webView.loadUrl(parsed.first.toString())
     }
 
     override fun onStart() {
@@ -665,5 +730,9 @@ class MainActivity : ComponentActivity() {
     companion object {
         private const val PREFERENCES = "exambrodx_local_preferences"
         private const val ALLOWED_HOSTS_KEY = "allowed_exact_https_hosts"
+        private const val STATE_SESSION_ACTIVE = "state_session_active"
+        private const val STATE_SESSION_CLEARING = "state_session_clearing"
+        private const val STATE_EXAM_URL = "state_exam_url"
+        private const val STATE_EXAM_HOST = "state_exam_host"
     }
 }
