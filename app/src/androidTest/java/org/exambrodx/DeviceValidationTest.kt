@@ -7,6 +7,7 @@ import android.view.WindowManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
+import android.widget.ScrollView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.exambrodx.security.ExamUrlPolicy
@@ -92,6 +93,24 @@ class DeviceValidationTest {
                     findByDescription(root, "Exam environment status")
                 ) as TextView
                 assertTrue(environment.text.toString().contains("focus mode on"))
+            }
+        }
+    }
+
+    @Test
+    fun nativeControlsAreScrollableAndWebViewHasItsOwnContentRegion() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val root = activity.findViewById<ViewGroup>(android.R.id.content)
+                val scrollView = findScrollView(root)
+                val webView = findWebView(root)
+
+                assertNotNull("Native controls should be inside a scroll container", scrollView)
+                assertNotNull("Browser content region should exist", webView)
+                assertFalse(
+                    "WebView content must not be nested inside the controls scroll container",
+                    isDescendant(scrollView, webView)
+                )
             }
         }
     }
@@ -251,5 +270,24 @@ class DeviceValidationTest {
             }
         }
         return null
+    }
+
+    private fun findScrollView(view: View): ScrollView? {
+        if (view is ScrollView) return view
+        if (view is ViewGroup) {
+            for (index in 0 until view.childCount) {
+                findScrollView(view.getChildAt(index))?.let { return it }
+            }
+        }
+        return null
+    }
+
+    private fun isDescendant(parent: View?, target: View?): Boolean {
+        if (parent == null || target == null || parent !is ViewGroup) return false
+        for (index in 0 until parent.childCount) {
+            val child = parent.getChildAt(index)
+            if (child === target || isDescendant(child, target)) return true
+        }
+        return false
     }
 }
