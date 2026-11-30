@@ -1,9 +1,9 @@
 package org.exambrodx.animation
 
 import android.content.Context
-import com.chaquo.python.AndroidPlatform
 import com.chaquo.python.PyObject
 import com.chaquo.python.Python
+import com.chaquo.python.android.AndroidPlatform
 import org.json.JSONObject
 
 data class PythonRuntimeInfo(
