@@ -19,16 +19,24 @@ class ExamUrlPolicyTest {
 
     @Test fun rejectsUserInfoAndNonDefaultPorts() {
         assertNull(ExamUrlPolicy.parseInitialUrl("https://user:pass@exam.example/"))
+        assertNull(ExamUrlPolicy.parseInitialUrl("https://@exam.example/"))
         assertNull(ExamUrlPolicy.parseInitialUrl("https://exam.example:8443/"))
+        assertNull(ExamUrlPolicy.parseInitialUrl("https://exam.example./"))
+        assertNull(ExamUrlPolicy.parseInitialUrl("https://bad_host.example/"))
+        assertNull(ExamUrlPolicy.parseInitialUrl("https://bücher.example/"))
     }
 
     @Test fun exactHostAllowlistRejectsHostnameLookalikes() {
         val allowed = setOf("exam.example", "login.example")
         assertTrue(ExamUrlPolicy.allowsMainFrameNavigation("https://exam.example/next", allowed))
         assertTrue(ExamUrlPolicy.allowsMainFrameNavigation("https://login.example/auth", allowed))
+        assertTrue(ExamUrlPolicy.allowsMainFrameNavigation("https://exam.example/auth", setOf("EXAM.EXAMPLE")))
+        assertFalse(ExamUrlPolicy.allowsMainFrameNavigation("https://exam.example/auth", setOf("*.example")))
         assertFalse(ExamUrlPolicy.allowsMainFrameNavigation("https://exam.example.attacker.test/", allowed))
         assertFalse(ExamUrlPolicy.allowsMainFrameNavigation("http://exam.example/", allowed))
         assertFalse(ExamUrlPolicy.allowsMainFrameNavigation("https://attacker.test/", allowed))
+        assertFalse(ExamUrlPolicy.allowsMainFrameNavigation("https://exam.example./", allowed))
+        assertFalse(ExamUrlPolicy.allowsMainFrameNavigation("https://@exam.example/", allowed))
     }
 
     @Test fun allowedHostInputMustBeAnExactHostname() {
@@ -38,5 +46,8 @@ class ExamUrlPolicyTest {
         assertNull(ExamUrlPolicy.parseAllowedHost("exam.example/path"))
         assertNull(ExamUrlPolicy.parseAllowedHost("exam.example:8443"))
         assertNull(ExamUrlPolicy.parseAllowedHost("user@exam.example"))
+        assertNull(ExamUrlPolicy.parseAllowedHost("bad_host.example"))
+        assertNull(ExamUrlPolicy.parseAllowedHost("exam.example."))
+        assertNull(ExamUrlPolicy.parseAllowedHost("bücher.example"))
     }
 }
