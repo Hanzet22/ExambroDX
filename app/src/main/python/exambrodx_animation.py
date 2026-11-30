@@ -26,6 +26,22 @@ def runtime_info():
     )
 
 
+def native_dependency_info():
+    """Import and report the pinned scientific/image wheels in the APK."""
+    import numpy
+    import scipy
+    from PIL import __version__ as pillow_version
+
+    return json.dumps(
+        {
+            "numpy": numpy.__version__,
+            "scipy": scipy.__version__,
+            "pillow": pillow_version,
+        },
+        separators=(",", ":"),
+    )
+
+
 def create_intro_plan(title):
     """Create a bounded declarative intro plan for the Android renderer."""
     if not isinstance(title, str):

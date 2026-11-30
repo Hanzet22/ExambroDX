@@ -12,6 +12,12 @@ class AnimationRuntimeTests(unittest.TestCase):
         self.assertEqual(info["manim_backend"], "not-packaged")
         self.assertTrue(info["python_version"])
 
+    def test_native_dependency_wheels_import(self):
+        info = json.loads(animation.native_dependency_info())
+        self.assertEqual(info["numpy"], "2.5.4")
+        self.assertEqual(info["scipy"], "1.18.1")
+        self.assertEqual(info["pillow"], "13.0.0")
+
     def test_intro_plan_is_declarative_and_bounded(self):
         plan = json.loads(animation.create_intro_plan("ExambroDX"))
         self.assertEqual(plan["schema"], "exambrodx.animation-plan.v1")

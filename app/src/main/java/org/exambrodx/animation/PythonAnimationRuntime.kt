@@ -11,7 +11,10 @@ data class PythonRuntimeInfo(
     val engine: String,
     val pythonVersion: String,
     val nativeBackend: String,
-    val manimBackend: String
+    val manimBackend: String,
+    val numpyVersion: String,
+    val scipyVersion: String,
+    val pillowVersion: String
 )
 
 data class AnimationStep(
@@ -41,12 +44,18 @@ object PythonAnimationRuntime {
     fun initialize(context: Context): PythonRuntimeInfo {
         val module = module(context)
         val payload = JSONObject(module.callAttr("runtime_info").toString())
+        val dependencies = JSONObject(
+            module.callAttr("native_dependency_info").toString()
+        )
         return PythonRuntimeInfo(
             apiVersion = payload.getInt("api_version"),
             engine = payload.getString("engine"),
             pythonVersion = payload.getString("python_version"),
             nativeBackend = payload.getString("native_backend"),
-            manimBackend = payload.getString("manim_backend")
+            manimBackend = payload.getString("manim_backend"),
+            numpyVersion = dependencies.getString("numpy"),
+            scipyVersion = dependencies.getString("scipy"),
+            pillowVersion = dependencies.getString("pillow")
         )
     }
 

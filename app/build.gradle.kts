@@ -26,8 +26,14 @@ android {
 }
 chaquopy {
     defaultConfig {
-        version = "3.11"
-        buildPython("python3.11")
+        version = "3.13"
+        buildPython("python3.13")
+        pip {
+            options("--extra-index-url", "https://ririv.github.io/py-extra-wheels/")
+            install("numpy==2.5.4")
+            install("scipy==1.18.1")
+            install("pillow==13.0.0")
+        }
     }
 }
 dependencies {
