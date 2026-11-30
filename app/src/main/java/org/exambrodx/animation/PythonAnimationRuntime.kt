@@ -39,6 +39,10 @@ object PythonAnimationRuntime {
     private const val MODULE_NAME = "exambrodx_animation"
     private const val PLAN_SCHEMA = "exambrodx.animation-plan.v1"
     private const val MAX_TITLE_LENGTH = 80
+    private const val MAX_STEPS = 16
+    private const val MAX_TOTAL_DURATION_MS = 15_000
+    private const val MIN_SCALE_FACTOR = 0.5
+    private const val MAX_SCALE_FACTOR = 2.0
 
     @Synchronized
     fun initialize(context: Context): PythonRuntimeInfo {
@@ -73,6 +77,9 @@ object PythonAnimationRuntime {
         }
 
         val sourceSteps = payload.getJSONArray("steps")
+        require(sourceSteps.length() in 1..MAX_STEPS) {
+            "Animation plan must contain between 1 and $MAX_STEPS steps"
+        }
         val steps = (0 until sourceSteps.length()).map { index ->
             val item = sourceSteps.getJSONObject(index)
             val operation = item.getString("op")
@@ -81,14 +88,30 @@ object PythonAnimationRuntime {
             }
             val duration = item.getInt("duration_ms")
             require(duration in 0..5_000) { "Animation duration is out of bounds" }
-            AnimationStep(
-                operation = operation,
-                durationMs = duration,
-                text = if (item.has("text")) item.getString("text") else null,
-                factor = if (item.has("factor")) item.getDouble("factor") else null
-            )
+            val text = if (item.has("text")) item.getString("text") else null
+            val factor = if (item.has("factor")) item.getDouble("factor") else null
+            if (operation == "show_text") {
+                require(!text.isNullOrBlank() && text.length <= MAX_TITLE_LENGTH) {
+                    "Animation text is empty or exceeds the character limit"
+                }
+            }
+            if (operation == "scale") {
+                require(factor != null && factor.isFinite() &&
+                    factor in MIN_SCALE_FACTOR..MAX_SCALE_FACTOR) {
+                    "Animation scale factor is out of bounds"
+                }
+            }
+            AnimationStep(operation, duration, text, factor)
         }
-        require(steps.size <= 16) { "Animation plan contains too many steps" }
+        require(steps.first().operation == "show_text") {
+            "Animation plan must begin with show_text"
+        }
+        require(steps.count { it.operation == "show_text" } == 1) {
+            "Animation plan must contain exactly one show_text step"
+        }
+        require(steps.sumOf { it.durationMs } <= MAX_TOTAL_DURATION_MS) {
+            "Animation plan exceeds the total duration limit"
+        }
         return AnimationPlan(PLAN_SCHEMA, steps)
     }
 
