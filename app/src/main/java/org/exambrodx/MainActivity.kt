@@ -183,37 +183,7 @@ class MainActivity : Activity() {
         val acceptedTypes = params.acceptTypes
             .flatMap { it.split(",") }
             .map { it.trim() }
-            .filter { it.matches(Regex("[A-Za-z0-9!#    private fun confirmClearWebsiteData() {
-        AlertDialog.Builder(this)
-            .setTitle("Clear website data?")
-            .setMessage(
-                "This removes WebView cookies, cached files, form data, site storage, and session history. " +
-                    "You may be signed out of exam websites. Your locally saved allowed-host list will remain."
-            )
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton("Clear data") { _, _ -> clearWebsiteData() }
-            .show()
-    }
-
-    private fun clearWebsiteData() {
-        webView.stopLoading()
-        webView.clearCache(true)
-        webView.clearHistory()
-        webView.clearFormData()
-        webView.clearSslPreferences()
-        WebStorage.getInstance().deleteAllData()
-        CookieManager.getInstance().removeAllCookies {
-            CookieManager.getInstance().flush()
-            runOnUiThread {
-                statusText.text = "Website data cleared. Allowed hosts were kept."
-                Toast.makeText(this, "Website data cleared.", Toast.LENGTH_SHORT).show()
-            }
-        }
-    }
-
-    private fun openAddress() {
-^_.+-]+/[A-Za-z0-9!#    private fun openAddress() {
-^_.+*-]+")) }
+            .filter { it.contains('/') && !it.contains(' ') && !it.contains(';') }
             .distinct()
             .toTypedArray()
         val allowMultiple = params.mode == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE
@@ -243,7 +213,7 @@ class MainActivity : Activity() {
             val candidates = buildList {
                 data.clipData?.let { clip ->
                     for (index in 0 until clip.itemCount) add(clip.getItemAt(index).uri)
-                } ?: data.data?.let(::add)
+                } ?: data.data?.let { add(it) }
             }
             candidates.filter { it.scheme == "content" }
                 .distinct()
