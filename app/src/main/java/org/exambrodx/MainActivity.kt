@@ -26,8 +26,11 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
+import java.util.concurrent.Executors
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import org.exambrodx.animation.AnimationPlanView
+import org.exambrodx.animation.PythonAnimationRuntime
 import org.exambrodx.platform.WebViewSettingsAdapter
 import org.exambrodx.security.ExamOrigin
 import org.exambrodx.security.ExamUrlPolicy
@@ -41,6 +44,9 @@ class MainActivity : ComponentActivity() {
     private var allowedHosts: Set<String> = emptySet()
     private var pendingFileCallback: ValueCallback<Array<Uri>>? = null
     private lateinit var browserBackCallback: OnBackPressedCallback
+    private val animationExecutor = Executors.newSingleThreadExecutor()
+    private var animationDialog: AlertDialog? = null
+    private var animationPlanView: AnimationPlanView? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -103,6 +109,7 @@ class MainActivity : ComponentActivity() {
 
         root.addView(actionButton("Allowed hosts") { editAllowedHosts() }, matchWrap())
         root.addView(actionButton("Clear website data") { confirmClearWebsiteData() }, matchWrap())
+        root.addView(actionButton("Python Animation Demo") { showPythonAnimationDemo() }, matchWrap())
 
         progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 100
@@ -126,6 +133,55 @@ class MainActivity : ComponentActivity() {
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
         ))
         setContentView(root)
+    }
+
+    private fun showPythonAnimationDemo() {
+        statusText.text = "Starting embedded Python animation runtime..."
+        animationExecutor.execute {
+            try {
+                val runtime = PythonAnimationRuntime.initialize(applicationContext)
+                val plan = PythonAnimationRuntime.createIntroPlan(
+                    applicationContext,
+                    "ExambroDX"
+                )
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    val animationView = AnimationPlanView(this)
+                    animationPlanView = animationView
+                    val dialog = AlertDialog.Builder(this)
+                        .setTitle("Python Animation · Python ${runtime.pythonVersion}")
+                        .setView(
+                            animationView,
+                            dp(20),
+                            dp(12),
+                            dp(20),
+                            dp(12)
+                        )
+                        .setPositiveButton("Close", null)
+                        .create()
+                    dialog.setOnDismissListener {
+                        animationView.cancelAnimation()
+                        animationPlanView = null
+                        animationDialog = null
+                        statusText.text = "Python animation session closed."
+                    }
+                    animationDialog = dialog
+                    dialog.show()
+                    animationView.play(plan)
+                    statusText.text = "Embedded Python runtime ready."
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    statusText.text = "Python animation initialization failed."
+                    Toast.makeText(
+                        this,
+                        error.message ?: "Unable to initialize Python animation.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }
     }
 
     private fun configureBrowser() {
