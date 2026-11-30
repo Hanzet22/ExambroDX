@@ -1,0 +1,60 @@
+# Android / Gradle
+.gradle/
+**/build/
+local.properties
+*.iml
+.idea/
+.cxx/
+.externalNativeBuild/
+captures/
+.navigation/
+
+# Android packages and signing material
+*.apk
+*.aab
+*.ap_
+*.jks
+*.keystore
+keystore.properties
+
+# Kotlin / Java
+*.class
+hs_err_pid*
+
+# C / C++ / CMake / NDK
+cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+compile_commands.json
+*.o
+*.obj
+*.so
+*.a
+*.dylib
+*.dll
+*.exe
+
+# Rust
+target/
+**/target/
+Cargo.lock
+
+# Keep Cargo.lock if/when this repository becomes an application workspace.
+!Cargo.lock
+
+# Go
+vendor/
+*.test
+*.out
+coverage.txt
+
+# IDE / OS
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Logs and local environment
+*.log
+.env
+.env.*
+!.env.example

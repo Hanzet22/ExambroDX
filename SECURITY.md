@@ -1,0 +1,25 @@
+# Security Policy
+
+## Scope
+
+This policy covers the ExambroDX application and code in this repository.
+
+## Reporting a vulnerability
+
+Please do not publish exploitable details in a public issue. Use GitHub's private vulnerability reporting feature if it is enabled for this repository. If it is unavailable, contact the repository owner through the contact method listed on the GitHub profile and request a private security-reporting channel.
+
+Include the affected version or commit, Android version, device/ABI, reproduction conditions, and potential impact. Do not include real student records, passwords, exam answers, or other personal data.
+
+## Security design commitments
+
+- No ExambroDX server, account database, or cloud telemetry.
+- HTTPS-first navigation; cleartext traffic is not enabled by default.
+- No JavaScript bridge exposed to arbitrary exam pages.
+- Web permissions are denied by default and granted only for a user-approved, necessary capability.
+- File chooser and download handling are explicit and policy-controlled.
+- Local browsing data can be cleared by the user.
+- Security controls must use documented Android APIs and must not claim to make a device tamper-proof.
+
+## Responsible disclosure
+
+Please allow maintainers reasonable time to investigate and prepare a fix before publicly disclosing a vulnerability. This project cannot guarantee a response time while it is under active development.
