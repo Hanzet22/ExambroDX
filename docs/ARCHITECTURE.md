@@ -31,7 +31,7 @@
 
 ### Android application
 
-Owns UI, activity lifecycle, user preferences, Android permissions, intents, document picker, fullscreen presentation, browser-host lifecycle, and the in-memory exam-session state machine. Exam sessions transition from Idle to Active to Ended; a new session requires an explicit reset after ending.
+Owns UI, activity lifecycle, user preferences, Android permissions, intents, document picker, fullscreen presentation, browser-host lifecycle, and the in-memory exam-session state machine. Exam sessions transition from Idle to Active to Ended; a new session requires an explicit reset after ending. During Android Activity recreation, an active session restores its validated HTTPS exam URL and host from saved-instance state, re-applies FLAG_SECURE, and reloads the page. A pending end-session cleanup is resumed. This is configuration-change recovery only; it does not promise recovery after process death or preserve WebView navigation/form state.
 
 ### Android system DNS
 
