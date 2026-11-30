@@ -36,6 +36,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ProgressBar
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import java.util.function.Consumer
@@ -328,13 +329,23 @@ class MainActivity : ComponentActivity() {
             setBackgroundColor(Color.rgb(248, 249, 252))
             setPadding(dp(12), dp(10), dp(12), dp(8))
         }
+        val controls = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        val controlsScroll = ScrollView(this).apply {
+            isFillViewport = true
+            addView(controls, ScrollView.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ))
+        }
         val heading = TextView(this).apply {
             text = "ExambroDX"
             textSize = 22f
             setTextColor(Color.rgb(20, 31, 50))
             contentDescription = "ExambroDX exam browser"
         }
-        root.addView(heading, matchWrap())
+        controls.addView(heading, matchWrap())
 
         addressBar = EditText(this).apply {
             hint = "https://exam.example"
@@ -349,7 +360,7 @@ class MainActivity : ComponentActivity() {
                 } else false
             }
         }
-        root.addView(addressBar, matchWrap())
+        controls.addView(addressBar, matchWrap())
 
         val actions = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -377,15 +388,15 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }, weightedButton())
-        root.addView(actions, matchWrap())
+        controls.addView(actions, matchWrap())
 
-        root.addView(actionButton("Allowed hosts") { editAllowedHosts() }, matchWrap())
-        root.addView(actionButton("Start exam session") { startExamSession() }, matchWrap())
-        root.addView(actionButton("End exam session") { confirmEndExamSession() }, matchWrap())
+        controls.addView(actionButton("Allowed hosts") { editAllowedHosts() }, matchWrap())
+        controls.addView(actionButton("Start exam session") { startExamSession() }, matchWrap())
+        controls.addView(actionButton("End exam session") { confirmEndExamSession() }, matchWrap())
         focusModeButton = actionButton("Enter focus mode") {
             setFocusedFullscreen(!focusModeEnabled)
         }
-        root.addView(focusModeButton, matchWrap())
+        controls.addView(focusModeButton, matchWrap())
         sessionStateText = TextView(this).apply {
             text = "Session: idle"
             textSize = 12f
@@ -393,7 +404,7 @@ class MainActivity : ComponentActivity() {
             contentDescription = "Exam session state"
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
-        root.addView(sessionStateText, matchWrap())
+        controls.addView(sessionStateText, matchWrap())
 
         environmentStatusText = TextView(this).apply {
             text = "Environment: secure-window protection is requested only during an exam session."
@@ -403,7 +414,7 @@ class MainActivity : ComponentActivity() {
             contentDescription = "Exam environment status"
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
-        root.addView(environmentStatusText, matchWrap())
+        controls.addView(environmentStatusText, matchWrap())
 
         dnsStatusText = TextView(this).apply {
             text = "DNS: checking Android system resolver…"
@@ -413,15 +424,15 @@ class MainActivity : ComponentActivity() {
             contentDescription = "Android system DNS and Private DNS status"
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
-        root.addView(dnsStatusText, matchWrap())
-        root.addView(actionButton("Clear website data") { confirmClearWebsiteData() }, matchWrap())
+        controls.addView(dnsStatusText, matchWrap())
+        controls.addView(actionButton("Clear website data") { confirmClearWebsiteData() }, matchWrap())
 
         progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 100
             visibility = View.GONE
             contentDescription = "Page loading progress"
         }
-        root.addView(progressBar, matchWrap())
+        controls.addView(progressBar, matchWrap())
 
         statusText = TextView(this).apply {
             text = "Ready. Enter an HTTPS examination URL."
@@ -431,7 +442,12 @@ class MainActivity : ComponentActivity() {
             contentDescription = "Browser status"
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
-        root.addView(statusText, matchWrap())
+        controls.addView(statusText, matchWrap())
+
+        // Keep the native controls reachable on short and landscape displays.
+        root.addView(controlsScroll, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 0.42f
+        ))
 
         val engineUnavailableMessage =
             "Android System WebView is unavailable. Enable or update a compatible provider, then restart ExambroDX."
@@ -441,14 +457,14 @@ class MainActivity : ComponentActivity() {
             }
             webView = WebView(this)
             browserEngineAvailable = true
-            root.addView(webView, LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+            controls.addView(webView, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 0.58f
             ))
         } catch (_: RuntimeException) {
             browserEngineAvailable = false
             statusText.text = engineUnavailableMessage
-            root.addView(browserUnavailableView(engineUnavailableMessage), LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+            controls.addView(browserUnavailableView(engineUnavailableMessage), LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 0.58f
             ))
         }
         setContentView(root)
