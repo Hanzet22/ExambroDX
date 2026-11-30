@@ -50,4 +50,16 @@ class ExamSessionControllerTest {
         assertTrue(controller.start("exam.example"))
         assertFalse(controller.reset())
     }
+
+    @Test
+    fun rejectsNonHostnameSessionIdentifiers() {
+        val controller = ExamSessionController()
+
+        assertFalse(controller.start("https://exam.example"))
+        assertFalse(controller.start("*.example"))
+        assertFalse(controller.start("exam_bad.example"))
+        assertFalse(controller.start("exam.example:8443"))
+        assertEquals(ExamSessionPhase.IDLE, controller.phase)
+        assertNull(controller.snapshot.host)
+    }
 }
