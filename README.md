@@ -42,7 +42,9 @@ ExambroDX is an open-source Android application intended to provide a focused br
 - User-mediated document selection through the Activity Result API.
 - WebView camera, microphone, geolocation, and popup requests are denied by default.
 - Downloads are explicitly blocked in this development build; no automatic file transfer occurs.
-- Unit tests cover URL parsing, exact-host allowlisting, and the no-active-network DNS state.
+- Unit tests cover URL parsing, exact-host allowlisting, DNS reporting, and exam-session state transitions.
+- Android instrumentation tests cover Activity startup, WebView security settings, and URL-policy behavior on an emulator.
+- Exam sessions have explicit Idle, Active, and Ended states; ending a session requires confirmation and clears WebView site data.
 
 The allowlist currently applies to top-level navigation. It is not a complete browser sandbox, and external pages can still load their own subresources inside WebView. Downloads remain disabled until a redirect-aware, user-confirmed policy is implemented and tested.
 
