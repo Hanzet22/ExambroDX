@@ -1,5 +1,13 @@
-# Scripts
+# Optional media and maintenance scripts
 
-Build, validation, and maintenance scripts will be added here.
+## ExambroDX Manim intro
 
-Scripts must be reproducible, avoid embedding secrets, and document required tool versions.
+The Manim intro is a standalone media-generation source. It is not part of the Android runtime.
+
+Install Manim Community Edition in a separate Python environment, then run:
+
+```sh
+manim -pqh scripts/exambrodx_intro.py ExambroDXIntro
+```
+
+Use the generated clip only in onboarding or project presentation surfaces. Do not play it over an active exam page. The Android app does not depend on Python or Manim.
