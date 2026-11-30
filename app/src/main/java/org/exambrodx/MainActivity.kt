@@ -1,6 +1,5 @@
 package org.exambrodx
 
-import android.app.Activity
 import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -27,11 +26,13 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 import org.exambrodx.platform.WebViewSettingsAdapter
 import org.exambrodx.security.ExamOrigin
 import org.exambrodx.security.ExamUrlPolicy
 
-class MainActivity : Activity() {
+class MainActivity : ComponentActivity() {
     private lateinit var addressBar: EditText
     private lateinit var statusText: TextView
     private lateinit var progressBar: ProgressBar
@@ -39,9 +40,20 @@ class MainActivity : Activity() {
     private var examOrigin: ExamOrigin? = null
     private var allowedHosts: Set<String> = emptySet()
     private var pendingFileCallback: ValueCallback<Array<Uri>>? = null
+    private lateinit var browserBackCallback: OnBackPressedCallback
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        browserBackCallback = object : OnBackPressedCallback(false) {
+            override fun handleOnBackPressed() {
+                if (::webView.isInitialized && webView.canGoBack()) {
+                    webView.goBack()
+                } else {
+                    finish()
+                }
+            }
+        }
+        onBackPressedDispatcher.addCallback(this, browserBackCallback)
         buildNativeInterface()
         configureBrowser()
     }
@@ -147,6 +159,7 @@ class MainActivity : Activity() {
 
             override fun onPageFinished(view: WebView, url: String) {
                 statusText.text = "Page loaded. Exam website is hosted externally."
+                browserBackCallback.isEnabled = view.canGoBack()
             }
 
             override fun onSafeBrowsingHit(
@@ -324,12 +337,6 @@ class MainActivity : Activity() {
 
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()
-
-    @Deprecated("Use system back navigation; browser history takes priority.")
-    override fun onBackPressed() {
-        if (::webView.isInitialized && webView.canGoBack()) webView.goBack()
-        else super.onBackPressed()
-    }
 
     override fun onDestroy() {
         pendingFileCallback?.onReceiveValue(null)
