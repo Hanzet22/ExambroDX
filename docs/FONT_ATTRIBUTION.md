@@ -9,11 +9,14 @@ The font collection is stored under assets/fonts/. This document records the lic
 | Orbix Full | LICENSE | SIL Open Font License 1.1 | License text present; Reserved Font Name is Orbix |
 | Paperlogy Full | OFL.txt | SIL Open Font License 1.1 | License text present; copyright header needs source confirmation |
 | SimpleX Sans Full | OFL.txt | SIL Open Font License 1.1 | License text present |
-| Toronto Full | OFL.txt | SIL Open Font License 1.1 template | **Not cleared:** file still contains placeholder copyright and reserved-name fields |
+| Toronto Full | OFL.txt | SIL Open Font License 1.1 | Attribution completed from upstream author/source; no Reserved Font Name is specified in the upstream notice |
 | hs_lunaobscura | LICENSE.txt | SIL Open Font License 1.1 | License text present |
 
-## Important Toronto exception
-The current Toronto OFL.txt contains unresolved placeholders such as <dates>, <Copyright Holder>, and <Reserved Font Name>. Do not treat the family as legally cleared for redistribution until the original upstream source and completed license notice are verified. The file is preserved as supplied; it has not been silently edited.
+## Toronto upstream verification
+- Author/source: Carter Teranes, original repository https://github.com/carterteranes/Toronto and portfolio https://carterteranes.com/toronto.html.
+- GitHub repository metadata identifies the project license as SIL Open Font License 1.1.
+- The upstream OFL.txt contained unfilled template fields. The bundled copy now replaces those placeholders with the author and 2025 source attribution; no Reserved Font Name is specified in the upstream notice.
+- The font files are the same OTF/WOFF/WOFF2 formats and content tracked in the upstream repository. Keep the OFL text with all redistributed copies.
 
 ## Redistribution rules
 - Keep each font family's original license and copyright notices with the font files.
