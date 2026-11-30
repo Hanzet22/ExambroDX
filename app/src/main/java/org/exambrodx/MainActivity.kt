@@ -894,8 +894,8 @@ class MainActivity : ComponentActivity() {
             .setPositiveButton("Save") { _, _ ->
                 val entries = editor.text.toString()
                     .lineSequence()
-                    .map(String::trim)
-                    .filter(String::isNotEmpty)
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
                     .toList()
                 val invalidCount = entries.count { ExamUrlPolicy.parseAllowedHost(it) == null }
                 if (invalidCount > 0) {
