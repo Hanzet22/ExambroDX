@@ -58,3 +58,7 @@ Thumbs.db
 .env
 .env.*
 !.env.example
+
+# Generated Flutter Add-to-App module (recreated by scripts/bootstrap_flutter_module.sh)
+/flutter_module/
+/.dart_tool/

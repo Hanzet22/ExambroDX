@@ -11,8 +11,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: android-ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: android-ci-v2-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   android:
@@ -23,6 +23,16 @@ jobs:
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
+
+      - name: Verify GitHub Actions debug logging
+        env:
+          RUNNER_DEBUG_VALUE: ${{ runner.debug }}
+        run: |
+          echo "runner.debug=${RUNNER_DEBUG_VALUE:-0}"
+          echo "::debug::ExambroDX CI diagnostic logging checkpoint"
+          if [[ "${RUNNER_DEBUG_VALUE:-0}" != "1" ]]; then
+            echo "::warning::Enable repository variables or secrets ACTIONS_STEP_DEBUG=true and ACTIONS_RUNNER_DEBUG=true for full GitHub Actions debug logs."
+          fi
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -38,10 +48,10 @@ jobs:
       - name: Install Android platform and build tools
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
 
-      - name: Set up Gradle 8.13
+      - name: Set up Gradle 8.14.8
         uses: gradle/actions/setup-gradle@v6
         with:
-          gradle-version: '8.13'
+          gradle-version: '8.14.8'
 
       - name: Show toolchain
         run: |
@@ -52,9 +62,53 @@ jobs:
       - name: Run unit tests, Android lint and assemble debug APK
         run: >-
           gradle
-          :app:testDebugUnitTest
-          :app:lintDebug
-          :app:assembleDebug
+          :app:testStandardDebugUnitTest
+          :app:lintStandardDebug
+          :app:assembleStandardDebug
+          :app:assembleStandardRelease
+          :app:bundleStandardRelease
+          --no-daemon
+          --stacktrace
+
+      - name: Verify standard runtime excludes Flutter and enforce size budgets
+        shell: bash
+        run: |
+          set -euo pipefail
+          gradle :app:dependencies --configuration standardReleaseRuntimeClasspath --no-daemon > standard-runtime-dependencies.txt
+          if grep -Eiq 'io\.flutter|flutter_embedding|project :flutter' standard-runtime-dependencies.txt; then
+            echo "The standard runtime unexpectedly contains Flutter dependencies." >&2
+            exit 1
+          fi
+          debug_apk="$(find app/build/outputs/apk/standard/debug -maxdepth 1 -name '*.apk' -print -quit)"
+          release_apk="$(find app/build/outputs/apk/standard/release -maxdepth 1 -name '*.apk' -print -quit)"
+          [[ -n "$debug_apk" && -n "$release_apk" ]]
+          debug_bytes="$(stat -c '%s' "$debug_apk")"
+          release_bytes="$(stat -c '%s' "$release_apk")"
+          debug_limit=$((45 * 1024 * 1024))
+          release_limit=$((60 * 1024 * 1024))
+          printf 'Standard debug APK: %s bytes\nStandard release APK: %s bytes\n' "$debug_bytes" "$release_bytes"
+          (( debug_bytes <= debug_limit )) || { echo "Standard debug APK exceeded 45 MiB." >&2; exit 1; }
+          (( release_bytes <= release_limit )) || { echo "Standard release APK exceeded 60 MiB." >&2; exit 1; }
+
+      - name: Set up Flutter stable
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.8'
+          channel: stable
+          cache: true
+
+      - name: Bootstrap Flutter Add-to-App module
+        run: |
+          bash scripts/bootstrap_flutter_module.sh
+          cd flutter_module
+          flutter analyze
+          flutter test
+
+      - name: Build optional Flutter diagnostics flavor
+        run: >-
+          gradle
+          -PincludeFlutterTools=true
+          :app:assembleToolsRelease
           --no-daemon
           --stacktrace
 
@@ -64,17 +118,52 @@ jobs:
         with:
           name: exambrodx-android-reports
           path: |
-            app/build/reports/tests/
-            app/build/reports/lint-results-debug.html
-            app/build/test-results/testDebugUnitTest/
+            app/build/reports/tests/testStandardDebugUnitTest/
+            app/build/reports/lint-results-standardDebug.html
+            app/build/test-results/testStandardDebugUnitTest/
           if-no-files-found: ignore
           retention-days: 14
 
+      - name: Report APK and AAB sizes
+        if: always()
+        shell: bash
+        run: |
+          echo "## ExambroDX package sizes" >> "$GITHUB_STEP_SUMMARY"
+          found=0
+          for artifact in app/build/outputs/apk/*/*/*.apk app/build/outputs/bundle/*/*.aab; do
+            [[ -f "$artifact" ]] || continue
+            found=1
+            bytes="$(stat -c '%s' "$artifact")"
+            mib="$(awk -v n="$bytes" 'BEGIN { printf "%.2f", n / 1048576 }')"
+            echo "- $artifact: $mib MiB ($bytes bytes)" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+          if [[ "$found" -eq 0 ]]; then
+            echo "No APK or AAB was produced before the preceding build step stopped." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Upload debug APK
-        if: success()
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: exambrodx-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
+          path: app/build/outputs/apk/standard/debug/*.apk
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Upload optimized release APK
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: exambrodx-standard-release-apk
+          path: app/build/outputs/apk/standard/release/*.apk
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Upload Android App Bundle
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: exambrodx-release-aab
+          path: app/build/outputs/bundle/standardRelease/*.aab
+          if-no-files-found: ignore
           retention-days: 14

@@ -37,7 +37,11 @@ ExambroDX is an open-source Android application intended to provide a focused br
 - Android System WebView configured with safer defaults.
 - HTTPS-only top-level navigation policy with exact-host allowlisting.
 - Local allowlist management; no ExambroDX account or server is required.
-- Initial unit tests for URL parsing and allowlist decisions.
+- Five-tab native UI: Home, Setting, UA, Cr/Ip, and About.
+- HTTPS-first WebView navigation with exact-host allowlisting, Safe Browsing callbacks, SSL-error cancellation, and local website-data controls.
+- Encrypted `.edx` package authoring and import using AES-256-GCM, PBKDF2-HMAC-SHA256, and authenticated metadata.
+- Local native exam sessions with four question types, required-question validation, and optional time limits.
+- Unit tests for URL policy, exam-document validation, encrypted package round trips, wrong-password rejection, and tamper detection.
 
 The allowlist currently applies to top-level navigation. It is not a complete browser sandbox, and external pages can still load their own subresources inside WebView.
 
@@ -70,20 +74,23 @@ scripts/       Build and maintenance helpers
 
 Requirements:
 - JDK 17
-- Android SDK Platform 36 and Android Build Tools
-- Gradle 8.13 (until a verified Gradle Wrapper is committed)
+- Android SDK Platform 36 and Android Build Tools 36.0.0
+- Gradle 8.14.8
+- Flutter stable 3.47.8 only when building the optional diagnostics flavor
 
 Run from the repository root:
 
 ```sh
-gradle :app:testDebugUnitTest
-gradle :app:lintDebug
-gradle :app:assembleDebug
+gradle :app:testStandardDebugUnitTest
+gradle :app:lintStandardDebug
+gradle :app:assembleStandardDebug
+gradle :app:assembleStandardRelease
+gradle :app:bundleStandardRelease
 ```
 
-The debug APK is generated at `app/build/outputs/apk/debug/app-debug.apk`.
+The lightweight standard debug APK is generated under `app/build/outputs/apk/standard/debug/`; the optimized standard release APK is under `app/build/outputs/apk/standard/release/`. The standard flavor excludes the Flutter engine and diagnostics Activity and does not require Flutter to build. The optional `tools` flavor includes the Flutter diagnostics surface. To build it, install Flutter stable, run `bash scripts/bootstrap_flutter_module.sh`, then run `gradle -PincludeFlutterTools=true :app:assembleToolsRelease`.
 
-GitHub Actions runs the same unit-test, lint, and debug-APK tasks on pushes to `main`, pull requests, and manual dispatch. See [Android CI](docs/CI.md). CI is a validation loop, not a development stop condition.
+GitHub Actions runs standard unit tests, lint, standard debug/release builds, the standard App Bundle, and a tools-flavor release compile. See [Android CI](docs/CI.md). CI is a validation loop, not a development stop condition.
 
 ## Documentation
 
@@ -101,3 +108,9 @@ GitHub Actions runs the same unit-test, lint, and debug-APK tasks on pushes to `
 ExambroDX is licensed under the **GNU Affero General Public License v3.0 only (AGPL-3.0-only)**. See [LICENSE](LICENSE).
 
 Third-party components retain their own licenses. Their licenses and notices must be reviewed before integration.
+
+## Encrypted examination packages
+
+ExambroDX uses the `.edx` extension for its native encrypted exam-package format. The initial v1 implementation uses AES-256-GCM and PBKDF2-HMAC-SHA256 password derivation. It can create encrypted packages with multiple single-choice questions, authenticate and validate imported question documents, and launch a native local exam session. Session answers are held in memory and are not uploaded or graded.
+
+See [EDX format v1](docs/EDX_FORMAT_V1.md) for the container specification and security boundaries.

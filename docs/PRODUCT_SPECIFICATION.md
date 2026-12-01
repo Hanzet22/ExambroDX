@@ -128,3 +128,9 @@ The presence of five languages is a project constraint, not a reason to duplicat
 - Local data-clearing controls work.
 - No unneeded sensitive permissions are declared.
 - Build and dependency licenses are documented.
+
+## 10. Native encrypted exam package (.edx)
+
+The native Create / Import workflow uses the ExambroDX `.edx` package format. Version 1 is an encrypted ZIP payload using AES-256-GCM with PBKDF2-HMAC-SHA256 password derivation (600,000 iterations), a random 128-bit salt, a random 96-bit nonce, and a 128-bit authentication tag. The package header is authenticated as GCM additional authenticated data. The password is entered by the user and is not stored by the application.
+
+The native authoring flow creates encrypted packages containing a structured question document. The Android importer validates the document and launches a local question session. Current v1 authoring supports single-choice questions; the schema also supports multiple-choice, true/false and short-answer content from compatible tools. Session answers are memory-only and are not uploaded or graded. See [EDX_FORMAT_V1.md](EDX_FORMAT_V1.md) for the byte-level format and constraints.
