@@ -330,6 +330,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun recoverWebViewRenderer(view: WebView, didCrash: Boolean): Boolean {
+        pendingFileCallback?.onReceiveValue(null)
+        pendingFileCallback = null
         val parent = view.parent as? ViewGroup
         val childIndex = parent?.indexOfChild(view) ?: -1
         val layoutParams = view.layoutParams
