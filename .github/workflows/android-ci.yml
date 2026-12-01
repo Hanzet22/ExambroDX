@@ -1,10 +1,5 @@
 name: Android CI
 
-# Keep GitHub Actions step and runner diagnostics enabled for every run.
-env:
-  ACTIONS_STEP_DEBUG: 'true'
-  ACTIONS_RUNNER_DEBUG: 'true'
-
 on:
   push:
     branches:
@@ -28,6 +23,16 @@ jobs:
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
+
+      - name: Verify GitHub Actions debug logging
+        env:
+          RUNNER_DEBUG_VALUE: ${{ runner.debug }}
+        run: |
+          echo "runner.debug=${RUNNER_DEBUG_VALUE:-0}"
+          echo "::debug::ExambroDX CI diagnostic logging checkpoint"
+          if [[ "${RUNNER_DEBUG_VALUE:-0}" != "1" ]]; then
+            echo "::warning::Enable repository variables or secrets ACTIONS_STEP_DEBUG=true and ACTIONS_RUNNER_DEBUG=true for full GitHub Actions debug logs."
+          fi
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
