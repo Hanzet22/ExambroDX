@@ -134,14 +134,16 @@ class MainActivity : ComponentActivity() {
         }
         actions.addView(actionButton("Open") { openAddress() }, weightedButton())
         actions.addView(actionButton("Back") {
-            if (webView.canGoBack()) webView.goBack()
+            if (::webView.isInitialized && webView.canGoBack()) webView.goBack()
         }, weightedButton())
         actions.addView(actionButton("Forward") {
-            if (webView.canGoForward()) webView.goForward()
+            if (::webView.isInitialized && webView.canGoForward()) webView.goForward()
         }, weightedButton())
-        actions.addView(actionButton("Reload") { webView.reload() }, weightedButton())
+        actions.addView(actionButton("Reload") {
+            if (::webView.isInitialized) webView.reload()
+        }, weightedButton())
         actions.addView(actionButton("Stop") {
-            webView.stopLoading()
+            if (::webView.isInitialized) webView.stopLoading()
             progressBar.visibility = View.GONE
             statusText.text = "Page loading stopped."
         }, weightedButton())
@@ -170,7 +172,25 @@ class MainActivity : ComponentActivity() {
         }
         root.addView(statusText, matchWrap())
 
-        webView = WebView(this)
+        val browser = try {
+            WebView(this)
+        } catch (_: RuntimeException) {
+            statusText.text = "Android System WebView is unavailable. Update or enable the system WebView provider, then reopen ExambroDX."
+            val unavailableMessage = TextView(this).apply {
+                text = "This device cannot create an Android WebView right now. ExambroDX needs an enabled, up-to-date Android System WebView provider."
+                textSize = 16f
+                setTextColor(getColor(R.color.app_text))
+                setPadding(dp(12), dp(20), dp(12), dp(20))
+                accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            }
+            root.addView(unavailableMessage, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+            ))
+            setContentView(root)
+            ViewCompat.requestApplyInsets(root)
+            return
+        }
+        webView = browser
         root.addView(webView, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
         ))
@@ -185,6 +205,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun configureBrowser() {
+        if (!::webView.isInitialized) return
         WebViewSettingsAdapter.configure(webView)
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(
@@ -459,6 +480,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun openAddress() {
+        if (!::webView.isInitialized) {
+            statusText.text = "Android System WebView is unavailable."
+            return
+        }
         val parsed = ExamUrlPolicy.parseInitialUrl(addressBar.text.toString())
         if (parsed == null) {
             statusText.text = "Invalid address. Use a valid HTTPS URL on the default port."
