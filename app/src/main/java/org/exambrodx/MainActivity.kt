@@ -265,6 +265,13 @@ class MainActivity : ComponentActivity() {
                 browserBackCallback.isEnabled = view.canGoBack()
             }
 
+            override fun onRenderProcessGone(
+                view: WebView,
+                detail: android.webkit.RenderProcessGoneDetail
+            ): Boolean {
+                return recoverWebViewRenderer(view, detail.didCrash())
+            }
+
             override fun onSafeBrowsingHit(
                 view: WebView,
                 request: WebResourceRequest,
@@ -320,6 +327,50 @@ class MainActivity : ComponentActivity() {
                 return true
             }
         }
+    }
+
+    private fun recoverWebViewRenderer(view: WebView, didCrash: Boolean): Boolean {
+        val parent = view.parent as? ViewGroup
+        val childIndex = parent?.indexOfChild(view) ?: -1
+        val layoutParams = view.layoutParams
+        parent?.removeView(view)
+        view.stopLoading()
+        view.webChromeClient = null
+        view.setDownloadListener(null)
+        view.webViewClient = WebViewClient()
+        view.destroy()
+
+        if (parent == null || childIndex < 0) {
+            statusText.text = "Browser renderer stopped. Reopen the examination page."
+            browserBackCallback.isEnabled = false
+            return true
+        }
+
+        val replacement = try {
+            WebView(this)
+        } catch (_: RuntimeException) {
+            statusText.text = "Browser renderer stopped and Android System WebView could not restart."
+            browserBackCallback.isEnabled = false
+            return true
+        }
+        webView = replacement
+        parent.addView(
+            replacement,
+            childIndex,
+            layoutParams ?: LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+            )
+        )
+        configureBrowser()
+        statusText.text = if (didCrash) {
+            "Browser renderer crashed and was restarted. Reopen the examination page."
+        } else {
+            "Browser renderer was stopped by Android and restarted. Reopen the examination page."
+        }
+        browserBackCallback.isEnabled = false
+        return true
     }
 
     private fun launchDocumentPicker(params: WebChromeClient.FileChooserParams) {
