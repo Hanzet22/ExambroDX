@@ -14,6 +14,11 @@ import javax.crypto.Mac
 import javax.crypto.spec.GCMParameterSpec
 import java.text.Normalizer
 import javax.crypto.spec.SecretKeySpec
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.content
+import kotlinx.serialization.json.int
 
 /**
  * EDXPKG01 container:
@@ -135,15 +140,14 @@ object EdxPackageCodec {
                 }
             }
             val manifestText = requireNotNull(manifest) { "Package manifest is missing." }
+            val manifestObject = Json.parseToJsonElement(manifestText).jsonObject
             require(
-                Regex(""""format"\s*:\s*"edx"""").containsMatchIn(manifestText) &&
-                    Regex(""""version"\s*:\s*1(?:\s*[,}])""").containsMatchIn(manifestText)
+                manifestObject["format"]?.jsonPrimitive?.content == "edx" &&
+                    manifestObject["version"]?.jsonPrimitive?.int == 1
             ) { "Unsupported EDX manifest version." }
-            val title = Regex(""""title"\s*:\s*"((?:\\.|[^"])*)"""")
-                .find(manifestText)?.groupValues?.get(1)?.let(::jsonUnescape).orEmpty()
+            val title = manifestObject["title"]?.jsonPrimitive?.content.orEmpty()
             require(title.isNotBlank()) { "Manifest title is missing." }
-            val description = Regex(""""description"\s*:\s*"((?:\\.|[^"])*)"""")
-                .find(manifestText)?.groupValues?.get(1)?.let(::jsonUnescape).orEmpty()
+            val description = manifestObject["description"]?.jsonPrimitive?.content.orEmpty()
             val exam = questionsJson?.let(EdxExamDocument::fromJson)
                 ?: EdxExamDocument(title = title, description = description)
             require(exam.title == title) { "Manifest and question document titles do not match." }
