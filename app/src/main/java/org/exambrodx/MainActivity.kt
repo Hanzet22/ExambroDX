@@ -28,16 +28,17 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
 import androidx.activity.OnBackPressedCallback
 import org.exambrodx.platform.WebViewSettingsAdapter
 import org.exambrodx.security.ExamOrigin
 import org.exambrodx.security.ExamUrlPolicy
 
 class MainActivity : ComponentActivity() {
-    private lateinit var addressBar: EditText
-    private lateinit var statusText: TextView
-    private lateinit var progressBar: ProgressBar
     private lateinit var webView: WebView
+    private var addressValue by androidx.compose.runtime.mutableStateOf("")
+    private var statusValue by androidx.compose.runtime.mutableStateOf("Ready. Enter an HTTPS examination URL.")
+    private var progressValue by androidx.compose.runtime.mutableStateOf(0)
     private var examOrigin: ExamOrigin? = null
     private var allowedHosts: Set<String> = emptySet()
     private var pendingFileCallback: ValueCallback<Array<Uri>>? = null
@@ -60,142 +61,25 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun buildNativeInterface() {
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(getColor(R.color.exambrodx_surface))
-            setPadding(dp(16), dp(12), dp(16), dp(10))
-        }
-
-        val header = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(2), 0, dp(10))
-        }
-        val brand = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-        }
-        brand.addView(TextView(this).apply {
-            text = "ExambroDX"
-            textSize = 22f
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
-            setTextColor(getColor(R.color.exambrodx_ink))
-            contentDescription = "ExambroDX exam browser"
-        }, matchWrap())
-        brand.addView(TextView(this).apply {
-            text = "NATIVE EXAM BROWSER"
-            textSize = 10f
-            letterSpacing = 0.12f
-            setTextColor(getColor(R.color.exambrodx_muted_ink))
-        }, matchWrap())
-        header.addView(brand, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        header.addView(TextView(this).apply {
-            text = "READY"
-            textSize = 11f
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
-            setTextColor(getColor(R.color.exambrodx_primary))
-            setPadding(dp(10), dp(7), dp(10), dp(7))
-            background = roundedBackground("#EAF0FF", "#D5E1FF", 18)
-            contentDescription = "Browser ready"
-        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        root.addView(header, matchWrap())
-
-        val addressPanel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), dp(10), dp(12), dp(12))
-            background = roundedBackground("#FFFFFF", "#D7DEEA", 14)
-        }
-        addressPanel.addView(TextView(this).apply {
-            text = "EXAMINATION ADDRESS"
-            textSize = 10f
-            letterSpacing = 0.08f
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
-            setTextColor(getColor(R.color.exambrodx_muted_ink))
-        }, matchWrap())
-        addressBar = EditText(this).apply {
-            hint = "https://exam.example"
-            setSingleLine(true)
-            textSize = 16f
-            setTextColor(getColor(R.color.exambrodx_ink))
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
-            imeOptions = EditorInfo.IME_ACTION_GO
-            contentDescription = "Examination website address"
-            setPadding(dp(8), dp(8), dp(8), dp(8))
-            background = null
-            minHeight = dp(48)
-            setOnEditorActionListener { _, actionId, _ ->
-                if (actionId == EditorInfo.IME_ACTION_GO) {
-                    openAddress()
-                    true
-                } else false
-            }
-        }
-        addressPanel.addView(addressBar, matchWrap())
-        addressPanel.addView(styledButton("Open examination page", true) { openAddress() },
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply {
-                topMargin = dp(6)
-            })
-        root.addView(addressPanel, matchWrap())
-
-        val navigation = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-        }
-        navigation.addView(styledButton("Back") {
-            if (webView.canGoBack()) webView.goBack()
-        }, weightedButton())
-        navigation.addView(styledButton("Forward") {
-            if (webView.canGoForward()) webView.goForward()
-        }, weightedButton())
-        navigation.addView(styledButton("Reload") { webView.reload() }, weightedButton())
-        root.addView(navigation, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, dp(52)
-        ).apply { topMargin = dp(8) })
-
-        val statusPanel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(10), dp(7), dp(10), dp(7))
-            background = roundedBackground("#EEF2F8", "#E0E6F0", 10)
-        }
-        progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-            max = 100
-            visibility = View.GONE
-            contentDescription = "Page loading progress"
-        }
-        statusPanel.addView(progressBar, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, dp(3)
-        ))
-        statusText = TextView(this).apply {
-            text = "Ready. Enter an HTTPS examination URL."
-            textSize = 12f
-            setTextColor(getColor(R.color.exambrodx_muted_ink))
-            setPadding(0, dp(3), 0, dp(3))
-            contentDescription = "Browser status"
-            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-        }
-        statusPanel.addView(statusText, matchWrap())
-        root.addView(statusPanel, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { topMargin = dp(8) })
-
         webView = WebView(this).apply {
             setBackgroundColor(Color.WHITE)
             contentDescription = "Examination website"
         }
-        root.addView(webView, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
-        ).apply { topMargin = dp(8) })
-
-        val utilities = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
+        setContent {
+            ExambroBrowserScreen(
+                address = addressValue,
+                onAddressChange = { addressValue = it },
+                status = statusValue,
+                progress = progressValue,
+                webView = webView,
+                onOpen = { openAddress(addressValue) },
+                onBack = { if (webView.canGoBack()) webView.goBack() },
+                onForward = { if (webView.canGoForward()) webView.goForward() },
+                onReload = { webView.reload() },
+                onAllowedHosts = { editAllowedHosts() },
+                onClearWebsiteData = { confirmClearWebsiteData() }
+            )
         }
-        utilities.addView(styledButton("Allowed hosts") { editAllowedHosts() }, weightedButton())
-        utilities.addView(styledButton("Clear website data") { confirmClearWebsiteData() }, weightedButton())
-        root.addView(utilities, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, dp(50)
-        ).apply { topMargin = dp(6) })
-
-        setContentView(root)
     }
 
     private fun configureBrowser() {
@@ -209,7 +93,7 @@ class MainActivity : ComponentActivity() {
                 if (ExamUrlPolicy.allowsMainFrameNavigation(
                         request.url.toString(), allowedHosts
                     )) return false
-                statusText.text = "Blocked host or insecure top-level navigation."
+                statusValue = "Blocked host or insecure top-level navigation."
                 Toast.makeText(
                     this@MainActivity,
                     "Host not allowlisted. Review Allowed hosts to add an exact hostname.",
@@ -224,11 +108,11 @@ class MainActivity : ComponentActivity() {
                 error: android.net.http.SslError
             ) {
                 handler.cancel()
-                statusText.text = "Secure connection failed. Navigation was cancelled."
+                statusValue = "Secure connection failed. Navigation was cancelled."
             }
 
             override fun onPageFinished(view: WebView, url: String) {
-                statusText.text = "Page loaded. Exam website is hosted externally."
+                statusValue = "Page loaded. Exam website is hosted externally."
                 browserBackCallback.isEnabled = view.canGoBack()
             }
 
@@ -239,14 +123,13 @@ class MainActivity : ComponentActivity() {
                 callback: SafeBrowsingResponse
             ) {
                 callback.backToSafety(true)
-                statusText.text = "Unsafe destination blocked by Safe Browsing."
+                statusValue = "Unsafe destination blocked by Safe Browsing."
             }
         }
         webView.webChromeClient = object : WebChromeClient() {
             override fun onProgressChanged(view: WebView, newProgress: Int) {
-                progressBar.progress = newProgress
-                progressBar.visibility = if (newProgress in 1..99) View.VISIBLE else View.GONE
-                if (newProgress in 1..99) statusText.text = "Loading: " + newProgress + "%"
+                progressValue = newProgress
+                    if (newProgress in 1..99) statusValue = "Loading: " + newProgress + "%"
             }
 
             override fun onShowFileChooser(
@@ -284,7 +167,7 @@ class MainActivity : ComponentActivity() {
         } catch (_: ActivityNotFoundException) {
             pendingFileCallback?.onReceiveValue(null)
             pendingFileCallback = null
-            statusText.text = "No compatible document picker is available."
+            statusValue = "No compatible document picker is available."
         }
     }
 
@@ -305,7 +188,7 @@ class MainActivity : ComponentActivity() {
         } else null
         pendingFileCallback?.onReceiveValue(selectedUris)
         pendingFileCallback = null
-        statusText.text = if (selectedUris == null) {
+        statusValue = if (selectedUris == null) {
             "File selection cancelled."
         } else {
             "Selected " + selectedUris.size + " attachment(s)."
@@ -334,16 +217,16 @@ class MainActivity : ComponentActivity() {
         CookieManager.getInstance().removeAllCookies {
             CookieManager.getInstance().flush()
             runOnUiThread {
-                statusText.text = "Website data cleared. Allowed hosts were kept."
+                statusValue = "Website data cleared. Allowed hosts were kept."
                 Toast.makeText(this, "Website data cleared.", Toast.LENGTH_SHORT).show()
             }
         }
     }
 
-    private fun openAddress() {
-        val parsed = ExamUrlPolicy.parseInitialUrl(addressBar.text.toString())
+    private fun openAddress(rawAddress: String) {
+        val parsed = ExamUrlPolicy.parseInitialUrl(rawAddress)
         if (parsed == null) {
-            statusText.text = "Invalid address. Use a valid HTTPS URL on the default port."
+            statusValue = "Invalid address. Use a valid HTTPS URL on the default port."
             addressBar.error = "HTTPS URL required"
             return
         }
@@ -352,7 +235,7 @@ class MainActivity : ComponentActivity() {
         val saved = getSharedPreferences(PREFERENCES, MODE_PRIVATE)
             .getStringSet(ALLOWED_HOSTS_KEY, emptySet()).orEmpty()
         allowedHosts = saved.toSet() + parsed.second.host
-        statusText.text = "Opening " + parsed.second.host
+        statusValue = "Opening " + parsed.second.host
         webView.loadUrl(parsed.first.toString())
     }
 
@@ -383,7 +266,7 @@ class MainActivity : ComponentActivity() {
                     .putStringSet(ALLOWED_HOSTS_KEY, parsedHosts)
                     .apply()
                 allowedHosts = parsedHosts + listOfNotNull(examOrigin?.host)
-                statusText.text = "Saved " + parsedHosts.size + " exact allowed host(s)."
+                statusValue = "Saved " + parsedHosts.size + " exact allowed host(s)."
             }
             .show()
     }
