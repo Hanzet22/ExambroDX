@@ -355,6 +355,7 @@ private fun AboutPage() {
                 Text("Exam pages are rendered by Android System WebView supplied and updated separately by the device provider.")
                 Text("Kotlin / Java and Jetpack Compose provide the native application interface.")
                 Text("Flutter is used for the separate diagnostics surface.")
+                Text("Native .edx packages use AES-256-GCM with password-based key derivation. See the format documentation for v1 details and current package limitations.")
             }
         }
         Card(Modifier.fillMaxWidth()) {
