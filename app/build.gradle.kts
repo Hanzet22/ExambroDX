@@ -57,7 +57,7 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
     if (providers.gradleProperty("includeFlutterTools").orNull == "true") {
-        toolsImplementation(project(":flutter"))
+        add("toolsImplementation", project(":flutter"))
     }
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")
