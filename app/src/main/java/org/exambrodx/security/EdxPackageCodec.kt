@@ -62,7 +62,8 @@ object EdxPackageCodec {
             }
             output.toByteArray()
         }
-        require(plainZip.size <= MAX_PACKAGE_BYTES) { "Package exceeds the size limit." }
+        val maximumPlaintextBytes = MAX_PACKAGE_BYTES - MAGIC.size - SALT_BYTES - NONCE_BYTES - (TAG_BITS / 8)
+        require(plainZip.size <= maximumPlaintextBytes) { "Package exceeds the size limit." }
 
         val salt = ByteArray(SALT_BYTES).also(random::nextBytes)
         val nonce = ByteArray(NONCE_BYTES).also(random::nextBytes)
@@ -142,7 +143,8 @@ object EdxPackageCodec {
             val manifestObject = Json.parseToJsonElement(manifestText).jsonObject
             require(
                 manifestObject["format"]?.jsonPrimitive?.content == "edx" &&
-                    manifestObject["version"]?.jsonPrimitive?.int == 1
+                    manifestObject["version"]?.jsonPrimitive?.int == 1 &&
+                    manifestObject["encryption"]?.jsonPrimitive?.content == "AES-256-GCM"
             ) { "Unsupported EDX manifest version." }
             val title = manifestObject["title"]?.jsonPrimitive?.content.orEmpty()
             require(title.isNotBlank()) { "Manifest title is missing." }
@@ -188,14 +190,17 @@ object EdxPackageCodec {
     private fun readBounded(input: java.io.InputStream, limit: Int): ByteArray {
         val output = ByteArrayOutputStream()
         val buffer = ByteArray(8 * 1024)
-        while (true) {
-            val count = input.read(buffer)
-            if (count < 0) break
-            require(output.size() + count <= limit) { "Package entry exceeds the size limit." }
-            output.write(buffer, 0, count)
+        try {
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                require(output.size() + count <= limit) { "Package entry exceeds the size limit." }
+                output.write(buffer, 0, count)
+            }
+            return output.toByteArray()
+        } finally {
+            buffer.fill(0)
         }
-        buffer.fill(0)
-        return output.toByteArray()
     }
 
     private fun jsonEscape(value: String): String = buildString {
