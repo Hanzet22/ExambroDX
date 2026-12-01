@@ -21,13 +21,17 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+import java.util.Locale
 import org.exambrodx.security.EdxExamDocument
 import org.exambrodx.security.EdxQuestionType
 
@@ -38,8 +42,24 @@ internal fun ExamSessionScreen(
 ) {
     var answers by rememberSaveable { mutableStateOf(emptyMap<String, String>()) }
     var submitted by rememberSaveable { mutableStateOf(false) }
+    var timedOut by rememberSaveable { mutableStateOf(false) }
     var showSubmitConfirmation by rememberSaveable { mutableStateOf(false) }
+    var remainingSeconds by rememberSaveable { mutableIntStateOf(exam.durationSeconds ?: -1) }
     val answeredCount = answers.count { (_, value) -> value.isNotBlank() }
+    val requiredUnanswered = exam.questions.count { question ->
+        question.required && answers[question.id].isNullOrBlank()
+    }
+
+    LaunchedEffect(exam.durationSeconds, submitted) {
+        while (remainingSeconds > 0 && !submitted) {
+            delay(1_000)
+            remainingSeconds -= 1
+        }
+        if (remainingSeconds == 0 && !submitted) {
+            timedOut = true
+            submitted = true
+        }
+    }
 
     MaterialTheme {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -56,10 +76,16 @@ internal fun ExamSessionScreen(
                     }
                 }
                 Text(
-                    if (submitted) "Session submitted" else "In progress · $answeredCount / ${exam.questions.size} answered",
+                    if (submitted) {
+                        if (timedOut) "Time expired · session submitted" else "Session submitted"
+                    } else "In progress · $answeredCount / ${exam.questions.size} answered",
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary
                 )
+                if (remainingSeconds >= 0 && !submitted) {
+                    val timeLabel = String.format(Locale.ROOT, "%02d:%02d", remainingSeconds / 60, remainingSeconds % 60)
+                    Text("Time remaining: $timeLabel", style = MaterialTheme.typography.titleMedium)
+                }
                 exam.questions.forEachIndexed { index, question ->
                     Card(Modifier.fillMaxWidth()) {
                         Column(
@@ -123,9 +149,9 @@ internal fun ExamSessionScreen(
                 } else {
                     Button(
                         onClick = { showSubmitConfirmation = true },
-                        enabled = exam.questions.isNotEmpty(),
+                        enabled = exam.questions.isNotEmpty() && requiredUnanswered == 0,
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("Submit exam") }
+                    ) { Text(if (requiredUnanswered == 0) "Submit exam" else "Answer required questions ($requiredUnanswered left)") }
                     TextButton(onClick = onExit, modifier = Modifier.fillMaxWidth()) { Text("Exit session") }
                 }
                 Spacer(Modifier.height(12.dp))
