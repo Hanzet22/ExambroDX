@@ -31,6 +31,23 @@ class ExamUrlPolicyTest {
         assertFalse(ExamUrlPolicy.allowsMainFrameNavigation("https://attacker.test/", allowed))
     }
 
+    @Test fun canonicalizesInternationalizedDomainNames() {
+        assertEquals("xn--bcher-kva.example", ExamUrlPolicy.parseAllowedHost("bücher.example"))
+        assertEquals(
+            "xn--bcher-kva.example",
+            ExamUrlPolicy.parseInitialUrl("https://bücher.example/exam")?.second?.host
+        )
+    }
+
+    @Test fun rejectsBackslashesAndMalformedAuthorities() {
+        assertNull(ExamUrlPolicy.parseInitialUrl("https://exam.example\\\\@attacker.test/"))
+        assertNull(ExamUrlPolicy.parseInitialUrl("https://user@exam.example/"))
+        assertNull(ExamUrlPolicy.parseInitialUrl("https://exam.example:444/"))
+        assertNull(ExamUrlPolicy.parseAllowedHost("exam..example"))
+        assertNull(ExamUrlPolicy.parseAllowedHost("exam.example."))
+        assertNull(ExamUrlPolicy.parseAllowedHost("exam_example.test"))
+    }
+
     @Test fun allowedHostInputMustBeAnExactHostname() {
         assertEquals("exam.example", ExamUrlPolicy.parseAllowedHost("exam.example"))
         assertNull(ExamUrlPolicy.parseAllowedHost("*.example.com"))
