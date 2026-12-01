@@ -238,11 +238,13 @@ private fun SettingsPage(
                 }
             }
         }
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Diagnostics", style = MaterialTheme.typography.titleMedium)
-                Text("Open the separate Flutter diagnostics surface.")
-                TextButton(onClick = onOpenFlutterTools) { Text("Open Flutter diagnostics") }
+        if (showFlutterTools) {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Diagnostics", style = MaterialTheme.typography.titleMedium)
+                    Text("Open the separate Flutter diagnostics surface.")
+                    TextButton(onClick = onOpenFlutterTools) { Text("Open Flutter diagnostics") }
+                }
             }
         }
         Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
