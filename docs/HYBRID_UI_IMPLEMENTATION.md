@@ -34,7 +34,7 @@
 - Kotlin remains authoritative; Flutter cannot change the allowlist, navigate WebView, grant permissions, or change exam lifecycle/security state.
 - Pigeon 30.0.4 is a pinned Dart development dependency. The bootstrap generates Dart bindings into the generated Flutter module and Kotlin bindings under `app/build/generated/`; generated code is intentionally not committed.
 - The Pigeon bridge source is committed but not yet build-verified. CI must confirm the generator CLI, generated Kotlin signatures, Flutter analysis/widget tests, Android compilation, lint, and APK assembly before the migration is considered complete.
-- The host-side FlutterApi uses Pigeon's `@asyncCallback` mode so native notifications remain callback-based without adding a coroutine dependency to the Activity.
+- The host-side FlutterApi uses Pigeon's `@asyncCallback` mode so native notifications remain callback-based without adding a coroutine dependency to the Activity. The Flutter diagnostics screen uses Flutter's SDK-provided Material library directly; no third-party Material UI package is required.
 - Added JVM unit coverage for snapshot field updates and normalization of missing URLs/negative host counts.
 - Flutter Activity owns its engine lifecycle through Flutter's Activity embedding; Compose does not create or retain a FlutterEngine during recomposition.
 - CI now bootstraps the module, runs `flutter analyze` and `flutter test`, then runs Android unit tests, lint, and debug APK assembly. Run #148 proved Flutter analysis and the widget test pass, but failed because the module wrapper was not generated. Run #149 was cancelled during Flutter SDK setup. Run #150 passed Flutter bootstrap/analyze/widget tests but failed at Gradle configuration because Flutter 3.50.1 required Gradle 9.3.1 while the workflow used 8.13. The workflow is now pinned to Flutter 3.47.8 and Gradle 8.14.0; this toolchain adjustment and Pigeon bridge are not build-verified until a debug-enabled complete Android job passes.
@@ -128,6 +128,8 @@ Keep the current Android CI green and add stages only when the corresponding too
 - [ ] Add a lifecycle-safe FlutterEngine owner.
 - [x] Implement a versioned, typed Kotlin↔Dart bridge in source using Pigeon platform channels.
 - [ ] Verify Pigeon code generation and compile the generated Kotlin/Dart bindings in CI.
+- [x] Remove a duplicated Dart protocol constant and use the Flutter SDK Material library instead of an unnecessary third-party UI dependency.
+- [x] Align the Gradle setup step label with the configured Gradle 8.14.0 version.
 - [x] Add JVM unit tests for the native bridge snapshot state.
 - [ ] Add Compose↔Flutter shared-state and lifecycle tests.
 - [ ] Add WebView provider diagnostics and WASM feature probes.
