@@ -12,7 +12,7 @@
 - CI uses Gradle 8.13, runs Flutter analysis/widget tests, Android unit tests, lint, and debug APK assembly. The workflow checks `runner.debug` and emits a warning when repository-level debug logging is not enabled; full GitHub runner/step diagnostics require repository secrets or variables `ACTIONS_STEP_DEBUG=true` and `ACTIONS_RUNNER_DEBUG=true`.
 - The repository currently has no committed Gradle Wrapper at `gradle/wrapper/gradle-wrapper.properties`.
 - Current PR #2 is open against `main`; do not merge as part of this work.
-- PR #2 remains open against `main`; the latest CI attempt during this update is #149 and is still running. Run #148 failed before Gradle because the generated Flutter module did not contain `.android/include_flutter.groovy`.
+- CI #149 was cancelled during Flutter SDK setup; bootstrap and Android build steps were skipped. It is not a code failure and does not verify the recent bootstrap correction.
 
 ## 2. Implemented Compose baseline
 
@@ -28,10 +28,13 @@
 
 - Tracked Flutter source lives in `flutter_module_source/`; `scripts/bootstrap_flutter_module.sh` generates the ignored `flutter_module/` Add-to-App module, allows Flutter project creation to initialize its generated Android wrapper, installs Dart dependencies, and verifies `.android/include_flutter.groovy` before Gradle configuration.
 - The Android host links the generated `:flutter` Gradle project and launches `FlutterToolsActivity` inside the same application process/package.
-- `org.exambrodx/hybrid` is a bidirectional MethodChannel: Dart requests a read-only exam snapshot with `getExamSnapshot`; Kotlin sends `nativeReady` and the same snapshot to Dart.
-- The bridge exposes only status, current URL, and allowed-host count. Flutter cannot change the allowlist, navigate WebView, grant permissions, or change exam lifecycle/security state.
+- The initial raw `MethodChannel` has been replaced in source by a Pigeon-generated platform-channel contract (`ExambroHostApi` and `ExambroFlutterApi`).
+- The contract carries a versioned, read-only `ExamSnapshot` containing protocol version, browser status, current URL, and allowed-host count.
+- Kotlin remains authoritative; Flutter cannot change the allowlist, navigate WebView, grant permissions, or change exam lifecycle/security state.
+- Pigeon 30.0.4 is a pinned Dart development dependency. The bootstrap generates Dart bindings into the generated Flutter module and Kotlin bindings under `app/build/generated/`; generated code is intentionally not committed.
+- The Pigeon bridge source is committed but not yet build-verified. CI must confirm the generator CLI, generated Kotlin signatures, Flutter analysis/widget tests, Android compilation, lint, and APK assembly before the migration is considered complete.
 - Flutter Activity owns its engine lifecycle through Flutter's Activity embedding; Compose does not create or retain a FlutterEngine during recomposition.
-- CI now bootstraps the module, runs `flutter analyze` and `flutter test`, then runs Android unit tests, lint, and debug APK assembly. Run #148 proved Flutter analysis and the widget test pass, but failed because the module wrapper was not generated. Run #149 tests the bootstrap adjustment. This migration is not build-verified until the complete Android job passes.
+- CI now bootstraps the module, runs `flutter analyze` and `flutter test`, then runs Android unit tests, lint, and debug APK assembly. Run #148 proved Flutter analysis and the widget test pass, but failed because the module wrapper was not generated. Run #149 was cancelled during Flutter SDK setup before bootstrap ran. The Pigeon bridge now extends the bootstrap; this migration is not build-verified until a debug-enabled complete Android job passes.
 - Pigeon remains the next bridge-hardening step for generated typed APIs and versioned request/response contracts.
 
 ## 4. Recommended integration shape
@@ -120,7 +123,8 @@ Keep the current Android CI green and add stages only when the corresponding too
 - [ ] Migrate one native screen to Compose while preserving existing WebView security and navigation logic.
 - [ ] Create the Flutter Add-to-App module and pin its SDK/toolchain.
 - [ ] Add a lifecycle-safe FlutterEngine owner.
-- [ ] Implement a versioned, typed Kotlin↔Dart bridge.
+- [x] Implement a versioned, typed Kotlin↔Dart bridge in source using Pigeon platform channels.
+- [ ] Verify Pigeon code generation and compile the generated Kotlin/Dart bindings in CI.
 - [ ] Add Compose↔Flutter shared-state and lifecycle tests.
 - [ ] Add WebView provider diagnostics and WASM feature probes.
 - [ ] Add Android instrumentation tests for actual WebView and hybrid focus behavior.
