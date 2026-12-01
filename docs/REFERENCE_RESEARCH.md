@@ -1,6 +1,6 @@
 # ExambroDX Reference Research
 
-Research snapshot: 2026-11-30.
+Research snapshot: 2026-12-01.
 
 This document records public reference projects and official platform documentation reviewed during initial planning. It is not an endorsement of those projects, and their code must not be copied without checking the applicable license and notices.
 
@@ -71,7 +71,7 @@ This document records public reference projects and official platform documentat
 
 ## 5. Tooling limitation
 
-Firecrawl research could not be completed because the connected account had insufficient credits at the time of the request. This snapshot therefore relies on Exa, Parallel, GitHub repository metadata, and official documentation URLs. Revalidate links and licenses before reusing third-party code.
+The initial 2026-11-30 research snapshot could not use Firecrawl because the connected account had insufficient credits at that time. On 2026-12-01, Firecrawl developer search was available and used to verify JNI and cargo-ndk documentation; Exa and Parallel were also used for current platform references. Revalidate links and licenses before reusing third-party code.
 
 
 ## 6. Android WebView security literature (reviewed 2026-12-01)
