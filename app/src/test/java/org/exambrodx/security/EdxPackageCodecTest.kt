@@ -68,6 +68,33 @@ class EdxPackageCodecTest {
         )).validate(allowDraft = false)
     }
 
+    @Test
+    fun passwordNormalizationIsStableAcrossUnicodeForms() {
+        val decomposed = "Cafe\u0301 secure exam phrase".toCharArray()
+        val composed = "Café secure exam phrase".toCharArray()
+        val bytes = EdxPackageCodec.create(sampleExam(), decomposed)
+        assertEquals("Midterm Exam", EdxPackageCodec.inspect(bytes, composed).title)
+    }
+
+    @Test(expected = SecurityException::class)
+    fun rejectsHeaderTampering() {
+        val bytes = EdxPackageCodec.create(sampleExam(), password)
+        bytes[8] = (bytes[8].toInt() xor 0x01).toByte()
+        EdxPackageCodec.inspect(bytes, password)
+    }
+
+    @Test
+    fun manifestRoundTripPreservesEscapedTitleAndDescription() {
+        val exam = sampleExam().copy(
+            title = "Ujian \"Jaringan\" \\ Riau",
+            description = "Baris pertama\nBaris kedua"
+        )
+        val bytes = EdxPackageCodec.create(exam, password)
+        val imported = EdxPackageCodec.inspect(bytes, password).exam
+        assertEquals(exam.title, imported.title)
+        assertEquals(exam.description, imported.description)
+    }
+
     private fun sampleExam() = EdxExamDocument(
         title = "Midterm Exam",
         description = "Network fundamentals",
