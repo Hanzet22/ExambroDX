@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
-const MethodChannel _hostChannel = MethodChannel('org.exambrodx/hybrid');
+import 'src/pigeon/messages.g.dart';
 
 void main() => runApp(const ExambroDxFlutterModule());
 
@@ -26,37 +26,37 @@ class HybridDiagnosticsPage extends StatefulWidget {
   State<HybridDiagnosticsPage> createState() => _HybridDiagnosticsPageState();
 }
 
-class _HybridDiagnosticsPageState extends State<HybridDiagnosticsPage> {
-  Map<String, dynamic> _snapshot = const <String, dynamic>{};
+class _HybridDiagnosticsPageState extends State<HybridDiagnosticsPage>
+    implements ExambroFlutterApi {
+  final ExambroHostApi _hostApi = ExambroHostApi();
+  ExamSnapshot? _snapshot;
   String _bridgeState = 'Waiting for native host';
   bool _loading = false;
 
   @override
   void initState() {
     super.initState();
-    _hostChannel.setMethodCallHandler(_handleNativeCall);
+    ExambroFlutterApi.setUp(this);
   }
 
-  Future<void> _handleNativeCall(MethodCall call) async {
-    if (call.method == 'nativeReady' && call.arguments is Map) {
-      final incoming = Map<String, dynamic>.from(call.arguments as Map);
-      if (!mounted) return;
-      setState(() {
-        _snapshot = incoming;
-        _bridgeState = 'Native host connected';
-      });
-    }
+  @override
+  void nativeReady(ExamSnapshot snapshot) {
+    _acceptSnapshot(snapshot, 'Native host connected');
+  }
+
+  void _acceptSnapshot(ExamSnapshot snapshot, String bridgeState) {
+    if (!mounted) return;
+    setState(() {
+      _snapshot = snapshot;
+      _bridgeState = bridgeState;
+    });
   }
 
   Future<void> _requestNativeSnapshot() async {
     setState(() => _loading = true);
     try {
-      final result = await _hostChannel.invokeMapMethod<String, dynamic>('getExamSnapshot');
-      if (!mounted) return;
-      setState(() {
-        _snapshot = result ?? const <String, dynamic>{};
-        _bridgeState = 'Snapshot received from Kotlin';
-      });
+      final result = await _hostApi.getExamSnapshot();
+      _acceptSnapshot(result, 'Snapshot received from Kotlin');
     } on PlatformException catch (error) {
       if (!mounted) return;
       setState(() => _bridgeState = 'Native request failed: ${error.code}');
@@ -70,15 +70,19 @@ class _HybridDiagnosticsPageState extends State<HybridDiagnosticsPage> {
 
   @override
   void dispose() {
-    _hostChannel.setMethodCallHandler(null);
+    ExambroFlutterApi.setUp(null);
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final status = _snapshot['status']?.toString() ?? 'No status received';
-    final currentUrl = _snapshot['currentUrl']?.toString() ?? 'Not loaded';
-    final allowedHosts = _snapshot['allowedHostCount']?.toString() ?? '0';
+    final snapshot = _snapshot;
+    final status = snapshot?.status ?? 'No status received';
+    final currentUrl = snapshot?.currentUrl.isNotEmpty == true
+        ? snapshot!.currentUrl
+        : 'Not loaded';
+    final allowedHosts = snapshot?.allowedHostCount.toString() ?? '0';
+    final protocolVersion = snapshot?.protocolVersion.toString() ?? 'Unknown';
 
     return Scaffold(
       appBar: AppBar(title: const Text('ExambroDX Hybrid Tools')),
@@ -87,7 +91,7 @@ class _HybridDiagnosticsPageState extends State<HybridDiagnosticsPage> {
         children: [
           Text('Flutter Add-to-App surface', style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 8),
-          Text(
+          const Text(
             'This screen runs inside the ExambroDX Android application. '
             'Kotlin remains the authority for exam and security state.',
           ),
@@ -100,6 +104,8 @@ class _HybridDiagnosticsPageState extends State<HybridDiagnosticsPage> {
                 children: [
                   Text('Bridge: $_bridgeState'),
                   const SizedBox(height: 12),
+                  Text('Protocol version: $protocolVersion'),
+                  const SizedBox(height: 8),
                   Text('Browser status: $status'),
                   const SizedBox(height: 8),
                   Text('Current URL: $currentUrl'),
