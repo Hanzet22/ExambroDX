@@ -47,7 +47,7 @@ object EdxPackageCodec {
 
     fun create(exam: EdxExamDocument, password: CharArray): ByteArray {
         require(password.size >= 12) { "Password must contain at least 12 characters." }
-        exam.validate()
+        exam.validate(allowDraft = false)
         val normalizedExam = exam.copy(title = exam.title.trim(), description = exam.description.trim())
         val safeTitle = normalizedExam.title
         val manifest = """{"format":"edx","version":1,"title":"${jsonEscape(safeTitle)}","description":"${jsonEscape(exam.description.trim())}","encryption":"AES-256-GCM","createdAt":"${java.time.Instant.now()}"}"""
@@ -116,7 +116,7 @@ object EdxPackageCodec {
                     entryCount++
                     require(entryCount <= MAX_ENTRIES) { "Package contains too many entries." }
                     val name = entry.name
-                    require(!name.startsWith("/") && !name.contains("\\") &&
+                    require(!entry.isDirectory && !name.startsWith("/") && !name.contains("\\") &&
                         name.split("/").none { it == ".." || it.isEmpty() }) {
                         "Package contains an unsafe entry path."
                     }
@@ -133,6 +133,7 @@ object EdxPackageCodec {
                                 require(questionsJson == null) { "Package contains duplicate question documents." }
                                 questionsJson = String(content, StandardCharsets.UTF_8)
                             }
+                            else -> throw IllegalArgumentException("Package contains an unsupported entry: $name")
                         }
                         content.fill(0)
                     }
@@ -149,8 +150,9 @@ object EdxPackageCodec {
             val title = manifestObject["title"]?.jsonPrimitive?.content.orEmpty()
             require(title.isNotBlank()) { "Manifest title is missing." }
             val description = manifestObject["description"]?.jsonPrimitive?.content.orEmpty()
-            val exam = questionsJson?.let(EdxExamDocument::fromJson)
-                ?: EdxExamDocument(title = title, description = description)
+            val examJson = requireNotNull(questionsJson) { "Exam question document is missing." }
+            val exam = EdxExamDocument.fromJson(examJson)
+            exam.validate(allowDraft = false)
             require(exam.title == title) { "Manifest and question document titles do not match." }
             return PackageInfo(manifestText, title, exam)
         } finally {
