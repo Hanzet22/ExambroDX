@@ -138,7 +138,7 @@ class MainActivity : ComponentActivity() {
                     statusValue = if (requested.isBlank()) "System default User-Agent restored." else "Custom User-Agent applied. Reload the page to use it."
                 },
                 importedFileName = importedFileNameValue,
-                onImportFile = { importExamDocument.launch(arrayOf("application/vnd.exambrodx.edx", "application/octet-stream")) },
+                onImportFile = { importExamDocument.launch(arrayOf("*/*")) },
                 onCreateEdx = { promptCreateEdx() },
                 importedExamTitle = importedExamTitleValue,
                 onCreateShortcut = {
