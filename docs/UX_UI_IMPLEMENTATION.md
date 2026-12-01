@@ -43,3 +43,10 @@ The application is a focused exam browser, not a promotional landing page. Keep 
 - Keyboard/D-pad: all native controls can be reached and activated.
 - Small screen: WebView retains usable height and actions remain reachable.
 - Error state: reason and next action are visible without relying on color.
+
+
+## Launcher identity and intro motion
+- The supplied logo is packaged as an Android adaptive launcher icon with separate foreground and background layers.
+- AndroidX SplashScreen provides the native Android 12+ launch surface; a short 240 ms icon fade/scale exit transitions into the native browser.
+- The Manim video is a separately rendered branding preview, not a blocking video on every app launch. The exam interface remains quick to reach.
+- Loading state exposes Stop; Back and Forward are disabled when their WebView history actions are unavailable. The URL field uses URI keyboard semantics and supports the Go action.

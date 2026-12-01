@@ -1,0 +1,57 @@
+name: Manim Intro Animation
+
+on:
+  pull_request:
+    paths:
+      - "animation/**"
+      - "assets/branding/**"
+      - ".github/workflows/manim-intro.yml"
+  push:
+    paths:
+      - "animation/**"
+      - "assets/branding/**"
+      - ".github/workflows/manim-intro.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: manim-intro-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  render:
+    name: Render ExambroDX intro
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Verify debug logging
+        env:
+          RUNNER_DEBUG_VALUE: ${{ runner.debug }}
+        run: |
+          echo "runner.debug=${RUNNER_DEBUG_VALUE:-0}"
+          echo "::debug::ExambroDX Manim render diagnostic checkpoint"
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: animation/requirements.txt
+      - name: Install Manim system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg libcairo2-dev libpango1.0-dev pkg-config python3-dev
+      - name: Install Manim
+        run: python -m pip install -r animation/requirements.txt
+      - name: Render intro video
+        run: manim -qm --format=mp4 animation/exambrodx_intro.py ExambroDXIntro
+      - name: Upload rendered intro
+        uses: actions/upload-artifact@v4
+        with:
+          name: exambrodx-manim-intro
+          path: media/videos/exambrodx_intro/720p30/ExambroDXIntro.mp4
+          if-no-files-found: error
+          retention-days: 14

@@ -12,10 +12,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -26,6 +29,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 
@@ -35,11 +40,14 @@ internal fun ExambroBrowserScreen(
     onAddressChange: (String) -> Unit,
     status: String,
     progress: Int,
+    canGoBack: Boolean,
+    canGoForward: Boolean,
     webView: WebView,
     onOpen: () -> Unit,
     onBack: () -> Unit,
     onForward: () -> Unit,
     onReload: () -> Unit,
+    onStop: () -> Unit,
     onAllowedHosts: () -> Unit,
     onClearWebsiteData: () -> Unit,
     onOpenFlutterTools: () -> Unit
@@ -69,7 +77,7 @@ internal fun ExambroBrowserScreen(
                         )
                     }
                     Text(
-                        "READY",
+                        if (progress in 1..99) "LOADING" else "READY",
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -88,11 +96,18 @@ internal fun ExambroBrowserScreen(
                             modifier = Modifier.fillMaxWidth().testTag("exam-address"),
                             singleLine = true,
                             label = { Text("HTTPS address") },
-                            placeholder = { Text("https://exam.example") }
+                            placeholder = { Text("https://exam.example") },
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Uri,
+                                imeAction = ImeAction.Go
+                            ),
+                            keyboardActions = KeyboardActions(onGo = { onOpen() }),
+                            supportingText = { Text("HTTPS addresses only") }
                         )
                         Button(
                             onClick = onOpen,
-                            modifier = Modifier.fillMaxWidth().height(48.dp)
+                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                            enabled = address.isNotBlank()
                         ) {
                             Text("Open examination page")
                         }
@@ -103,9 +118,20 @@ internal fun ExambroBrowserScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Button(onClick = onBack, modifier = Modifier.weight(1f)) { Text("Back") }
-                    Button(onClick = onForward, modifier = Modifier.weight(1f)) { Text("Forward") }
-                    Button(onClick = onReload, modifier = Modifier.weight(1f)) { Text("Reload") }
+                    OutlinedButton(
+                        onClick = onBack,
+                        enabled = canGoBack,
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Back") }
+                    OutlinedButton(
+                        onClick = onForward,
+                        enabled = canGoForward,
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Forward") }
+                    Button(
+                        onClick = if (progress in 1..99) onStop else onReload,
+                        modifier = Modifier.weight(1f)
+                    ) { Text(if (progress in 1..99) "Stop" else "Reload") }
                 }
 
                 Card(modifier = Modifier.fillMaxWidth()) {

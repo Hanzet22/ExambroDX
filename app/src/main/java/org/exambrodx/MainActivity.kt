@@ -1,5 +1,9 @@
 package org.exambrodx
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.AnimatorSet
+import android.animation.ObjectAnimator
 import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -11,6 +15,7 @@ import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.DecelerateInterpolator
 import android.view.inputmethod.EditorInfo
 import android.webkit.CookieManager
 import android.webkit.SafeBrowsingResponse
@@ -28,6 +33,7 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -41,13 +47,34 @@ class MainActivity : ComponentActivity() {
     private var addressValue by androidx.compose.runtime.mutableStateOf("")
     private var statusValue by androidx.compose.runtime.mutableStateOf("Ready. Enter an HTTPS examination URL.")
     private var progressValue by androidx.compose.runtime.mutableStateOf(0)
+    private var canGoBackValue by androidx.compose.runtime.mutableStateOf(false)
+    private var canGoForwardValue by androidx.compose.runtime.mutableStateOf(false)
     private var examOrigin: ExamOrigin? = null
     private var allowedHosts: Set<String> = emptySet()
     private var pendingFileCallback: ValueCallback<Array<Uri>>? = null
     private lateinit var browserBackCallback: OnBackPressedCallback
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
+        splashScreen.setOnExitAnimationListener { splashView ->
+            val icon = splashView.iconView
+            AnimatorSet().apply {
+                playTogether(
+                    ObjectAnimator.ofFloat(icon, View.ALPHA, 1f, 0f),
+                    ObjectAnimator.ofFloat(icon, View.SCALE_X, 1f, 0.86f),
+                    ObjectAnimator.ofFloat(icon, View.SCALE_Y, 1f, 0.86f)
+                )
+                duration = 240L
+                interpolator = DecelerateInterpolator()
+                addListener(object : AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: Animator) {
+                        splashView.remove()
+                    }
+                })
+                start()
+            }
+        }
         browserBackCallback = object : OnBackPressedCallback(false) {
             override fun handleOnBackPressed() {
                 if (::webView.isInitialized && webView.canGoBack()) {
@@ -73,11 +100,14 @@ class MainActivity : ComponentActivity() {
                 onAddressChange = { addressValue = it },
                 status = statusValue,
                 progress = progressValue,
+                canGoBack = canGoBackValue,
+                canGoForward = canGoForwardValue,
                 webView = webView,
                 onOpen = { openAddress(addressValue) },
                 onBack = { if (webView.canGoBack()) webView.goBack() },
                 onForward = { if (webView.canGoForward()) webView.goForward() },
                 onReload = { webView.reload() },
+                onStop = { webView.stopLoading(); progressValue = 0; statusValue = "Loading stopped." },
                 onAllowedHosts = { editAllowedHosts() },
                 onClearWebsiteData = { confirmClearWebsiteData() },
                 onOpenFlutterTools = {
@@ -116,8 +146,16 @@ class MainActivity : ComponentActivity() {
                 statusValue = "Secure connection failed. Navigation was cancelled."
             }
 
+            override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                statusValue = "Loading examination page…"
+                canGoBackValue = view.canGoBack()
+                canGoForwardValue = view.canGoForward()
+            }
+
             override fun onPageFinished(view: WebView, url: String) {
                 statusValue = "Page loaded. Exam website is hosted externally."
+                canGoBackValue = view.canGoBack()
+                canGoForwardValue = view.canGoForward()
                 browserBackCallback.isEnabled = view.canGoBack()
             }
 
@@ -134,7 +172,8 @@ class MainActivity : ComponentActivity() {
         webView.webChromeClient = object : WebChromeClient() {
             override fun onProgressChanged(view: WebView, newProgress: Int) {
                 progressValue = newProgress
-
+                canGoBackValue = view.canGoBack()
+                canGoForwardValue = view.canGoForward()
             }
 
             override fun onShowFileChooser(
