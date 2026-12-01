@@ -78,6 +78,6 @@ object ExamUrlPolicy {
     // Reject it here too so Kotlin fallback and Rust never disagree on IP hosts.
     private fun hasNumericFinalLabel(host: String): Boolean {
         val finalLabel = host.substringAfterLast('.')
-        return finalLabel.matches(Regex("(?i)(0x[0-9a-f]+|[0-9]+)"))
+        return finalLabel.matches(Regex("(?i)(0x[0-9a-f]*|[0-9]+)"))
     }
 }

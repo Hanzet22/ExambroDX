@@ -51,6 +51,7 @@ class ExamUrlPolicyTest {
         assertNull(ExamUrlPolicy.parseAllowedHost("127.0.0.1"))
         assertNull(ExamUrlPolicy.parseAllowedHost("2130706433"))
         assertNull(ExamUrlPolicy.parseAllowedHost("0x7f000001"))
+        assertNull(ExamUrlPolicy.parseAllowedHost("0x"))
         assertNull(ExamUrlPolicy.parseAllowedHost("example.123"))
     }
 
