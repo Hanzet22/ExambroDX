@@ -79,7 +79,10 @@ class MainActivity : ComponentActivity() {
                 onForward = { if (webView.canGoForward()) webView.goForward() },
                 onReload = { webView.reload() },
                 onAllowedHosts = { editAllowedHosts() },
-                onClearWebsiteData = { confirmClearWebsiteData() }
+                onClearWebsiteData = { confirmClearWebsiteData() },
+                onOpenFlutterTools = {
+                    startActivity(Intent(this, FlutterToolsActivity::class.java))
+                }
             )
         }
     }
@@ -309,6 +312,13 @@ class MainActivity : ComponentActivity() {
 
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()
+
+    override fun onPause() {
+        if (::webView.isInitialized) {
+            ExamBridgeSnapshot.update(statusValue, webView.url, allowedHosts.size)
+        }
+        super.onPause()
+    }
 
     override fun onDestroy() {
         pendingFileCallback?.onReceiveValue(null)
