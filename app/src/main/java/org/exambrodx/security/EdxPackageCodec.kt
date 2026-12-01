@@ -122,8 +122,10 @@ object EdxPackageCodec {
                 }
             }
             val manifestText = requireNotNull(manifest) { "Package manifest is missing." }
-            require(manifestText.contains("\"format\":\"edx\"") &&
-                manifestText.contains("\"version\":1")) { "Unsupported EDX manifest version." }
+            require(
+                Regex("\\"format\\"\\s*:\\s*\\"edx\\"").containsMatchIn(manifestText) &&
+                    Regex("\\"version\\"\\s*:\\s*1(?:\\s*[,}])").containsMatchIn(manifestText)
+            ) { "Unsupported EDX manifest version." }
             val title = Regex("\"title\"\\s*:\\s*\"((?:\\\\.|[^\\"])*)\"")
                 .find(manifestText)?.groupValues?.get(1)?.let(::jsonUnescape).orEmpty()
             require(title.isNotBlank()) { "Manifest title is missing." }
