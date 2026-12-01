@@ -98,3 +98,8 @@ The JNI dependency is pinned to non-yanked `jni = 0.22.4` (MSRV 1.85). The build
 - Android WebResourceRequest API reference: https://developer.android.com/reference/android/webkit/WebResourceRequest
 
 The Android API documents that `shouldOverrideUrlLoading` is not called for POST requests and that `shouldInterceptRequest` is called only for the initial URL in a redirect chain. Service-worker requests require a separate Service Worker client. ExambroDX uses multiple callbacks as defense in depth but does not claim a complete network firewall; the external exam service must enforce server-side origin and session integrity.
+
+
+## 9. Cross-parser enforcement at initial navigation
+
+Android's `java.net.URI` and Rust's WHATWG `url` parser do not share an implementation. To avoid trusting a URL solely because one parser accepted it, the Android initial-load path now cross-checks the Kotlin-normalized URL with the native Rust policy against the exact canonical host derived by Kotlin. A disagreement or JNI failure rejects the initial load. This is defense in depth; the Kotlin parser remains the fallback when the native library is unavailable.

@@ -585,6 +585,17 @@ class MainActivity : ComponentActivity() {
             ByteArrayInputStream("Navigation blocked by ExambroDX".toByteArray(Charsets.UTF_8))
         )
 
+    private fun nativeAllowsInitialUrl(rawUrl: String, expectedHost: String): Boolean {
+        if (!NativeExamUrlPolicy.isAvailable()) return true
+        return try {
+            NativeExamUrlPolicy.allowsMainFrameNavigation(rawUrl, arrayOf(expectedHost))
+        } catch (_: RuntimeException) {
+            false
+        } catch (_: UnsatisfiedLinkError) {
+            false
+        }
+    }
+
     private fun allowsMainFrameNavigation(rawUrl: String): Boolean {
         if (!NativeExamUrlPolicy.isAvailable()) {
             return ExamUrlPolicy.allowsMainFrameNavigation(rawUrl, allowedHosts)
@@ -611,13 +622,19 @@ class MainActivity : ComponentActivity() {
             addressBar.error = "HTTPS URL required"
             return
         }
+        val normalizedUrl = parsed.first.toString()
+        if (!nativeAllowsInitialUrl(normalizedUrl, parsed.second.host)) {
+            statusText.text = "URL parser disagreement. The address was rejected for security."
+            addressBar.error = "Unsupported or ambiguous URL"
+            return
+        }
         addressBar.error = null
         examOrigin = parsed.second
         val saved = getSharedPreferences(PREFERENCES, MODE_PRIVATE)
             .getStringSet(ALLOWED_HOSTS_KEY, emptySet()).orEmpty()
         allowedHosts = saved.toSet() + parsed.second.host
         statusText.text = "Opening " + parsed.second.host
-        webView.loadUrl(parsed.first.toString())
+        webView.loadUrl(normalizedUrl)
     }
 
     private fun editAllowedHosts() {
