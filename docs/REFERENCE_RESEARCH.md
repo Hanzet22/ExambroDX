@@ -103,3 +103,15 @@ The Android API documents that `shouldOverrideUrlLoading` is not called for POST
 ## 9. Cross-parser enforcement at initial navigation
 
 Android's `java.net.URI` and Rust's WHATWG `url` parser do not share an implementation. To avoid trusting a URL solely because one parser accepted it, the Android initial-load path now cross-checks the Kotlin-normalized URL with the native Rust policy against the exact canonical host derived by Kotlin. A disagreement or JNI failure rejects the initial load. This is defense in depth; the Kotlin parser remains the fallback when the native library is unavailable.
+
+
+## 10. File chooser and WebView fullscreen API references
+
+- Android `WebChromeClient.onShowFileChooser`: https://developer.android.com/reference/android/webkit/WebChromeClient#onShowFileChooser(android.webkit.WebView,android.webkit.ValueCallback,android.webkit.WebChromeClient.FileChooserParams)
+- Android `WebChromeClient.FileChooserParams`: https://developer.android.com/reference/android/webkit/WebChromeClient.FileChooserParams
+- Android `WebChromeClient.onShowCustomView` / `onHideCustomView`: https://developer.android.com/reference/android/webkit/WebChromeClient
+- Chromium WebView fullscreen lifecycle: https://chromium.googlesource.com/chromium/src/+/HEAD/android_webview/docs/full-screen.md
+
+Android exposes read-file, multi-file, folder, and save modes through `FileChooserParams`. ExambroDX currently supports only read-only single/multiple file selection; folder and save/write requests are cancelled. Returned URI values are treated as untrusted: only `content://` URIs with an app read grant are forwarded, and authorities owned by the app are rejected.
+
+HTML fullscreen requests are handled through `onShowCustomView` and `onHideCustomView`. The custom view overlays the native browser controls, Android Back exits it, and the previous system-bar state is restored when it closes.

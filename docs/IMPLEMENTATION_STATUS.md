@@ -10,12 +10,12 @@ This document tracks the working branch without treating CI completion as produc
 - Kotlin URL parser aligned with Rust hostname canonicalization; initial URLs are additionally cross-checked by the native Rust policy before loading when JNI is available.
 - Android NDK cross-build configuration for `arm64-v8a`.
 - Back, forward, reload, Stop, visual loading progress, and TalkBack-readable browser status announcements.
-- Native fullscreen presentation with transient system-bar recovery.
+- Native fullscreen presentation with transient system-bar recovery and WebView page-requested custom fullscreen views, Back-to-exit, and system-bar restoration.
 - User-confirmed Android screen-pinning request with a documented exit path and managed-device limitations.
 - System light/dark resource themes with matching status/navigation icon contrast.
 - Edge-to-edge system-bar, display-cutout, and IME inset handling; orientation/window-size changes preserve the active WebView instance.
 - TLS errors cancelled and Safe Browsing warnings returned to safety.
-- WebView file selection through Android's system document picker and Activity Result API.
+- WebView file selection through Android's system document picker and Activity Result API; only read-only single/multiple modes are supported, and returned content URIs require an app read grant.
 - Camera/microphone permission requests denied by default.
 - Download callbacks blocked with a user-visible explanation until redirect-safe handling exists.
 - Local exact-host preferences and confirmation-gated website-data clearing.
