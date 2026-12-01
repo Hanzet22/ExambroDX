@@ -101,15 +101,16 @@ jobs:
         shell: bash
         run: |
           echo "## ExambroDX package sizes" >> "$GITHUB_STEP_SUMMARY"
-          if [[ -d app/build/outputs ]]; then
-            find app/build/outputs -type f \\( -name '*.apk' -o -name '*.aab' \\) -print0 |
-              while IFS= read -r -d '' artifact; do
-                bytes="$(stat -c '%s' "$artifact")"
-                mib="$(awk -v n="$bytes" 'BEGIN { printf "%.2f", n / 1048576 }')"
-                echo "- $artifact: $mib MiB ($bytes bytes)" | tee -a "$GITHUB_STEP_SUMMARY"
-              done
-          else
-            echo "No Android output directory was produced." >> "$GITHUB_STEP_SUMMARY"
+          found=0
+          for artifact in app/build/outputs/apk/*/*.apk app/build/outputs/bundle/*/*.aab; do
+            [[ -f "$artifact" ]] || continue
+            found=1
+            bytes="$(stat -c '%s' "$artifact")"
+            mib="$(awk -v n="$bytes" 'BEGIN { printf "%.2f", n / 1048576 }')"
+            echo "- $artifact: $mib MiB ($bytes bytes)" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+          if [[ "$found" -eq 0 ]]; then
+            echo "No APK or AAB was produced before the preceding build step stopped." >> "$GITHUB_STEP_SUMMARY"
           fi
 
       - name: Upload debug APK
