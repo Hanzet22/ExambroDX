@@ -400,7 +400,14 @@ class MainActivity : ComponentActivity() {
             .setTitle("Create encrypted .edx")
             .setMessage("Add one or more questions. Single-choice, multiple-choice, true/false, and short-answer types are supported. AES-256-GCM protects the complete package. The password is never saved.")
             .setView(ScrollView(this).apply { addView(container) })
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton("Cancel") { _, _ ->
+                password.text.clear()
+                confirmPassword.text.clear()
+            }
+            .setOnCancelListener {
+                password.text.clear()
+                confirmPassword.text.clear()
+            }
             .setPositiveButton("Create") { _, _ ->
                 val passwordChars = password.text.toString().toCharArray()
                 val confirmationChars = confirmPassword.text.toString().toCharArray()
