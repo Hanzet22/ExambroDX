@@ -26,3 +26,14 @@ cp "$SOURCE/lib/main.dart" "$MODULE/lib/main.dart"
 cp "$SOURCE/test/widget_test.dart" "$MODULE/test/widget_test.dart"
 
 (cd "$MODULE" && flutter pub get)
+
+FLUTTER_INCLUDE="$MODULE/.android/include_flutter.groovy"
+if [[ ! -f "$FLUTTER_INCLUDE" ]]; then
+  echo "Flutter module bootstrap did not generate the expected Gradle include script:" >&2
+  echo "  $FLUTTER_INCLUDE" >&2
+  echo "Generated module directory contents:" >&2
+  find "$MODULE" -maxdepth 3 -mindepth 1 -print | sort >&2
+  exit 1
+fi
+
+echo "Verified Flutter Add-to-App include script: $FLUTTER_INCLUDE"
