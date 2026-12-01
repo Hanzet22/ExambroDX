@@ -61,7 +61,7 @@ object EdxPackageCodec {
             }
             output.toByteArray()
         }
-        val maximumPlaintextBytes = MAX_PACKAGE_BYTES - MAGIC.size - SALT_BYTES - NONCE_BYTES - (TAG_BITS / 8)
+        val maximumPlaintextBytes = MAX_PACKAGE_BYTES - HEADER_BYTES - TAG_BYTES
         require(plainZip.size <= maximumPlaintextBytes) { "Package exceeds the size limit." }
 
         val salt = ByteArray(SALT_BYTES).also(random::nextBytes)
@@ -81,7 +81,7 @@ object EdxPackageCodec {
     }
 
     fun inspect(packageBytes: ByteArray, password: CharArray): PackageInfo {
-        require(packageBytes.size in (MAGIC.size + SALT_BYTES + NONCE_BYTES + 16)..MAX_PACKAGE_BYTES) {
+        require(packageBytes.size in (HEADER_BYTES + TAG_BYTES)..MAX_PACKAGE_BYTES) {
             "Invalid or oversized EDX package."
         }
         val input = ByteBuffer.wrap(packageBytes)
@@ -223,31 +223,5 @@ object EdxPackageCodec {
         }
     }
 
-    private fun jsonUnescape(value: String): String = buildString {
-        var index = 0
-        while (index < value.length) {
-            val current = value[index++]
-            if (current != '\\') {
-                append(current)
-                continue
-            }
-            require(index < value.length) { "Invalid JSON escape in manifest title." }
-            when (val escaped = value[index++]) {
-                '"', '\\', '/' -> append(escaped)
-                'b' -> append('\b')
-                'f' -> append('\u000C')
-                'n' -> append('\n')
-                'r' -> append('\r')
-                't' -> append('\t')
-                'u' -> {
-                    require(index + 4 <= value.length) { "Invalid Unicode escape in manifest title." }
-                    val code = value.substring(index, index + 4).toIntOrNull(16)
-                        ?: error("Invalid Unicode escape in manifest title.")
-                    append(code.toChar())
-                    index += 4
-                }
-                else -> error("Unsupported JSON escape in manifest title.")
-            }
-        }
-    }
+
 }
