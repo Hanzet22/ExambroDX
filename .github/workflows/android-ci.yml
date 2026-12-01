@@ -81,6 +81,13 @@ jobs:
           :app:assembleStandardDebug
           :app:assembleStandardRelease
           :app:bundleStandardRelease
+          --no-daemon
+          --stacktrace
+
+      - name: Build optional Flutter diagnostics flavor
+        run: >-
+          gradle
+          -PincludeFlutterTools=true
           :app:assembleToolsRelease
           --no-daemon
           --stacktrace
