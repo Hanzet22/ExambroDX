@@ -65,4 +65,4 @@ The bottom bar remains visible across destinations. The WebView is hosted only o
 
 The Cr/Ip destination creates and imports the native `.edx` package format. Create uses Android's Save Document flow and a user-entered package password. Import uses Android's Open Document flow, checks the `.edx` extension, asks for the password, authenticates AES-256-GCM, and validates the v1 manifest locally. Passwords are not saved.
 
-The current v1 package is a manifest skeleton with a placeholder exam README. The workflow does not yet provide question authoring, question rendering, or exam-session launch. See [EDX_FORMAT_V1.md](EDX_FORMAT_V1.md).
+The Create flow supports adding multiple single-choice questions before encryption. Import authenticates and validates the question document. A native exam session renders question prompts and choices, accepts short-answer input, and locks answers after local submission. Session answers remain in memory and are not uploaded or graded. See [EDX_FORMAT_V1.md](EDX_FORMAT_V1.md).
