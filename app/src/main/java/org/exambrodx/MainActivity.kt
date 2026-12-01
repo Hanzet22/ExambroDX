@@ -12,6 +12,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.webkit.CookieManager
+import android.webkit.PermissionRequest
 import android.webkit.SafeBrowsingResponse
 import android.webkit.ValueCallback
 import android.webkit.WebStorage
@@ -27,6 +28,8 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.OnBackPressedCallback
 import org.exambrodx.platform.WebViewSettingsAdapter
 import org.exambrodx.security.ExamOrigin
@@ -42,9 +45,15 @@ class MainActivity : ComponentActivity() {
     private var allowedHosts: Set<String> = emptySet()
     private var pendingFileCallback: ValueCallback<Array<Uri>>? = null
     private lateinit var browserBackCallback: OnBackPressedCallback
+    private lateinit var documentPickerLauncher: ActivityResultLauncher<Intent>
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        documentPickerLauncher = registerForActivityResult(
+            ActivityResultContracts.StartActivityForResult()
+        ) { result ->
+            handleDocumentPickerResult(result.resultCode, result.data)
+        }
         browserBackCallback = object : OnBackPressedCallback(false) {
             override fun handleOnBackPressed() {
                 if (::webView.isInitialized && webView.canGoBack()) {
@@ -171,7 +180,24 @@ class MainActivity : ComponentActivity() {
                 statusText.text = "Unsafe destination blocked by Safe Browsing."
             }
         }
+        webView.setDownloadListener { _, _, _, _, _ ->
+            statusText.text = "Download blocked. Download support is disabled until redirect-safe handling is implemented."
+            Toast.makeText(
+                this@MainActivity,
+                "Downloads are currently disabled.",
+                Toast.LENGTH_LONG
+            ).show()
+        }
         webView.webChromeClient = object : WebChromeClient() {
+            override fun onPermissionRequest(request: PermissionRequest) {
+                // External exam pages receive no camera/microphone capability by default.
+                request.deny()
+                statusText.text = "A website requested device access. Camera and microphone access are disabled."
+            }
+
+            override fun onPermissionRequestCanceled(request: PermissionRequest) {
+                statusText.text = "Website device-access request cancelled."
+            }
             override fun onProgressChanged(view: WebView, newProgress: Int) {
                 progressBar.progress = newProgress
                 progressBar.visibility = if (newProgress in 1..99) View.VISIBLE else View.GONE
@@ -206,9 +232,8 @@ class MainActivity : ComponentActivity() {
             putExtra(Intent.EXTRA_ALLOW_MULTIPLE, allowMultiple)
         }
         try {
-            startActivityForResult(
-                Intent.createChooser(picker, "Choose exam attachment"),
-                FILE_CHOOSER_REQUEST
+            documentPickerLauncher.launch(
+                Intent.createChooser(picker, "Choose exam attachment")
             )
         } catch (_: ActivityNotFoundException) {
             pendingFileCallback?.onReceiveValue(null)
@@ -217,10 +242,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    @Deprecated("Required for the platform document-picker result on this Activity base class.")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != FILE_CHOOSER_REQUEST) return
+    private fun handleDocumentPickerResult(resultCode: Int, data: Intent?) {
         val selectedUris = if (resultCode == RESULT_OK && data != null) {
             val candidates = buildList {
                 data.clipData?.let { clip ->
@@ -277,10 +299,10 @@ class MainActivity : ComponentActivity() {
             NativeExamUrlPolicy.allowsMainFrameNavigation(rawUrl, allowedHosts.toTypedArray())
         } catch (_: RuntimeException) {
             // Fail closed through the existing Kotlin policy if JNI reports an error.
-            ExamUrlPolicy.allowsMainFrameNavigation(rawUrl, allowedHosts)
+            false
         } catch (_: UnsatisfiedLinkError) {
-            // A missing or mismatched native symbol must not break navigation policy.
-            ExamUrlPolicy.allowsMainFrameNavigation(rawUrl, allowedHosts)
+            // A loaded library with a missing symbol must fail closed.
+            false
         }
     }
 
@@ -358,6 +380,7 @@ class MainActivity : ComponentActivity() {
         if (::webView.isInitialized) {
             webView.stopLoading()
             webView.webChromeClient = null
+            webView.setDownloadListener(null)
             webView.webViewClient = WebViewClient()
             (webView.parent as? ViewGroup)?.removeView(webView)
             webView.destroy()
@@ -368,6 +391,5 @@ class MainActivity : ComponentActivity() {
     companion object {
         private const val PREFERENCES = "exambrodx_local_preferences"
         private const val ALLOWED_HOSTS_KEY = "allowed_exact_https_hosts"
-        private const val FILE_CHOOSER_REQUEST = 4102
     }
 }
