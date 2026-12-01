@@ -24,6 +24,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ProgressBar
@@ -495,6 +496,15 @@ class MainActivity : ComponentActivity() {
             minLines = 4
             setText("Option A\nOption B")
         }
+        val points = EditText(this).apply {
+            hint = "Points (1–100)"
+            inputType = InputType.TYPE_CLASS_NUMBER
+            setText("1")
+        }
+        val required = CheckBox(this).apply {
+            text = "Required question"
+            isChecked = true
+        }
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(8), dp(20), 0)
@@ -502,6 +512,8 @@ class MainActivity : ComponentActivity() {
             if (type == EdxQuestionType.SINGLE_CHOICE || type == EdxQuestionType.MULTIPLE_CHOICE) {
                 addView(options, matchWrap())
             }
+            addView(points, matchWrap())
+            addView(required, matchWrap())
         }
         val title = when (type) {
             EdxQuestionType.SINGLE_CHOICE -> "Add single-choice question"
@@ -533,11 +545,18 @@ class MainActivity : ComponentActivity() {
                     }
                     return@setPositiveButton
                 }
+                val pointValue = points.text.toString().toIntOrNull()?.takeIf { it in 1..100 }
+                if (pointValue == null) {
+                    statusValue = "Question points must be a whole number from 1 to 100."
+                    return@setPositiveButton
+                }
                 onSave(
                     EdxQuestion(
                         id = "q_${java.util.UUID.randomUUID().toString().replace("-", "")}",
                         prompt = prompt.text.toString().trim(),
                         type = type,
+                        required = required.isChecked,
+                        points = pointValue,
                         options = optionTexts.mapIndexed { index, text ->
                             EdxOption(
                                 id = if (type == EdxQuestionType.TRUE_FALSE) {
