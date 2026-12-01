@@ -236,7 +236,6 @@ mod tests {
     }
 }
 
-
 #[cfg(target_os = "android")]
 mod android_jni {
     use super::allows_main_frame_navigation;
