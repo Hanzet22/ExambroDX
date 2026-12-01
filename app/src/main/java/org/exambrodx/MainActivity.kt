@@ -27,6 +27,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ProgressBar
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import java.io.ByteArrayOutputStream
@@ -332,6 +333,15 @@ class MainActivity : ComponentActivity() {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
             minLines = 2
         }
+        val instructions = EditText(this).apply {
+            hint = "Exam instructions (optional)"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            minLines = 2
+        }
+        val durationMinutes = EditText(this).apply {
+            hint = "Time limit in minutes (optional, 1–1440)"
+            inputType = InputType.TYPE_CLASS_NUMBER
+        }
         val password = EditText(this).apply {
             hint = "Package password (12+ characters)"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
@@ -355,6 +365,8 @@ class MainActivity : ComponentActivity() {
             setPadding(dp(20), dp(8), dp(20), 0)
             addView(title, matchWrap())
             addView(description, matchWrap())
+            addView(instructions, matchWrap())
+            addView(durationMinutes, matchWrap())
             addView(addQuestionButton, matchWrap())
             addView(password, matchWrap())
             addView(confirmPassword, matchWrap())
@@ -362,7 +374,7 @@ class MainActivity : ComponentActivity() {
         AlertDialog.Builder(this)
             .setTitle("Create encrypted .edx")
             .setMessage("Add one or more single-choice questions. AES-256-GCM protects the complete package. The password is never saved.")
-            .setView(container)
+            .setView(ScrollView(this).apply { addView(container) })
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Create") { _, _ ->
                 val passwordChars = password.text.toString().toCharArray()
@@ -381,9 +393,22 @@ class MainActivity : ComponentActivity() {
                     passwordChars.fill('\u0000')
                     return@setPositiveButton
                 }
+                val durationText = durationMinutes.text.toString().trim()
+                val durationSeconds = if (durationText.isBlank()) {
+                    null
+                } else {
+                    durationText.toIntOrNull()?.takeIf { it in 1..1_440 }?.times(60)
+                }
+                if (durationText.isNotBlank() && durationSeconds == null) {
+                    statusValue = "Time limit must be a whole number from 1 to 1,440 minutes."
+                    passwordChars.fill('\\u0000')
+                    return@setPositiveButton
+                }
                 val exam = EdxExamDocument(
                     title = title.text.toString().trim(),
                     description = description.text.toString().trim(),
+                    instructions = instructions.text.toString().trim(),
+                    durationSeconds = durationSeconds,
                     questions = questions.toList()
                 )
                 val validation = runCatching { exam.validate(allowDraft = false) }
