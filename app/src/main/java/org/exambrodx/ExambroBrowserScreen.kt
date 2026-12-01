@@ -66,8 +66,10 @@ internal fun ExambroBrowserScreen(
     onUserAgentApply: (String) -> Unit,
     importedFileName: String,
     importedExamTitle: String,
+    importedQuestionCount: Int,
     onImportFile: () -> Unit,
     onCreateEdx: () -> Unit,
+    onStartExam: () -> Unit,
     onCreateShortcut: () -> Unit,
     onOpen: () -> Unit,
     onBack: () -> Unit,
@@ -113,7 +115,7 @@ internal fun ExambroBrowserScreen(
                     )
                     ExamTab.UA -> UserAgentPage(userAgent, onUserAgentApply)
                     ExamTab.CreateImport -> CreateImportPage(
-                        importedFileName, importedExamTitle, address, onImportFile, onCreateEdx, onCreateShortcut
+                        importedFileName, importedExamTitle, importedQuestionCount, address, onImportFile, onCreateEdx, onStartExam, onCreateShortcut
                     )
                     ExamTab.About -> AboutPage()
                 }
@@ -288,9 +290,11 @@ private fun UserAgentPage(current: String, onApply: (String) -> Unit) {
 private fun CreateImportPage(
     importedFileName: String,
     importedExamTitle: String,
+    importedQuestionCount: Int,
     address: String,
     onImportFile: () -> Unit,
     onCreateEdx: () -> Unit,
+    onStartExam: () -> Unit,
     onCreateShortcut: () -> Unit
 ) {
     Column(
@@ -305,12 +309,18 @@ private fun CreateImportPage(
                 Text("Import an .edx package using Android's document picker. The package password is verified locally; no account or cloud service is used.")
                 Text("Selected: $importedFileName", style = MaterialTheme.typography.bodySmall)
                 Text("Unlocked exam: $importedExamTitle", style = MaterialTheme.typography.bodySmall)
+                Text("Question count: $importedQuestionCount", style = MaterialTheme.typography.bodySmall)
                 Button(onClick = onImportFile, modifier = Modifier.fillMaxWidth()) {
                     Text("Import .edx package")
                 }
                 Button(onClick = onCreateEdx, modifier = Modifier.fillMaxWidth()) {
                     Text("Create encrypted .edx package")
                 }
+                Button(
+                    onClick = onStartExam,
+                    enabled = importedQuestionCount > 0,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Start exam session") }
             }
         }
         Card(Modifier.fillMaxWidth()) {
@@ -325,7 +335,7 @@ private fun CreateImportPage(
             }
         }
         Text(
-            "EDX v1 currently creates and validates an encrypted manifest package. Import authentication does not yet launch exam questions or render attached exam content.",
+            "Exam questions are stored in the encrypted package and rendered locally. Answers remain in the active session memory; this standalone build does not upload results or calculate scores without an answer key.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
