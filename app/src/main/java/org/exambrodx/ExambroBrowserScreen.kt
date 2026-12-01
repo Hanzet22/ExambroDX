@@ -78,6 +78,7 @@ internal fun ExambroBrowserScreen(
     onStop: () -> Unit,
     onAllowedHosts: () -> Unit,
     onClearWebsiteData: () -> Unit,
+    showFlutterTools: Boolean,
     onOpenFlutterTools: () -> Unit
 ) {
     MaterialTheme {
@@ -111,7 +112,7 @@ internal fun ExambroBrowserScreen(
                         onOpen, onBack, onForward, onReload, onStop
                     )
                     ExamTab.Setting -> SettingsPage(
-                        status, onAllowedHosts, onClearWebsiteData, onOpenFlutterTools
+                        status, onAllowedHosts, onClearWebsiteData, showFlutterTools, onOpenFlutterTools
                     )
                     ExamTab.UA -> UserAgentPage(userAgent, onUserAgentApply)
                     ExamTab.CreateImport -> CreateImportPage(
@@ -210,6 +211,7 @@ private fun SettingsPage(
     status: String,
     onAllowedHosts: () -> Unit,
     onClearWebsiteData: () -> Unit,
+    showFlutterTools: Boolean,
     onOpenFlutterTools: () -> Unit
 ) {
     Column(
