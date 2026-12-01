@@ -118,7 +118,9 @@ class EdxPackageCodecTest {
                     id = "multiple",
                     prompt = "Choose all that apply.",
                     type = EdxQuestionType.MULTIPLE_CHOICE,
-                    options = listOf(EdxOption("a", "A"), EdxOption("b", "B"), EdxOption("c", "C"))
+                    options = listOf(EdxOption("a", "A"), EdxOption("b", "B"), EdxOption("c", "C")),
+                    required = false,
+                    points = 7
                 ),
                 EdxQuestion(
                     id = "boolean",
