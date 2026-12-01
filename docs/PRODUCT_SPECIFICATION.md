@@ -52,7 +52,7 @@ Implemented in the current development branch: native browser shell, URL input a
 - Back, forward, reload, and stop controls.
 - Loading progress and network-error presentation.
 - Android lifecycle handling, orientation/window-size continuity, and WebView renderer recovery.
-- Native fullscreen presentation.
+- Native fullscreen presentation and WebView page-requested fullscreen custom-view handling with an Android Back exit path.
 - Local preferences for user-selected settings.
 - Clear browsing data / cache action.
 - Safe handling of unsupported schemes and external intents.

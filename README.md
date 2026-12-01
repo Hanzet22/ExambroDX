@@ -33,28 +33,27 @@ ExambroDX is an open-source Android application intended to provide a focused br
 
 ## Current implementation
 
-- Native Android Activity with URL entry and browser navigation controls.
-- Android System WebView configured with safer defaults.
-- HTTPS-only top-level navigation policy with exact-host allowlisting.
-- Local allowlist management; no ExambroDX account or server is required.
-- System document picker for user-selected attachments; camera/microphone WebView permissions denied by default.
+- Native Android Activity with URL entry, Back/Forward/Reload/Stop, loading progress, and readable status messages.
+- Android System WebView configured with HTTPS-only exact-host top-level navigation, Safe Browsing, blocked cleartext traffic, disabled local-file/content access, and no JavaScript-to-native bridge.
+- Rust-first navigation policy through JNI, with Kotlin fallback when the native library is unavailable; initial URL loads are cross-checked against the Rust parser when JNI is present.
+- Local exact-host allowlist management and confirmation-gated WebView data clearing.
+- System light/dark themes, edge-to-edge system/IME insets, orientation continuity, and renderer recovery.
+- Native fullscreen presentation plus WebView page-requested fullscreen custom views with Android Back-to-exit.
+- User-confirmed Android screen pinning with an explicit explanation of personal-device limitations.
+- Read-only single/multiple attachment selection through the Android system document picker; returned content URIs require an app read grant.
+- Camera, microphone, and geolocation requests denied by default.
 - Downloads visibly blocked until redirect-safe handling is implemented.
-- Initial unit tests for URL parsing and allowlist decisions.
+- Privacy notice, terms of use, security policy, and implementation/research documentation.
 
-The allowlist currently applies to top-level navigation. It is not a complete browser sandbox, and external pages can still load their own subresources inside WebView.
+## Remaining development work
 
-## Planned capabilities
-
-- Native fullscreen presentation and orientation handling.
-- Optional screen-pinning guidance and supported managed-device lock-task integration.
-- Improved navigation policy and user-visible trust controls.
-- Exam-compatible JavaScript and carefully scoped web permissions.
-- File selection for exam attachments when the site requests it.
-- Explicit download handling, with downloads disabled or restricted by policy.
-- Local cache and browsing-data controls.
-- Accessibility-aware native controls and readable error states.
-
-Security features are platform-dependent. Screen pinning is user-controlled; stronger lock-task enforcement requires an appropriately provisioned device-owner / device-policy controller. Screenshot protection is best-effort and does not make a device tamper-proof.
+- Physical-device validation on supported Android 12+ arm64 devices, including WebView-provider compatibility and file-upload behavior.
+- Accessibility review with TalkBack, Switch Access, large text, external keyboard/D-pad, and landscape layouts.
+- Optional local QR-code URL import, without account binding or camera permission unless separately justified.
+- Redirect-aware downloads only if a concrete exam workflow requires them; keep downloads disabled until every redirect hop can be validated.
+- Managed-device Lock Task Mode only for authorized device-owner / DPC deployments.
+- Screenshot protection only as a documented best-effort platform feature, never as an anti-cheat guarantee.
+- Dependency/license review and signed release packaging after device validation.
 
 ## Repository layout
 
