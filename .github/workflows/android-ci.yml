@@ -1,5 +1,10 @@
 name: Android CI
 
+# Keep GitHub Actions step and runner diagnostics enabled for every run.
+env:
+  ACTIONS_STEP_DEBUG: 'true'
+  ACTIONS_RUNNER_DEBUG: 'true'
+
 on:
   push:
     branches:
