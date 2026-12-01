@@ -318,12 +318,17 @@ class MainActivity : ComponentActivity() {
             hint = "Package password (12+ characters)"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
         }
+        val confirmPassword = EditText(this).apply {
+            hint = "Confirm package password"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(8), dp(20), 0)
             addView(title, matchWrap())
             addView(description, matchWrap())
             addView(password, matchWrap())
+            addView(confirmPassword, matchWrap())
         }
         AlertDialog.Builder(this)
             .setTitle("Create encrypted .edx")
@@ -334,6 +339,14 @@ class MainActivity : ComponentActivity() {
                 val titleValue = title.text.toString()
                 val descriptionValue = description.text.toString()
                 val passwordChars = password.text.toString().toCharArray()
+                val confirmationChars = confirmPassword.text.toString().toCharArray()
+                if (!passwordChars.contentEquals(confirmationChars)) {
+                    statusValue = "Password confirmation does not match."
+                    passwordChars.fill('\u0000')
+                    confirmationChars.fill('\u0000')
+                    return@setPositiveButton
+                }
+                confirmationChars.fill('\u0000')
                 if (passwordChars.size < 12) {
                     statusValue = "Use a package password with at least 12 characters."
                     passwordChars.fill('\u0000')
