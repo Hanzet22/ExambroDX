@@ -49,6 +49,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var browserBackCallback: OnBackPressedCallback
     private lateinit var fullscreenButton: Button
     private var fullscreenEnabled = false
+    private var mainFrameLoadError: String? = null
     private lateinit var documentPickerLauncher: ActivityResultLauncher<Intent>
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -168,6 +169,7 @@ class MainActivity : ComponentActivity() {
             }
 
             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                mainFrameLoadError = null
                 statusText.text = "Connecting to secure examination website…"
             }
 
@@ -177,7 +179,8 @@ class MainActivity : ComponentActivity() {
                 error: WebResourceError
             ) {
                 if (!request.isForMainFrame) return
-                statusText.text = "Page could not load. Check the connection and retry."
+                mainFrameLoadError = "Page could not load. Check the connection and retry."
+                statusText.text = mainFrameLoadError
             }
 
             override fun onReceivedHttpError(
@@ -186,7 +189,8 @@ class MainActivity : ComponentActivity() {
                 errorResponse: android.webkit.WebResourceResponse
             ) {
                 if (request.isForMainFrame && errorResponse.statusCode >= 400) {
-                    statusText.text = "The website returned HTTP " + errorResponse.statusCode + "."
+                    mainFrameLoadError = "The website returned HTTP " + errorResponse.statusCode + "."
+                    statusText.text = mainFrameLoadError
                 }
             }
 
@@ -196,11 +200,13 @@ class MainActivity : ComponentActivity() {
                 error: android.net.http.SslError
             ) {
                 handler.cancel()
-                statusText.text = "Secure connection failed. Navigation was cancelled."
+                mainFrameLoadError = "Secure connection failed. Navigation was cancelled."
+                statusText.text = mainFrameLoadError
             }
 
             override fun onPageFinished(view: WebView, url: String) {
-                statusText.text = "Page loaded. Exam website is hosted externally."
+                statusText.text = mainFrameLoadError
+                    ?: "Page loaded. Exam website is hosted externally."
                 browserBackCallback.isEnabled = view.canGoBack()
             }
 
@@ -211,7 +217,8 @@ class MainActivity : ComponentActivity() {
                 callback: SafeBrowsingResponse
             ) {
                 callback.backToSafety(true)
-                statusText.text = "Unsafe destination blocked by Safe Browsing."
+                mainFrameLoadError = "Unsafe destination blocked by Safe Browsing."
+                statusText.text = mainFrameLoadError
             }
         }
         webView.setDownloadListener { _, _, _, _, _ ->

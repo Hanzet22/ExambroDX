@@ -43,7 +43,7 @@ class ExamUrlPolicyTest {
         assertNull(ExamUrlPolicy.parseInitialUrl("https://exam.example\\\\@attacker.test/"))
         assertNull(ExamUrlPolicy.parseInitialUrl("https://user@exam.example/"))
         assertNull(ExamUrlPolicy.parseInitialUrl("https://exam.example:444/"))
-        assertNull(ExamUrlPolicy.parseInitialUrl("https://%65xamplе.example/"))
+        assertNull(ExamUrlPolicy.parseInitialUrl("https://%65xample.example/"))
         assertNull(ExamUrlPolicy.parseAllowedHost("exam..example"))
         assertNull(ExamUrlPolicy.parseAllowedHost("exam.example."))
         assertNull(ExamUrlPolicy.parseAllowedHost("exam_example.test"))
