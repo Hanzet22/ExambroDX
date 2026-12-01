@@ -39,13 +39,16 @@ Version 1 currently contains:
 - `manifest.json`: format identifier, version, title, description, encryption label, and creation timestamp.
 - `exam/questions.json`: UTF-8 JSON document containing exam metadata and the ordered question list.
 
-The full ZIP is encrypted before it is written to the .edx file. The importer decrypts in memory, validates the manifest, rejects unsafe archive paths and duplicate manifests, and enforces package and expanded-entry size limits. It does not extract arbitrary archive paths to shared storage.
+The full ZIP is encrypted before it is written to the .edx file. The importer decrypts in memory, validates the manifest with a strict JSON parser, authenticates the fixed header as GCM AAD, rejects unsafe paths, directory entries, duplicate entries, and unknown entry names, and enforces package and expanded-entry size limits. Both required entries must be present. It does not extract archive paths to shared storage.
 
 ## 5. Current application behavior
 
 - Create: creates an encrypted v1 manifest package and saves it through Android's Storage Access Framework.
 - Import: selects a `.edx` file, requests its password, authenticates the GCM tag, and validates the manifest.
-- The current authoring UI creates single-choice questions and supports multiple questions per package. The schema also defines multiple-choice, true/false, and short-answer question types for compatible authoring tools. The native importer authenticates the encrypted archive, validates the question schema, and can launch a local exam session. The current session records responses in memory only; it does not upload results, persist submissions across process death, or calculate a score because v1 packages do not carry an answer key.
+- The native authoring UI supports single-choice, multiple-choice, true/false, and short-answer questions, with multiple questions per package. Choice questions accept 2–10 options; true/false uses two fixed options; short-answer has no options.
+- Import authenticates and decrypts the package locally, validates the manifest and question document, and rejects packages that contain no startable questions.
+- The native exam session records responses in memory only. It does not upload results, persist submissions across process death, or calculate a score because v1 packages do not carry an answer key.
+- The authoring and import flows use Android's Storage Access Framework. Passwords are requested per operation and are not stored by the app.
 
 ## 6. Security boundaries
 
@@ -57,4 +60,4 @@ Implementations must preserve the exact header layout, AAD bytes, KDF parameters
 
 ## Question document schema
 
-`exam/questions.json` is serialized using UTF-8 JSON. Its top-level fields are `title`, `description`, `instructions`, optional `durationSeconds`, and `questions`. Each question has a unique `id`, `prompt`, `type`, `options`, `required`, and `points`. Question types are `SINGLE_CHOICE`, `MULTIPLE_CHOICE`, `TRUE_FALSE`, and `SHORT_ANSWER`. Choice questions require 2–10 unique options. Short-answer questions must not contain options. The validator limits packages to 100 questions, prompt text to 4,000 characters, option text to 500 characters, and points to 1–100. The v1 importer accepts older v1 packages without `exam/questions.json` as empty drafts; they cannot start a session.
+`exam/questions.json` is serialized using UTF-8 JSON. Its top-level fields are `title`, `description`, `instructions`, optional `durationSeconds`, and `questions`. Each question has a unique `id`, `prompt`, `type`, `options`, `required`, and `points`. Question types are `SINGLE_CHOICE`, `MULTIPLE_CHOICE`, `TRUE_FALSE`, and `SHORT_ANSWER`. Choice questions require 2–10 unique options. Short-answer questions must not contain options. The validator limits packages to 100 questions, prompt text to 4,000 characters, option text to 500 characters, and points to 1–100. A v1 package must contain exactly the supported `manifest.json` and `exam/questions.json` entries. Missing or unknown entries are rejected.
