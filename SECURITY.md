@@ -15,8 +15,9 @@ Include the affected version or commit, Android version, device/ABI, reproductio
 - No ExambroDX server, account database, or cloud telemetry.
 - HTTPS-first navigation; cleartext traffic is not enabled by default.
 - No JavaScript bridge exposed to arbitrary exam pages.
-- Web permissions are denied by default and granted only for a user-approved, necessary capability.
-- File chooser and download handling are explicit and policy-controlled.
+- Web permissions are denied by default; camera/microphone requests are not granted.
+- Downloads are blocked until redirect-aware exact-host validation is implemented.
+- File chooser handling is explicit and uses the system document picker; download handling remains disabled by policy until safe redirect validation exists.
 - Local browsing data can be cleared by the user.
 - Security controls must use documented Android APIs and must not claim to make a device tamper-proof.
 
