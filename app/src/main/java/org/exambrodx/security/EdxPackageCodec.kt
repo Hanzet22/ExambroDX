@@ -44,7 +44,8 @@ object EdxPackageCodec {
     fun create(exam: EdxExamDocument, password: CharArray): ByteArray {
         require(password.size >= 12) { "Password must contain at least 12 characters." }
         exam.validate()
-        val safeTitle = exam.title.trim()
+        val normalizedExam = exam.copy(title = exam.title.trim(), description = exam.description.trim())
+        val safeTitle = normalizedExam.title
         val manifest = """{"format":"edx","version":1,"title":"${jsonEscape(safeTitle)}","description":"${jsonEscape(exam.description.trim())}","encryption":"AES-256-GCM","createdAt":"${java.time.Instant.now()}"}"""
         val plainZip = ByteArrayOutputStream().use { output ->
             ZipOutputStream(output).use { zip ->
@@ -52,7 +53,7 @@ object EdxPackageCodec {
                 zip.write(manifest.toByteArray(StandardCharsets.UTF_8))
                 zip.closeEntry()
                 zip.putNextEntry(ZipEntry("exam/questions.json"))
-                zip.write(exam.toJson().toByteArray(StandardCharsets.UTF_8))
+                zip.write(normalizedExam.toJson().toByteArray(StandardCharsets.UTF_8))
                 zip.closeEntry()
             }
             output.toByteArray()
