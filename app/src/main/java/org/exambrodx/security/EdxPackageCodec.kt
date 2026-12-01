@@ -119,10 +119,12 @@ object EdxPackageCodec {
                         name.split("/").none { it == ".." || it.isEmpty() }) {
                         "Package contains an unsafe entry path."
                     }
-                    if (!entry.isDirectory) {
-                        val content = readBounded(zip, MAX_ENTRY_BYTES)
+                    val content = readBounded(zip, MAX_ENTRY_BYTES)
+                    try {
                         totalEntryBytes += content.size
-                        require(totalEntryBytes <= 8 * 1024 * 1024) { "Package expands beyond the total content limit." }
+                        require(totalEntryBytes <= 8 * 1024 * 1024) {
+                            "Package expands beyond the total content limit."
+                        }
                         when (name) {
                             "manifest.json" -> {
                                 require(manifest == null) { "Package contains duplicate manifests." }
@@ -134,6 +136,7 @@ object EdxPackageCodec {
                             }
                             else -> throw IllegalArgumentException("Package contains an unsupported entry: $name")
                         }
+                    } finally {
                         content.fill(0)
                     }
                     zip.closeEntry()
