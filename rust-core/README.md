@@ -26,6 +26,6 @@ cargo fmt --manifest-path rust-core/Cargo.toml -- --check
 
 ## Android boundary
 
-Target triple: `aarch64-linux-android` (`arm64-v8a`). The Android adapter exposes only the URL and hostname list through a narrow JNI method. Kotlin remains the fail-closed fallback if the shared library is missing or the JNI call fails. Build the arm64 library from the repository root with `cargo ndk -t arm64-v8a -p 31 -o app/src/main/jniLibs build --manifest-path rust-core/Cargo.toml --release`. The Android CI cross-compiles this library before assembling the APK; runtime behavior still requires physical-device testing.
+Target triple: `aarch64-linux-android` (`arm64-v8a`). The Android adapter exposes only the URL and hostname list through a narrow JNI method. Kotlin remains the fail-closed fallback if the shared library is missing or the JNI call fails. Build the arm64 library from the repository root with `CARGO_NDK_PLATFORM=31 cargo ndk -t arm64-v8a -o app/src/main/jniLibs build --manifest-path rust-core/Cargo.toml --release`. The Android CI cross-compiles this library before assembling the APK; runtime behavior still requires physical-device testing.
 
 The Rust module must not receive credentials, exam answers, cookies, page text, or file contents. No HTTP server or background service is part of this crate.
