@@ -29,6 +29,8 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.activity.OnBackPressedCallback
 import org.exambrodx.platform.WebViewSettingsAdapter
 import org.exambrodx.security.ExamOrigin
@@ -129,7 +131,7 @@ class MainActivity : ComponentActivity() {
         webView.webChromeClient = object : WebChromeClient() {
             override fun onProgressChanged(view: WebView, newProgress: Int) {
                 progressValue = newProgress
-                    if (newProgress in 1..99) statusValue = "Loading: " + newProgress + "%"
+
             }
 
             override fun onShowFileChooser(
@@ -227,10 +229,8 @@ class MainActivity : ComponentActivity() {
         val parsed = ExamUrlPolicy.parseInitialUrl(rawAddress)
         if (parsed == null) {
             statusValue = "Invalid address. Use a valid HTTPS URL on the default port."
-            addressBar.error = "HTTPS URL required"
             return
         }
-        addressBar.error = null
         examOrigin = parsed.second
         val saved = getSharedPreferences(PREFERENCES, MODE_PRIVATE)
             .getStringSet(ALLOWED_HOSTS_KEY, emptySet()).orEmpty()
