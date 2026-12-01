@@ -32,6 +32,21 @@ class EdxExamDocumentTest {
     }
 
     @Test(expected = IllegalArgumentException::class)
+    fun rejectsMalformedTrueFalseOptions() {
+        val question = EdxQuestion(
+            id = "tf",
+            prompt = "Is this a test?",
+            type = EdxQuestionType.TRUE_FALSE,
+            options = listOf(
+                EdxOption("true", "True"),
+                EdxOption("false", "False"),
+                EdxOption("maybe", "Maybe")
+            )
+        )
+        EdxExamDocument(title = "Test", questions = listOf(question)).validate(allowDraft = false)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
     fun rejectsDurationOutsideSupportedRange() {
         EdxExamDocument(title = "Timed", durationSeconds = 30).validate()
     }
