@@ -1,10 +1,8 @@
 package org.exambrodx
 
 import android.util.Log
-import androidx.lifecycle.lifecycleScope
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
-import kotlinx.coroutines.launch
 
 class FlutterToolsActivity : FlutterActivity() {
     private var flutterApi: ExambroFlutterApi? = null
@@ -25,12 +23,8 @@ class FlutterToolsActivity : FlutterActivity() {
 
     override fun onPostResume() {
         super.onPostResume()
-        val api = flutterApi ?: return
-        val snapshot = ExamBridgeSnapshot.read().toPigeonSnapshot()
-        lifecycleScope.launch {
-            try {
-                api.nativeReady(snapshot)
-            } catch (error: Exception) {
+        flutterApi?.nativeReady(ExamBridgeSnapshot.read().toPigeonSnapshot()) { result ->
+            result.onFailure { error ->
                 Log.w(TAG, "Unable to deliver the native snapshot to Flutter.", error)
             }
         }
