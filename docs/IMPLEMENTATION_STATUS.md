@@ -11,7 +11,8 @@ This document tracks the working branch without treating CI completion as produc
 - Android NDK cross-build configuration for `arm64-v8a`.
 - Back, forward, reload, Stop, visual loading progress, and TalkBack-readable browser status announcements.
 - Native fullscreen presentation with transient system-bar recovery and WebView page-requested custom fullscreen views, Back-to-exit, and system-bar restoration.
-- User-confirmed Android screen-pinning request with a documented exit path and managed-device limitations.
+- User-confirmed Android screen-pinning request with a documented exit path, plus automatic detection of administrator-allowlisted managed Lock Task Mode.
+- Optional, locally persisted Android `FLAG_SECURE` screen-capture protection with explicit confirmation and documented limitations.
 - System light/dark resource themes with matching status/navigation icon contrast.
 - Edge-to-edge system-bar, display-cutout, and IME inset handling; orientation/window-size changes preserve the active WebView instance.
 - TLS errors cancelled and Safe Browsing warnings returned to safety.
