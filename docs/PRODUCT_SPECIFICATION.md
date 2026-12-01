@@ -60,11 +60,11 @@ The initial release must not require an ExambroDX account, QR-code account bindi
 
 - JavaScript enabled for normal exam-site compatibility.
 - File selection through Android's document picker when requested by the page and allowed by policy.
-- Explicit download listener and user-visible download policy.
+- Explicit download listener and user-visible download policy; current behavior blocks downloads until every redirect hop can be validated against the exact-host policy.
 - Orientation support.
 - Configurable allowed-host list stored locally.
 - Optional QR code URL import, processed locally.
-- Clear permission prompts for camera or microphone only when a legitimate exam workflow requires them.
+- Camera and microphone requests are denied by default; a future grant flow must verify origin, native consent, and Android runtime permission.
 
 ### P2 — Focus and device controls
 
