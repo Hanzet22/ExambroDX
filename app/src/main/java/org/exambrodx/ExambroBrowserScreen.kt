@@ -41,7 +41,8 @@ internal fun ExambroBrowserScreen(
     onForward: () -> Unit,
     onReload: () -> Unit,
     onAllowedHosts: () -> Unit,
-    onClearWebsiteData: () -> Unit
+    onClearWebsiteData: () -> Unit,
+    onOpenFlutterTools: () -> Unit
 ) {
     MaterialTheme {
         Surface(
@@ -139,6 +140,12 @@ internal fun ExambroBrowserScreen(
                 ) {
                     TextButton(onClick = onAllowedHosts) { Text("Allowed hosts") }
                     TextButton(onClick = onClearWebsiteData) { Text("Clear website data") }
+                }
+                Button(
+                    onClick = onOpenFlutterTools,
+                    modifier = Modifier.fillMaxWidth().height(48.dp)
+                ) {
+                    Text("Open Flutter diagnostics")
                 }
             }
         }
