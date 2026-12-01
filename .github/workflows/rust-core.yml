@@ -37,7 +37,7 @@ jobs:
         run: cargo fmt --manifest-path rust-core/Cargo.toml -- --check
 
       - name: Run unit tests
-        run: cargo test --manifest-path rust-core/Cargo.toml --locked
+        run: cargo test --manifest-path rust-core/Cargo.toml
 
       - name: Run clippy
         run: cargo clippy --manifest-path rust-core/Cargo.toml --all-targets --locked -- -D warnings
