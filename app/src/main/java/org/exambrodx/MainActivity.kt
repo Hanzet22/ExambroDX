@@ -93,6 +93,8 @@ class MainActivity : ComponentActivity() {
         if (uri == null) {
             statusValue = ".edx import cancelled."
         } else {
+            importedExam = null
+            importedExamTitleValue = "No package unlocked"
             runCatching {
                 contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
