@@ -51,7 +51,7 @@ Implemented in the current development branch: native browser shell, URL input a
 - HTTPS-first navigation policy.
 - Back, forward, reload, and stop controls.
 - Loading progress and network-error presentation.
-- Android lifecycle handling and state restoration where safe.
+- Android lifecycle handling, orientation/window-size continuity, and WebView renderer recovery.
 - Native fullscreen presentation.
 - Local preferences for user-selected settings.
 - Clear browsing data / cache action.
