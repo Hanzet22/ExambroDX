@@ -45,7 +45,7 @@ The full ZIP is encrypted before it is written to the .edx file. The importer de
 
 - Create: creates an encrypted v1 manifest package and saves it through Android's Storage Access Framework.
 - Import: selects a `.edx` file, requests its password, authenticates the GCM tag, and validates the manifest.
-- The current v1 authoring flow creates a package skeleton only. It does not yet author question banks, attach arbitrary resources, render questions, or start an exam session. A successful import therefore means the package is authenticated and structurally accepted, not that a full exam is ready to launch.
+- The current authoring UI creates single-choice questions and supports multiple questions per package. The schema also defines multiple-choice, true/false, and short-answer question types for compatible authoring tools. The native importer authenticates the encrypted archive, validates the question schema, and can launch a local exam session. The current session records responses in memory only; it does not upload results, persist submissions across process death, or calculate a score because v1 packages do not carry an answer key.
 
 ## 6. Security boundaries
 
