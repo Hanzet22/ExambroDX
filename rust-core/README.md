@@ -1,27 +1,31 @@
 # Rust core
 
-This directory will contain the Rust library for platform-independent logic.
+The Rust crate owns deterministic URL policy and builds as
+`libexambrodx_policy.so` for Android `aarch64-linux-android` / `arm64-v8a`.
 
-Initial candidates:
-- URL normalization and validation.
-- Local allowlist / navigation policy.
-- Configuration parsing and validation.
+## Responsibilities
+- Parse HTTPS URLs with the standards-aware `url` crate.
+- Normalize hostnames and validate bare allowlist entries.
+- Apply exact-host matching for top-level navigation.
+- Reject credentials, unsupported schemes, non-default ports, and malformed hosts.
 
-Target: Android aarch64 (arm64-v8a), exposed through a narrow JNI or C ABI.
+The JNI boundary accepts only a URL and newline-delimited hostnames. It does not
+receive exam credentials, answers, cookies, page text, or file contents.
 
-No Rust HTTP server is planned.
+## Android integration
+- Kotlin facade: `org.exambrodx.security.RustUrlPolicy`.
+- JNI symbol: `Java_org_exambrodx_security_RustUrlPolicy_nativeAllowsMainFrameNavigation`.
+- ABI: `arm64-v8a`.
+- Gradle packages the library from `app/src/main/jniLibs/arm64-v8a`.
+- Kotlin falls back to `ExamUrlPolicy` if native loading fails.
 
+This crate is not a DNS resolver. It must never create DNS sockets, configure DNS,
+or bypass Android Private DNS. Hostname resolution remains owned by Android.
 
-## First module: URL policy
-
-The Rust core is the intended owner of deterministic, platform-independent policy logic shared by Android integration tests and native callers.
-
-Planned API:
-- Parse an HTTPS URL into a normalized host and effective port.
-- Validate a hostname-only allowlist entry.
-- Decide whether top-level navigation is allowed by exact host match.
-- Reject userinfo, unsupported schemes, non-default ports, and malformed hostnames.
-
-Use a standards-aware URL parser. Do not implement URL parsing with string splitting or substring matching. Do not accept credentials, answer data, page text, cookies, or file contents as inputs.
-
-Target triple: \`aarch64-linux-android\` (\`arm64-v8a\`). JNI integration will follow only after a reproducible NDK build and Kotlin fallback behavior are validated. Kotlin's tested policy remains the active runtime implementation until then.
+## Build
+```sh
+cargo test --manifest-path rust-core/Cargo.toml
+cargo install cargo-ndk --locked
+cargo ndk -t arm64-v8a -o app/src/main/jniLibs build --release --manifest-path rust-core/Cargo.toml
+gradle :app:assembleDebug
+```

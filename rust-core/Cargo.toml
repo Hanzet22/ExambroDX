@@ -1,0 +1,13 @@
+[package]
+name = "exambrodx-policy"
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-only"
+description = "Platform-independent URL and exact-host policy for ExambroDX"
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[dependencies]
+jni = "=0.21.1"
+url = "=2.5.7"

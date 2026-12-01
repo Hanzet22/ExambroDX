@@ -107,6 +107,15 @@ Automated scanners are useful, but they do not replace manual assistive-technolo
 - Do not claim that an ordinary app can universally prevent leaving the app on an unmanaged personal device.
 - Preserve an accessible, documented exit and recovery path. Do not trap users who rely on assistive technology.
 
+### Environment signals and screen capture
+
+- Enable FLAG_SECURE only while an exam session is active, then clear it after the local website-data cleanup completes.
+- Android 14 screenshot detection is not used with FLAG_SECURE because the screenshot callback is not invoked for secure windows.
+- On Android 15+, use DETECT_SCREEN_RECORDING and WindowManager.addScreenRecordingCallback as a best-effort visibility signal. It reports whether this app is visible in a system screen recording; it does not identify the recording app or prove that capture is absent.
+- Display ActivityManager.lockTaskModeState as a read-only distinction between standard mode, user-controlled screen pinning, and managed Lock Task Mode.
+- Do not enumerate installed apps, accessibility services, or background app usage. Do not use root/emulator heuristics as an exam pass/fail rule.
+- Keep these signals local and transient. Do not persist exam activity telemetry.
+
 ## 7. Scholarly evidence
 
 The following studies support making accessibility a planned engineering and testing activity rather than a late visual polish step:
@@ -131,6 +140,9 @@ These papers inform design priorities; they do not establish medical claims or p
 - [WebChromeClient / file chooser](https://developer.android.com/reference/android/webkit/WebChromeClient)
 - [Storage Access Framework](https://developer.android.com/training/data-storage/shared/documents-files)
 - [Lock Task Mode](https://developer.android.com/work/dpc/dedicated-devices/lock-task-mode)
+- [Android 14 screenshot detection](https://developer.android.com/about/versions/14/features/screenshot-detection)
+- [Android secure sensitive activities](https://developer.android.com/security/fraud-prevention/activities)
+- [Android 15 screen recording detection](https://developer.android.com/about/versions/15/features)
 
 ### W3C
 - [WCAG 2.2 Recommendation](https://www.w3.org/TR/WCAG22/)

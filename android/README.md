@@ -1,34 +1,28 @@
 # ExambroDX Android application
 
-The native Android Gradle project is rooted at this repository.
-
 ## Current baseline
-
 - Kotlin native Activity and browser lifecycle.
-- Java `WebViewSettingsAdapter` centralizes hardened Android WebView settings.
-- Android System WebView as the external exam-page renderer.
+- Java WebView settings adapter and Android System WebView.
 - minSdk 31 (Android 12), compile/target SDK 36.
-- HTTPS-only navigation on the default port.
-- Exact-host allowlist, editable locally through the Allowed hosts dialog.
+- HTTPS-only top-level navigation on the default port.
+- Exact-host allowlist, stored locally.
 - Safe Browsing enabled, TLS errors cancelled, mixed content disabled.
 - Local file/content access disabled; no JavaScript-to-native bridge.
-- Native URL bar, Open, Back, Forward, Reload, loading/status indicators.
+- Read-only Private DNS status from Android `LinkProperties`.
+- All hostname resolution remains delegated to Android's system resolver.
+- Rust URL policy is exposed through a narrow JNI facade with Kotlin fallback.
+- ARM64 shared library is packaged from `app/src/main/jniLibs/arm64-v8a`.
 
 ## Build
-
-Use JDK 17 and Gradle 8.13 or a compatible Gradle 8.x distribution:
-
+Use JDK 17, Gradle 8.13, Android SDK 36, NDK 28.2.13676358, Rust stable,
+and cargo-ndk:
 ```sh
-gradle :app:testDebugUnitTest
-gradle :app:assembleDebug
+cargo test --manifest-path rust-core/Cargo.toml
+cargo install cargo-ndk --locked
+cargo ndk -t arm64-v8a -o app/src/main/jniLibs build --release --manifest-path rust-core/Cargo.toml
+gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
 ```
 
-The resulting debug APK is under `app/build/outputs/apk/debug/`.
-
-## Important limitations
-
-This is an early implementation baseline, not a finished exam browser. Additional exact hostnames must be entered by the user or organizer; wildcard hosts are intentionally unsupported. Only top-level navigation is checked by this policy. Subresource requests are still handled by WebView and the remote site.
-
-Managed Lock Task Mode requires authorized device-owner/DPC provisioning. Screen pinning and fullscreen are not equivalent to managed kiosk security.
-
-Rust, C++, and Go modules are not yet linked to the Android app. Their integration remains gated by a concrete need and a tested narrow interface.
+Only top-level navigation is checked. Subresources remain handled by WebView and
+the remote site. Managed Lock Task Mode requires authorized device-owner/DPC
+provisioning; fullscreen and screen pinning are not equivalent to kiosk security.
