@@ -57,9 +57,10 @@ jobs:
         run: cargo install cargo-ndk --locked
 
       - name: Build Rust JNI library for arm64-v8a
+        working-directory: rust-core
         env:
           CARGO_NDK_PLATFORM: '31'
-        run: cargo ndk -t arm64-v8a -o app/src/main/jniLibs build --manifest-path rust-core/Cargo.toml --release
+        run: cargo ndk -t arm64-v8a -p 31 -o ../app/src/main/jniLibs build --release
 
       - name: Show toolchain
         run: |
