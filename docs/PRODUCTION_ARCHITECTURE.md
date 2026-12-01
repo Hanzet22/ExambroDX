@@ -74,7 +74,19 @@ Flutter must not become a second authority for security-sensitive state. The nat
 8. Add Playwright web E2E tests and native Espresso/UI Automator coverage.
 9. Evaluate Rust/JNI and ARM64 assembly only for measured native requirements.
 
-## 7. Non-goals
+
+## 8. Integration constraints
+
+- Flutter Add-to-App is integrated as a module in the existing Kotlin host; it is not a second application.
+- Prefer FlutterActivity/FlutterFragment for full Flutter-owned screens when navigation allows. Embedding FlutterView directly inside Compose is an advanced integration and requires explicit host lifecycle, attach/detach, focus, back, keyboard, and plugin handling.
+- Never create FlutterEngine instances during Compose recomposition. Use an application-owned engine lifecycle manager and explicit memory-retention policy.
+- Prefer Pigeon-generated typed APIs for structured Kotlin↔Dart communication. MethodChannel and EventChannel are used only with stable contracts, explicit error handling, and managed stream cancellation.
+- Kotlin remains the single authority for security-sensitive state and validates all Flutter-originated messages.
+- Do not assume Android API 31 guarantees a fixed set of WebAssembly proposals or features in the installed WebView provider. Probe the actual features required by exam pages and test representative modules on real provider versions.
+- Jetpack JavaScriptEngine is a separate API and must not be conflated with the interactive Android System WebView used by ExambroDX.
+- Accessibility is evaluated across Compose, Flutter, Android Views, and loaded WebView content. Automated checks do not replace TalkBack, Switch Access, keyboard, and on-device manual testing.
+
+## 9. Non-goals
 
 - No server, cloud account, or mandatory authentication.
 - No Crosswalk runtime.
