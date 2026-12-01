@@ -180,7 +180,7 @@ class MainActivity : ComponentActivity() {
                 showFlutterTools = BuildConfig.FLUTTER_TOOLS_ENABLED,
                 onOpenFlutterTools = {
                     if (BuildConfig.FLUTTER_TOOLS_ENABLED) {
-                        startActivity(Intent(this, FlutterToolsActivity::class.java))
+                        startActivity(Intent().setClassName(this, "org.exambrodx.FlutterToolsActivity"))
                     } else {
                         statusValue = "Flutter diagnostics are excluded from the lightweight debug build."
                     }
