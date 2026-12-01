@@ -128,3 +128,9 @@ The presence of five languages is a project constraint, not a reason to duplicat
 - Local data-clearing controls work.
 - No unneeded sensitive permissions are declared.
 - Build and dependency licenses are documented.
+
+## 10. Native encrypted exam package (.edx)
+
+The native Create / Import workflow uses the ExambroDX `.edx` package format. Version 1 is an encrypted ZIP payload using AES-256-GCM with PBKDF2-HMAC-SHA256 password derivation (600,000 iterations), a random 128-bit salt, a random 96-bit nonce, and a 128-bit authentication tag. The package header is authenticated as GCM additional authenticated data. The password is entered by the user and is not stored by the application.
+
+The initial implementation creates and validates an encrypted manifest package skeleton. It does not yet author question content, render exam questions, or launch a packaged exam session. See [EDX_FORMAT_V1.md](EDX_FORMAT_V1.md) for the byte-level format and current limitations.
