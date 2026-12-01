@@ -136,13 +136,13 @@ object EdxPackageCodec {
             }
             val manifestText = requireNotNull(manifest) { "Package manifest is missing." }
             require(
-                Regex("\\"format\\"\\s*:\\s*\\"edx\\"").containsMatchIn(manifestText) &&
-                    Regex("\\"version\\"\\s*:\\s*1(?:\\s*[,}])").containsMatchIn(manifestText)
+                Regex(""""format"\s*:\s*"edx"""").containsMatchIn(manifestText) &&
+                    Regex(""""version"\s*:\s*1(?:\s*[,}])""").containsMatchIn(manifestText)
             ) { "Unsupported EDX manifest version." }
-            val title = Regex("\"title\"\\s*:\\s*\"((?:\\\\.|[^\\"])*)\"")
+            val title = Regex(""""title"\s*:\s*"((?:\\.|[^"])*)"""")
                 .find(manifestText)?.groupValues?.get(1)?.let(::jsonUnescape).orEmpty()
             require(title.isNotBlank()) { "Manifest title is missing." }
-            val description = Regex("\\"description\\"\\s*:\\s*\\"((?:\\\\.|[^\\"])*)\\"")
+            val description = Regex(""""description"\s*:\s*"((?:\\.|[^"])*)"""")
                 .find(manifestText)?.groupValues?.get(1)?.let(::jsonUnescape).orEmpty()
             val exam = questionsJson?.let(EdxExamDocument::fromJson)
                 ?: EdxExamDocument(title = title, description = description)
