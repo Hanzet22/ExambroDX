@@ -8,6 +8,10 @@
         android:theme="@style/AppTheme"
         android:usesCleartextTraffic="false">
         <activity
+            android:name=".ExamSessionActivity"
+            android:exported="false"
+            android:screenOrientation="unspecified" />
+        <activity
             android:name=".FlutterToolsActivity"
             android:exported="false"
             android:hardwareAccelerated="true"
