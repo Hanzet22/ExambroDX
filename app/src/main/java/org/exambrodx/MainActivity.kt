@@ -401,7 +401,7 @@ class MainActivity : ComponentActivity() {
                 }
                 if (durationText.isNotBlank() && durationSeconds == null) {
                     statusValue = "Time limit must be a whole number from 1 to 1,440 minutes."
-                    passwordChars.fill('\\u0000')
+                    passwordChars.fill('\u0000')
                     return@setPositiveButton
                 }
                 val exam = EdxExamDocument(
