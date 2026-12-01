@@ -193,6 +193,9 @@ mod tests {
             "example.com#fragment",
             "%65xample.com",
             "127.0.0.1",
+            "2130706433",
+            "0x7f000001",
+            "example.123",
             "[::1]",
         ] {
             assert!(parse_allowed_host(input).is_none(), "accepted: {input}");
@@ -232,6 +235,9 @@ mod tests {
     fn rejects_ip_literals_and_malformed_domains() {
         for input in [
             "https://127.0.0.1/",
+            "https://2130706433/",
+            "https://0x7f000001/",
+            "https://example.123/",
             "https://[::1]/",
             "https://-bad.example/",
             "https://bad-.example/",

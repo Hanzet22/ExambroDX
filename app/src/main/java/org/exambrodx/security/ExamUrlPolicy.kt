@@ -61,7 +61,7 @@ object ExamUrlPolicy {
 
         return try {
             val host = IDN.toASCII(rawHost, IDN.USE_STD3_ASCII_RULES).lowercase(Locale.ROOT)
-            if (host.isEmpty() || host.length > 253) return null
+            if (host.isEmpty() || host.length > 253 || hasNumericFinalLabel(host)) return null
             val labels = host.split('.')
             if (labels.any { label ->
                     label.isEmpty() || label.length > 63 ||
@@ -72,5 +72,12 @@ object ExamUrlPolicy {
         } catch (_: IllegalArgumentException) {
             null
         }
+    }
+
+    // WHATWG URL parsing treats a numeric final label as an IPv4 candidate.
+    // Reject it here too so Kotlin fallback and Rust never disagree on IP hosts.
+    private fun hasNumericFinalLabel(host: String): Boolean {
+        val finalLabel = host.substringAfterLast('.')
+        return finalLabel.matches(Regex("(?i)(0x[0-9a-f]+|[0-9]+)"))
     }
 }

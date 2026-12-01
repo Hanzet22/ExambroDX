@@ -48,6 +48,10 @@ class ExamUrlPolicyTest {
         assertNull(ExamUrlPolicy.parseAllowedHost("exam.example."))
         assertNull(ExamUrlPolicy.parseAllowedHost("exam_example.test"))
         assertNull(ExamUrlPolicy.parseAllowedHost("%65xample.test"))
+        assertNull(ExamUrlPolicy.parseAllowedHost("127.0.0.1"))
+        assertNull(ExamUrlPolicy.parseAllowedHost("2130706433"))
+        assertNull(ExamUrlPolicy.parseAllowedHost("0x7f000001"))
+        assertNull(ExamUrlPolicy.parseAllowedHost("example.123"))
     }
 
     @Test fun allowedHostInputMustBeAnExactHostname() {
