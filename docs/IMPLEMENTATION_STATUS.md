@@ -23,12 +23,12 @@ This document tracks the working branch without treating CI completion as produc
 
 ## Remaining before a first usable release
 
-1. Validate the JNI shared library and app on a physical Android 12+ arm64 device.
-2. Add reliable Activity/WebView recreation and offline/provider-unavailable recovery.
-3. Finish native accessibility review with TalkBack, Switch Access, large text, and keyboard navigation.
-4. Implement redirect-aware downloads before enabling any download path.
-5. Decide whether any camera/microphone exam workflow is genuinely required; otherwise keep the default-deny policy.
-6. Add managed-device Lock Task Mode only with documented device-owner provisioning and an accessible exit/recovery path.
+1. Validate the JNI shared library, WebView navigation behavior, and APK on a physical Android 12+ arm64 device.
+2. Finish native accessibility review with TalkBack, Switch Access, large text, keyboard navigation, and landscape use.
+3. Implement redirect-aware downloads before enabling any download path; downloads remain deliberately disabled.
+4. Keep camera, microphone, and geolocation denied unless a real exam workflow justifies an explicit origin-bound permission flow.
+5. Add managed-device Lock Task Mode only with documented device-owner provisioning and an accessible exit/recovery path; personal-device screen pinning is already available.
+6. Decide whether local QR URL import is required for the first release.
 7. Produce a signed release build only after device validation and dependency/license review.
 
 ## Intentionally deferred
