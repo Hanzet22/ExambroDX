@@ -18,6 +18,7 @@ import android.webkit.ValueCallback
 import android.webkit.WebStorage
 import android.webkit.SslErrorHandler
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -154,6 +155,29 @@ class MainActivity : ComponentActivity() {
                     Toast.LENGTH_LONG
                 ).show()
                 return true
+            }
+
+            override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                statusText.text = "Connecting to secure examination website…"
+            }
+
+            override fun onReceivedError(
+                view: WebView,
+                request: WebResourceRequest,
+                error: WebResourceError
+            ) {
+                if (!request.isForMainFrame) return
+                statusText.text = "Page could not load. Check the connection and retry."
+            }
+
+            override fun onReceivedHttpError(
+                view: WebView,
+                request: WebResourceRequest,
+                errorResponse: android.webkit.WebResourceResponse
+            ) {
+                if (request.isForMainFrame && errorResponse.statusCode >= 400) {
+                    statusText.text = "The website returned HTTP " + errorResponse.statusCode + "."
+                }
             }
 
             override fun onReceivedSslError(
@@ -298,7 +322,7 @@ class MainActivity : ComponentActivity() {
         return try {
             NativeExamUrlPolicy.allowsMainFrameNavigation(rawUrl, allowedHosts.toTypedArray())
         } catch (_: RuntimeException) {
-            // Fail closed through the existing Kotlin policy if JNI reports an error.
+            // A native policy failure must fail closed rather than silently changing engines.
             false
         } catch (_: UnsatisfiedLinkError) {
             // A loaded library with a missing symbol must fail closed.
@@ -373,6 +397,16 @@ class MainActivity : ComponentActivity() {
 
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()
+
+    override fun onPause() {
+        if (::webView.isInitialized) webView.onPause()
+        super.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::webView.isInitialized) webView.onResume()
+    }
 
     override fun onDestroy() {
         pendingFileCallback?.onReceiveValue(null)
