@@ -364,14 +364,14 @@ class MainActivity : ComponentActivity() {
                 val confirmationChars = confirmPassword.text.toString().toCharArray()
                 if (!passwordChars.contentEquals(confirmationChars)) {
                     statusValue = "Password confirmation does not match."
-                    passwordChars.fill('\\u0000')
-                    confirmationChars.fill('\\u0000')
+                    passwordChars.fill('\u0000')
+                    confirmationChars.fill('\u0000')
                     return@setPositiveButton
                 }
-                confirmationChars.fill('\\u0000')
+                confirmationChars.fill('\u0000')
                 if (passwordChars.size < 12) {
                     statusValue = "Use a package password with at least 12 characters."
-                    passwordChars.fill('\\u0000')
+                    passwordChars.fill('\u0000')
                     return@setPositiveButton
                 }
                 val exam = EdxExamDocument(
@@ -382,13 +382,13 @@ class MainActivity : ComponentActivity() {
                 val validation = runCatching { exam.validate(allowDraft = false) }
                 if (validation.isFailure) {
                     statusValue = validation.exceptionOrNull()?.message ?: "Add a valid question before creating the package."
-                    passwordChars.fill('\\u0000')
+                    passwordChars.fill('\u0000')
                     return@setPositiveButton
                 }
                 statusValue = "Building encrypted .edx package…"
                 Thread {
                     val result = runCatching { EdxPackageCodec.create(exam, passwordChars) }
-                    passwordChars.fill('\\u0000')
+                    passwordChars.fill('\u0000')
                     runOnUiThread {
                         result.onSuccess { bytes ->
                             pendingEdxBytes?.fill(0)
@@ -416,7 +416,7 @@ class MainActivity : ComponentActivity() {
             hint = "One answer option per line (minimum 2)"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
             minLines = 4
-            setText("Option A\\nOption B")
+            setText("Option A\nOption B")
         }
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
