@@ -10,11 +10,12 @@ command -v flutter >/dev/null 2>&1 || {
   exit 1
 }
 
+# The Flutter module template configures its supported platform itself.
+# The --platforms option is not accepted by `flutter create --template module`.
 flutter create \
   --template module \
   --org org.exambrodx \
   --project-name exambrodx_flutter \
-  --platforms android \
   --no-pub \
   --overwrite \
   "$MODULE"
