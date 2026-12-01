@@ -66,8 +66,8 @@ object EdxPackageCodec {
 
         val salt = ByteArray(SALT_BYTES).also(random::nextBytes)
         val nonce = ByteArray(NONCE_BYTES).also(random::nextBytes)
-        val key = deriveKey(password, salt)
         return try {
+            val key = deriveKey(password, salt)
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(TAG_BITS, nonce))
             val header = ByteBuffer.allocate(MAGIC.size + SALT_BYTES + NONCE_BYTES)
