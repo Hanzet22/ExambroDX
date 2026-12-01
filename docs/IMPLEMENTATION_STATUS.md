@@ -9,7 +9,7 @@ This document tracks the working branch without treating CI completion as produc
 - Rust URL policy crate with IDNA normalization, JNI boundary, and Kotlin fallback when the native library is not packaged.
 - Kotlin URL parser aligned with Rust hostname canonicalization.
 - Android NDK cross-build configuration for `arm64-v8a`.
-- Back, forward, reload, Stop, loading progress, and browser status announcements.
+- Back, forward, reload, Stop, visual loading progress, and TalkBack-readable browser status announcements.
 - Native fullscreen presentation with transient system-bar recovery.
 - User-confirmed Android screen-pinning request with a documented exit path and managed-device limitations.
 - System light/dark resource themes.
