@@ -28,6 +28,8 @@ class HybridDiagnosticsPage extends StatefulWidget {
 
 class _HybridDiagnosticsPageState extends State<HybridDiagnosticsPage>
     implements ExambroFlutterApi {
+  static const int _supportedProtocolVersion = 1;
+
   final ExambroHostApi _hostApi = ExambroHostApi();
   ExamSnapshot? _snapshot;
   String _bridgeState = 'Waiting for native host';
@@ -46,9 +48,12 @@ class _HybridDiagnosticsPageState extends State<HybridDiagnosticsPage>
 
   void _acceptSnapshot(ExamSnapshot snapshot, String bridgeState) {
     if (!mounted) return;
+    final versionIsSupported = snapshot.protocolVersion == _supportedProtocolVersion;
     setState(() {
       _snapshot = snapshot;
-      _bridgeState = bridgeState;
+      _bridgeState = versionIsSupported
+          ? bridgeState
+          : 'Unsupported bridge protocol: ${snapshot.protocolVersion}';
     });
   }
 
