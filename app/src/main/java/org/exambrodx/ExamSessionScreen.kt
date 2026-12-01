@@ -1,5 +1,6 @@
 package org.exambrodx
 
+import android.os.SystemClock
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -45,19 +47,25 @@ internal fun ExamSessionScreen(
     var timedOut by rememberSaveable { mutableStateOf(false) }
     var showSubmitConfirmation by rememberSaveable { mutableStateOf(false) }
     var remainingSeconds by rememberSaveable { mutableIntStateOf(exam.durationSeconds ?: -1) }
+    var deadlineElapsedRealtime by rememberSaveable {
+        mutableLongStateOf(exam.durationSeconds?.let { SystemClock.elapsedRealtime() + it * 1_000L } ?: -1L)
+    }
     val answeredCount = answers.count { (_, value) -> value.isNotBlank() }
     val requiredUnanswered = exam.questions.count { question ->
         question.required && answers[question.id].isNullOrBlank()
     }
 
-    LaunchedEffect(exam.durationSeconds, submitted) {
-        while (remainingSeconds > 0 && !submitted) {
-            delay(1_000)
-            remainingSeconds -= 1
-        }
-        if (remainingSeconds == 0 && !submitted) {
-            timedOut = true
-            submitted = true
+    LaunchedEffect(deadlineElapsedRealtime, submitted) {
+        while (deadlineElapsedRealtime >= 0 && !submitted) {
+            val remainingMillis = deadlineElapsedRealtime - SystemClock.elapsedRealtime()
+            val seconds = ((remainingMillis.coerceAtLeast(0L) + 999L) / 1_000L).toInt()
+            remainingSeconds = seconds
+            if (seconds == 0) {
+                timedOut = true
+                submitted = true
+                break
+            }
+            delay(minOf(1_000L, remainingMillis.coerceAtLeast(1L)))
         }
     }
 
