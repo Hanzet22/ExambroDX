@@ -446,7 +446,7 @@ class MainActivity : ComponentActivity() {
             hint = "One option per line (2–10)"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
             minLines = 4
-            setText(if (type == EdxQuestionType.TRUE_FALSE) "True\\nFalse" else "Option A\\nOption B")
+            setText(if (type == EdxQuestionType.TRUE_FALSE) "True\nFalse" else "Option A\nOption B")
         }
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
