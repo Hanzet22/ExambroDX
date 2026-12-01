@@ -414,41 +414,88 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun promptQuestionEditor(onSave: (EdxQuestion) -> Unit) {
+        val types = arrayOf(
+            "Single choice",
+            "Multiple choice",
+            "True / False",
+            "Short answer"
+        )
+        val questionTypes = arrayOf(
+            EdxQuestionType.SINGLE_CHOICE,
+            EdxQuestionType.MULTIPLE_CHOICE,
+            EdxQuestionType.TRUE_FALSE,
+            EdxQuestionType.SHORT_ANSWER
+        )
+        AlertDialog.Builder(this)
+            .setTitle("Choose question type")
+            .setItems(types) { _, selected ->
+                showQuestionEditor(questionTypes[selected], onSave)
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun showQuestionEditor(type: EdxQuestionType, onSave: (EdxQuestion) -> Unit) {
         val prompt = EditText(this).apply {
             hint = "Question prompt"
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
             minLines = 2
         }
         val options = EditText(this).apply {
-            hint = "One answer option per line (minimum 2)"
+            hint = "One option per line (2–10)"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
             minLines = 4
-            setText("Option A\nOption B")
+            setText(if (type == EdxQuestionType.TRUE_FALSE) "True\\nFalse" else "Option A\\nOption B")
         }
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(8), dp(20), 0)
             addView(prompt, matchWrap())
-            addView(options, matchWrap())
+            if (type != EdxQuestionType.SHORT_ANSWER) addView(options, matchWrap())
+        }
+        val title = when (type) {
+            EdxQuestionType.SINGLE_CHOICE -> "Add single-choice question"
+            EdxQuestionType.MULTIPLE_CHOICE -> "Add multiple-choice question"
+            EdxQuestionType.TRUE_FALSE -> "Add true / false question"
+            EdxQuestionType.SHORT_ANSWER -> "Add short-answer question"
         }
         AlertDialog.Builder(this)
-            .setTitle("Add single-choice question")
+            .setTitle(title)
             .setView(container)
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Add") { _, _ ->
-                val optionTexts = options.text.toString().lineSequence()
-                    .map(String::trim).filter(String::isNotBlank).toList()
-                if (prompt.text.isNullOrBlank() || optionTexts.size !in 2..10) {
-                    statusValue = "A question needs a prompt and 2–10 non-empty options."
+                val optionTexts = when (type) {
+                    EdxQuestionType.SHORT_ANSWER -> emptyList()
+                    EdxQuestionType.TRUE_FALSE -> listOf("True", "False")
+                    else -> options.text.toString().lineSequence()
+                        .map(String::trim).filter(String::isNotBlank).toList()
+                }
+                val validOptionCount = when (type) {
+                    EdxQuestionType.SHORT_ANSWER -> optionTexts.isEmpty()
+                    EdxQuestionType.TRUE_FALSE -> optionTexts.size == 2
+                    else -> optionTexts.size in 2..10
+                }
+                if (prompt.text.isNullOrBlank() || !validOptionCount) {
+                    statusValue = if (type == EdxQuestionType.SHORT_ANSWER) {
+                        "A short-answer question needs a prompt."
+                    } else {
+                        "A choice question needs a prompt and 2–10 non-empty options."
+                    }
                     return@setPositiveButton
                 }
                 onSave(
                     EdxQuestion(
                         id = "q_${java.util.UUID.randomUUID().toString().replace("-", "")}",
                         prompt = prompt.text.toString().trim(),
-                        type = EdxQuestionType.SINGLE_CHOICE,
+                        type = type,
                         options = optionTexts.mapIndexed { index, text ->
-                            EdxOption(id = "o${index + 1}", text = text)
+                            EdxOption(
+                                id = if (type == EdxQuestionType.TRUE_FALSE) {
+                                    if (index == 0) "true" else "false"
+                                } else "o${index + 1}",
+                                text = text
+                            )
                         }
                     )
                 )
