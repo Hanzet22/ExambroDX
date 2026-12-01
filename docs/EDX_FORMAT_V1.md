@@ -27,6 +27,7 @@ The fixed header is authenticated as AES-GCM additional authenticated data (AAD)
 - Key derivation: PBKDF2-HMAC-SHA256, 600,000 iterations, 256-bit output.
 - Salt: 128 bits from the platform cryptographically secure random generator.
 - Password: minimum 12 characters in the initial Android authoring UI.
+- Password encoding before PBKDF2: Unicode NFC normalization followed by UTF-8 encoding.
 - The password is never persisted by ExambroDX. The derived key is not stored in the file.
 - The same password must not be reused as an application login credential.
 
