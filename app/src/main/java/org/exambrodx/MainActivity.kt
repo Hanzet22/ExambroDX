@@ -124,6 +124,28 @@ class MainActivity : ComponentActivity() {
         onBackPressedDispatcher.addCallback(this, browserBackCallback)
         buildNativeInterface()
         configureBrowser()
+        savedInstanceState?.getString(SELECTED_TAB_KEY)?.let { savedTab ->
+            selectedTabValue = runCatching { ExamTab.valueOf(savedTab) }.getOrDefault(ExamTab.Home)
+        }
+        savedInstanceState?.getBundle(WEBVIEW_STATE_KEY)?.let { state ->
+            if (webView.restoreState(state) != null) {
+                addressValue = webView.url.orEmpty()
+                canGoBackValue = webView.canGoBack()
+                canGoForwardValue = webView.canGoForward()
+                browserBackCallback.isEnabled = canGoBackValue
+                statusValue = "Previous browser session restored."
+            }
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        if (::webView.isInitialized) {
+            val browserState = Bundle()
+            webView.saveState(browserState)
+            outState.putBundle(WEBVIEW_STATE_KEY, browserState)
+        }
+        outState.putString(SELECTED_TAB_KEY, selectedTabValue.name)
+        super.onSaveInstanceState(outState)
     }
 
     private fun buildNativeInterface() {
@@ -746,5 +768,7 @@ class MainActivity : ComponentActivity() {
         private const val EXAM_SHORTCUTS_KEY = "local_exam_shortcuts"
         private const val FILE_CHOOSER_REQUEST = 4102
         private const val MAX_EDX_PACKAGE_BYTES = 64 * 1024 * 1024
+        private const val WEBVIEW_STATE_KEY = "exambrodx_webview_state"
+        private const val SELECTED_TAB_KEY = "exambrodx_selected_tab"
     }
 }
