@@ -29,6 +29,8 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
+import java.io.ByteArrayOutputStream
+import org.exambrodx.security.EdxPackageCodec
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
@@ -50,19 +52,45 @@ class MainActivity : ComponentActivity() {
     private var selectedTabValue by androidx.compose.runtime.mutableStateOf(ExamTab.Home)
     private var userAgentValue by androidx.compose.runtime.mutableStateOf("")
     private var importedFileNameValue by androidx.compose.runtime.mutableStateOf("No file selected")
+    private var importedExamTitleValue by androidx.compose.runtime.mutableStateOf("No .edx package imported")
+    private var pendingEdxBytes: ByteArray? = null
+    private val createEdxDocument = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("application/vnd.exambrodx.edx")
+    ) { uri ->
+        val bytes = pendingEdxBytes
+        pendingEdxBytes = null
+        if (uri == null || bytes == null) {
+            bytes?.fill(0)
+            statusValue = "EDX package creation cancelled."
+        } else {
+            runCatching {
+                contentResolver.openOutputStream(uri, "w")?.use { it.write(bytes) }
+                    ?: error("Unable to open destination.")
+            }.onSuccess {
+                importedFileNameValue = uri.lastPathSegment ?: "Created .edx package"
+                statusValue = "Encrypted .edx package created successfully."
+            }.onFailure {
+                statusValue = "Could not save .edx package: ${it.message ?: "storage error"}"
+            }
+            bytes.fill(0)
+        }
+    }
     private var defaultUserAgent: String = ""
     private val importExamDocument = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) {
-            statusValue = "File import cancelled."
+            statusValue = ".edx import cancelled."
         } else {
             runCatching {
                 contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             importedFileNameValue = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
                 ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
-                ?: uri.lastPathSegment
-                ?: "Selected file"
-            statusValue = "Imported file selected: $importedFileNameValue"
+                ?: uri.lastPathSegment ?: "Selected file"
+            if (!importedFileNameValue.endsWith(".edx", ignoreCase = true)) {
+                statusValue = "Unsupported file. ExambroDX imports .edx packages only."
+            } else {
+                promptEdxPassword(uri)
+            }
         }
     }
     private var examOrigin: ExamOrigin? = null
@@ -110,7 +138,9 @@ class MainActivity : ComponentActivity() {
                     statusValue = if (requested.isBlank()) "System default User-Agent restored." else "Custom User-Agent applied. Reload the page to use it."
                 },
                 importedFileName = importedFileNameValue,
-                onImportFile = { importExamDocument.launch(arrayOf("*/*")) },
+                onImportFile = { importExamDocument.launch(arrayOf("application/vnd.exambrodx.edx", "application/octet-stream")) },
+                onCreateEdx = { promptCreateEdx() },
+                importedExamTitle = importedExamTitleValue,
                 onCreateShortcut = {
                     val candidate = addressValue.trim()
                     if (ExamUrlPolicy.parseInitialUrl(candidate) != null) {
@@ -272,6 +302,111 @@ class MainActivity : ComponentActivity() {
         } else {
             "Selected " + selectedUris.size + " attachment(s)."
         }
+    }
+
+    private fun promptCreateEdx() {
+        val title = EditText(this).apply {
+            hint = "Exam title"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        }
+        val description = EditText(this).apply {
+            hint = "Description (optional)"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            minLines = 2
+        }
+        val password = EditText(this).apply {
+            hint = "Package password (12+ characters)"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), 0)
+            addView(title, matchWrap())
+            addView(description, matchWrap())
+            addView(password, matchWrap())
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Create encrypted .edx")
+            .setMessage("Creates a version 1 package with an AES-256-GCM encrypted manifest. Keep the password safe; ExambroDX does not store it.")
+            .setView(container)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Create") { _, _ ->
+                val titleValue = title.text.toString()
+                val descriptionValue = description.text.toString()
+                val passwordChars = password.text.toString().toCharArray()
+                if (passwordChars.size < 12) {
+                    statusValue = "Use a package password with at least 12 characters."
+                    passwordChars.fill('\u0000')
+                    return@setPositiveButton
+                }
+                statusValue = "Building encrypted .edx package…"
+                Thread {
+                    val result = runCatching {
+                        EdxPackageCodec.create(titleValue, descriptionValue, passwordChars)
+                    }
+                    passwordChars.fill('\u0000')
+                    runOnUiThread {
+                        result.onSuccess { bytes ->
+                            pendingEdxBytes?.fill(0)
+                            pendingEdxBytes = bytes
+                            val safeName = titleValue.trim().replace(Regex("[^A-Za-z0-9._-]+"), "_")
+                                .trim('_').take(64).ifBlank { "exam" }
+                            createEdxDocument.launch("$safeName.edx")
+                        }.onFailure {
+                            statusValue = "EDX creation failed: ${it.message ?: "invalid package data"}"
+                        }
+                    }
+                }.start()
+            }
+            .show()
+    }
+
+    private fun promptEdxPassword(uri: Uri) {
+        val password = EditText(this).apply {
+            hint = "Package password"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Unlock .edx package")
+            .setMessage("The password is used locally to authenticate and decrypt this package. It is not saved.")
+            .setView(password)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Unlock") { _, _ ->
+                val passwordChars = password.text.toString().toCharArray()
+                statusValue = "Authenticating and validating .edx package…"
+                Thread {
+                    val result = runCatching {
+                        val bytes = contentResolver.openInputStream(uri)?.use { readEdxBytes(it) }
+                            ?: error("Unable to read selected file.")
+                        try { EdxPackageCodec.inspect(bytes, passwordChars) }
+                        finally { bytes.fill(0) }
+                    }
+                    passwordChars.fill('\u0000')
+                    runOnUiThread {
+                        result.onSuccess { info ->
+                            importedExamTitleValue = info.title
+                            statusValue = "EDX package authenticated. Manifest validated: ${info.title}"
+                        }.onFailure {
+                            importedExamTitleValue = "Package not unlocked"
+                            statusValue = "EDX import rejected: ${it.message ?: "invalid package"}"
+                        }
+                    }
+                }.start()
+            }
+            .show()
+    }
+
+    private fun readEdxBytes(input: java.io.InputStream): ByteArray {
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(8 * 1024)
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            require(output.size() + count <= 64 * 1024 * 1024) { ".edx file exceeds the 64 MiB limit." }
+            output.write(buffer, 0, count)
+        }
+        buffer.fill(0)
+        return output.toByteArray()
     }
 
     private fun confirmClearWebsiteData() {
