@@ -8,11 +8,11 @@ Fullscreen hides Android system bars using the documented window-insets API. Use
 
 ## Screen pinning / Lock Task
 
-The native **Screen pinning** action explains the limits before calling Android's `startLockTask()` API.
+The native **Focus mode** action checks whether the device administrator has allowlisted ExambroDX through Android's `isLockTaskPermitted()` API before calling `startLockTask()`. It distinguishes the resulting managed Lock Task Mode from ordinary screen pinning.
 
 - On an ordinary personal device, Android may ask the user to confirm screen pinning.
 - Screen pinning remains user-controlled and can be exited using Android's system controls.
-- A stronger managed Lock Task Mode requires an authorized device owner / Device Policy Controller to provision and allowlist the app.
+- If an authorized device owner / Device Policy Controller has allowlisted ExambroDX, Android can enter managed Lock Task Mode and apply administrator-configured restrictions.
 - ExambroDX does not claim that an ordinary app can universally prevent a user from leaving a personal device.
 - The app provides an explicit exit action when Android reports that a task-pinning mode is active.
 
