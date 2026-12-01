@@ -235,3 +235,47 @@ mod tests {
         }
     }
 }
+
+
+#[cfg(target_os = "android")]
+mod android_jni {
+    use super::allows_main_frame_navigation;
+    use jni::{
+        errors::ThrowRuntimeExAndDefault,
+        objects::{JClass, JObjectArray, JString},
+        sys::{jboolean, JNI_FALSE, JNI_TRUE},
+        EnvUnowned,
+    };
+
+    /// JNI adapter for the Java NativeExamUrlPolicy class.
+    ///
+    /// The boundary accepts only one URL and a list of host strings. It does
+    /// not expose page content, credentials, cookies, or exam data.
+    #[no_mangle]
+    pub extern "system" fn Java_org_exambrodx_security_NativeExamUrlPolicy_allowsMainFrameNavigation<
+        'local,
+    >(
+        mut unowned_env: EnvUnowned<'local>,
+        _class: JClass<'local>,
+        raw_url: JString<'local>,
+        allowed_hosts: JObjectArray<'local, JString<'local>>,
+    ) -> jboolean {
+        let outcome = unowned_env.with_env(|env| -> jni::errors::Result<_> {
+            let raw_url = raw_url.try_to_string(env)?;
+            let count = allowed_hosts.len(env)?;
+            let mut entries = Vec::with_capacity(count as usize);
+            for index in 0..count {
+                let host = allowed_hosts.get_element(env, index)?;
+                entries.push(host.try_to_string(env)?);
+            }
+
+            Ok(if allows_main_frame_navigation(&raw_url, &entries) {
+                JNI_TRUE
+            } else {
+                JNI_FALSE
+            })
+        });
+
+        outcome.resolve::<ThrowRuntimeExAndDefault>()
+    }
+}
