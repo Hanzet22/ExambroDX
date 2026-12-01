@@ -28,6 +28,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import org.exambrodx.platform.AppPinning
 import org.exambrodx.platform.WebViewSettingsAdapter
 import org.exambrodx.security.ExamOrigin
 import org.exambrodx.security.ExamUrlPolicy
@@ -102,6 +103,12 @@ class MainActivity : ComponentActivity() {
         root.addView(actions, matchWrap())
 
         root.addView(actionButton("Allowed hosts") { editAllowedHosts() }, matchWrap())
+        root.addView(actionButton("Pin app") {
+            statusText.text = when (AppPinning.request(this)) {
+                AppPinning.Result.Requested -> "Android pinning requested. Follow the system prompt; this remains user-exitable."
+                AppPinning.Result.Unavailable -> "Screen pinning is unavailable on this device or profile."
+            }
+        }, matchWrap())
         root.addView(actionButton("Clear website data") { confirmClearWebsiteData() }, matchWrap())
 
         progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
