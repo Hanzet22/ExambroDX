@@ -4,6 +4,7 @@ import android.app.ActivityManager
 import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import java.io.ByteArrayInputStream
 import android.content.res.Configuration
 import android.net.Uri
 import android.os.Bundle
@@ -51,7 +52,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var progressBar: ProgressBar
     private lateinit var webView: WebView
     private var examOrigin: ExamOrigin? = null
-    private var allowedHosts: Set<String> = emptySet()
+    @Volatile private var allowedHosts: Set<String> = emptySet()
     private var pendingFileCallback: ValueCallback<Array<Uri>>? = null
     private lateinit var browserBackCallback: OnBackPressedCallback
     private lateinit var fullscreenButton: Button
@@ -223,7 +224,26 @@ class MainActivity : ComponentActivity() {
                 return true
             }
 
+            override fun shouldInterceptRequest(
+                view: WebView,
+                request: WebResourceRequest
+            ): android.webkit.WebResourceResponse? {
+                if (
+                    request.isForMainFrame &&
+                    !ExamUrlPolicy.allowsMainFrameNavigation(request.url.toString(), allowedHosts)
+                ) {
+                    return blockedNavigationResponse()
+                }
+                return super.shouldInterceptRequest(view, request)
+            }
+
             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                if (!ExamUrlPolicy.allowsMainFrameNavigation(url, allowedHosts)) {
+                    mainFrameLoadError = "Blocked top-level navigation outside the exact-host allowlist."
+                    statusText.text = mainFrameLoadError
+                    view.stopLoading()
+                    return
+                }
                 mainFrameLoadError = null
                 statusText.text = "Connecting to secure examination website…"
             }
@@ -234,6 +254,7 @@ class MainActivity : ComponentActivity() {
                 error: WebResourceError
             ) {
                 if (!request.isForMainFrame) return
+                if (mainFrameLoadError?.startsWith("Blocked top-level navigation") == true) return
                 mainFrameLoadError = "Page could not load. Check the connection and retry."
                 statusText.text = mainFrameLoadError
             }
@@ -243,7 +264,11 @@ class MainActivity : ComponentActivity() {
                 request: WebResourceRequest,
                 errorResponse: android.webkit.WebResourceResponse
             ) {
-                if (request.isForMainFrame && errorResponse.statusCode >= 400) {
+                if (
+                    request.isForMainFrame &&
+                    errorResponse.statusCode >= 400 &&
+                    mainFrameLoadError?.startsWith("Blocked top-level navigation") != true
+                ) {
                     mainFrameLoadError = "The website returned HTTP " + errorResponse.statusCode + "."
                     statusText.text = mainFrameLoadError
                 }
@@ -516,6 +541,16 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    private fun blockedNavigationResponse(): android.webkit.WebResourceResponse =
+        android.webkit.WebResourceResponse(
+            "text/plain",
+            "UTF-8",
+            403,
+            "Forbidden",
+            mapOf("Cache-Control" to "no-store"),
+            ByteArrayInputStream("Navigation blocked by ExambroDX".toByteArray(Charsets.UTF_8))
+        )
 
     private fun allowsMainFrameNavigation(rawUrl: String): Boolean {
         if (!NativeExamUrlPolicy.isAvailable()) {
