@@ -246,7 +246,7 @@ class MainActivity : ComponentActivity() {
             ): android.webkit.WebResourceResponse? {
                 if (
                     request.isForMainFrame &&
-                    !ExamUrlPolicy.allowsMainFrameNavigation(request.url.toString(), allowedHosts)
+                    !allowsMainFrameNavigation(request.url.toString())
                 ) {
                     return blockedNavigationResponse()
                 }
@@ -254,7 +254,7 @@ class MainActivity : ComponentActivity() {
             }
 
             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
-                if (!ExamUrlPolicy.allowsMainFrameNavigation(url, allowedHosts)) {
+                if (!allowsMainFrameNavigation(url)) {
                     mainFrameLoadError = "Blocked top-level navigation outside the exact-host allowlist."
                     statusText.text = mainFrameLoadError
                     view.stopLoading()
