@@ -11,10 +11,11 @@ dependencyResolutionManagement {
 rootProject.name = "ExambroDX"
 include(":app")
 
-val flutterInclude = file("flutter_module/.android/include_flutter.groovy")
+val flutterInclude = settingsDir.resolve("flutter_module/.android/include_flutter.groovy")
 if (!flutterInclude.isFile) {
     throw GradleException(
-        "Flutter Add-to-App module is not bootstrapped. Run: bash scripts/bootstrap_flutter_module.sh"
+        "Flutter Add-to-App include script is missing at: ${flutterInclude.absolutePath}. " +
+            "Run scripts/bootstrap_flutter_module.sh and verify the generated .android directory."
     )
 }
 apply(from = flutterInclude)
