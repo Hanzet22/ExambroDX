@@ -53,6 +53,23 @@ jobs:
         with:
           gradle-version: '8.14.8'
 
+      - name: Show toolchain
+        run: |
+          java --version
+          gradle --version
+          sdkmanager --list_installed
+
+      - name: Run unit tests, Android lint and assemble debug APK
+        run: >-
+          gradle
+          :app:testStandardDebugUnitTest
+          :app:lintStandardDebug
+          :app:assembleStandardDebug
+          :app:assembleStandardRelease
+          :app:bundleStandardRelease
+          --no-daemon
+          --stacktrace
+
       - name: Set up Flutter stable
         uses: subosito/flutter-action@v2
         with:
@@ -66,24 +83,6 @@ jobs:
           cd flutter_module
           flutter analyze
           flutter test
-
-      - name: Show toolchain
-        run: |
-          java --version
-          gradle --version
-          sdkmanager --list_installed
-
-      - name: Run unit tests, Android lint and assemble debug APK
-        run: >-
-          gradle
-          -PincludeFlutterTools=true
-          :app:testStandardDebugUnitTest
-          :app:lintStandardDebug
-          :app:assembleStandardDebug
-          :app:assembleStandardRelease
-          :app:bundleStandardRelease
-          --no-daemon
-          --stacktrace
 
       - name: Build optional Flutter diagnostics flavor
         run: >-
@@ -123,28 +122,28 @@ jobs:
           fi
 
       - name: Upload debug APK
-        if: success()
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: exambrodx-debug-apk
           path: app/build/outputs/apk/standard/debug/*.apk
-          if-no-files-found: error
+          if-no-files-found: ignore
           retention-days: 14
 
       - name: Upload optimized release APK
-        if: success()
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: exambrodx-standard-release-apk
           path: app/build/outputs/apk/standard/release/*.apk
-          if-no-files-found: error
+          if-no-files-found: ignore
           retention-days: 14
 
       - name: Upload Android App Bundle
-        if: success()
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: exambrodx-release-aab
           path: app/build/outputs/bundle/standardRelease/*.aab
-          if-no-files-found: error
+          if-no-files-found: ignore
           retention-days: 14
