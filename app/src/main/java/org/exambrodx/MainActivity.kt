@@ -89,6 +89,29 @@ class MainActivity : ComponentActivity() {
         }
     }
     private var defaultUserAgent: String = ""
+    private val webFileChooserLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val data = result.data
+        val selectedUris = if (result.resultCode == RESULT_OK && data != null) {
+            val candidates = buildList {
+                data.clipData?.let { clip ->
+                    for (index in 0 until clip.itemCount) add(clip.getItemAt(index).uri)
+                } ?: data.data?.let { add(it) }
+            }
+            candidates.filter { it.scheme == "content" }
+                .distinct()
+                .toTypedArray()
+                .takeIf { it.isNotEmpty() }
+        } else null
+        pendingFileCallback?.onReceiveValue(selectedUris)
+        pendingFileCallback = null
+        statusValue = if (selectedUris == null) {
+            "File selection cancelled."
+        } else {
+            "Selected " + selectedUris.size + " attachment(s)."
+        }
+    }
     private val importExamDocument = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) {
             statusValue = ".edx import cancelled."
@@ -313,38 +336,13 @@ class MainActivity : ComponentActivity() {
             putExtra(Intent.EXTRA_ALLOW_MULTIPLE, allowMultiple)
         }
         try {
-            startActivityForResult(
-                Intent.createChooser(picker, "Choose exam attachment"),
-                FILE_CHOOSER_REQUEST
+            webFileChooserLauncher.launch(
+                Intent.createChooser(picker, "Choose exam attachment")
             )
         } catch (_: ActivityNotFoundException) {
             pendingFileCallback?.onReceiveValue(null)
             pendingFileCallback = null
             statusValue = "No compatible document picker is available."
-        }
-    }
-
-    @Deprecated("Required for the platform document-picker result on this Activity base class.")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != FILE_CHOOSER_REQUEST) return
-        val selectedUris = if (resultCode == RESULT_OK && data != null) {
-            val candidates = buildList {
-                data.clipData?.let { clip ->
-                    for (index in 0 until clip.itemCount) add(clip.getItemAt(index).uri)
-                } ?: data.data?.let { add(it) }
-            }
-            candidates.filter { it.scheme == "content" }
-                .distinct()
-                .toTypedArray()
-                .takeIf { it.isNotEmpty() }
-        } else null
-        pendingFileCallback?.onReceiveValue(selectedUris)
-        pendingFileCallback = null
-        statusValue = if (selectedUris == null) {
-            "File selection cancelled."
-        } else {
-            "Selected " + selectedUris.size + " attachment(s)."
         }
     }
 
@@ -797,7 +795,6 @@ class MainActivity : ComponentActivity() {
         private const val PREFERENCES = "exambrodx_local_preferences"
         private const val ALLOWED_HOSTS_KEY = "allowed_exact_https_hosts"
         private const val EXAM_SHORTCUTS_KEY = "local_exam_shortcuts"
-        private const val FILE_CHOOSER_REQUEST = 4102
         private const val MAX_EDX_PACKAGE_BYTES = 64 * 1024 * 1024
         private const val WEBVIEW_STATE_KEY = "exambrodx_webview_state"
         private const val SELECTED_TAB_KEY = "exambrodx_selected_tab"
