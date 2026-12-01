@@ -1,20 +1,26 @@
 package org.exambrodx
 
+internal data class ExamBridgeState(
+    val status: String,
+    val currentUrl: String,
+    val allowedHostCount: Int
+)
+
 internal object ExamBridgeSnapshot {
     @Volatile
-    private var current: Map<String, Any> = mapOf(
-        "status" to "Ready. Enter an HTTPS examination URL.",
-        "currentUrl" to "",
-        "allowedHostCount" to 0
+    private var current = ExamBridgeState(
+        status = "Ready. Enter an HTTPS examination URL.",
+        currentUrl = "",
+        allowedHostCount = 0
     )
 
     fun update(status: String, currentUrl: String?, allowedHostCount: Int) {
-        current = mapOf(
-            "status" to status,
-            "currentUrl" to (currentUrl ?: ""),
-            "allowedHostCount" to allowedHostCount
+        current = ExamBridgeState(
+            status = status,
+            currentUrl = currentUrl.orEmpty(),
+            allowedHostCount = allowedHostCount.coerceAtLeast(0)
         )
     }
 
-    fun read(): Map<String, Any> = current
+    fun read(): ExamBridgeState = current
 }
