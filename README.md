@@ -70,18 +70,22 @@ scripts/       Build and maintenance helpers
 
 Requirements:
 - JDK 17
-- Android SDK Platform 36 and Android Build Tools
+- Android SDK Platform 36, Android Build Tools 36.0.0, and NDK 27.2.12479018
+- Stable Rust toolchain with the `aarch64-linux-android` target
+- `cargo-ndk`
 - Gradle 8.13 (until a verified Gradle Wrapper is committed)
 
-Run from the repository root:
+Run from the repository root. Build the Rust JNI library before Gradle so the APK packages its `arm64-v8a` shared library:
 
 ```sh
+cargo install cargo-ndk --locked
+cargo ndk -t arm64-v8a -p 31 -o app/src/main/jniLibs build --manifest-path rust-core/Cargo.toml --release
 gradle :app:testDebugUnitTest
 gradle :app:lintDebug
 gradle :app:assembleDebug
 ```
 
-The debug APK is generated at `app/build/outputs/apk/debug/app-debug.apk`.
+The debug APK is generated at `app/build/outputs/apk/debug/app-debug.apk`. When the native library is unavailable (for example, a Kotlin-only local build), ExambroDX falls back to its existing Kotlin URL policy.
 
 GitHub Actions runs the same unit-test, lint, and debug-APK tasks on pushes to `main`, pull requests, and manual dispatch. See [Android CI](docs/CI.md). CI is a validation loop, not a development stop condition.
 
