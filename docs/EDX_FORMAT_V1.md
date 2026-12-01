@@ -47,7 +47,7 @@ The full ZIP is encrypted before it is written to the .edx file. The importer de
 - Import: selects a `.edx` file, requests its password, authenticates the GCM tag, and validates the manifest.
 - The native authoring UI supports optional instructions, an optional 1–1,440 minute time limit, and single-choice, multiple-choice, true/false, and short-answer questions. Multiple questions can be included in one package. Choice questions accept 2–10 options; true/false uses two fixed options; short-answer has no options.
 - Import authenticates and decrypts the package locally, validates the manifest and question document, and rejects packages that contain no startable questions.
-- The native exam session records responses in memory only. Its optional countdown uses Android's monotonic elapsed-realtime clock, so changing the wall clock does not extend the session. It does not upload results, persist submissions across process death, or calculate a score because v1 packages do not carry an answer key.
+- The native exam session does not write responses to durable app storage or upload them. Compose saved-instance state may restore an active session during normal Android Activity recreation, but it is not a durable submission record and is not guaranteed after force-stop or reboot. Its optional countdown uses Android's monotonic elapsed-realtime clock, so changing the wall clock does not extend the session. The app does not calculate a score because v1 packages do not carry an answer key.
 - The authoring and import flows use Android's Storage Access Framework. Passwords are requested per operation and are not stored by the app.
 
 ## 6. Security boundaries
