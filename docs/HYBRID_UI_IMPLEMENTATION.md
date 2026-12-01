@@ -9,10 +9,10 @@
 - Android host retains Kotlin/Java as the native authority; the browser shell now uses Jetpack Compose + Material 3 and hosts the existing Android System WebView through `AndroidView` interoperability.
 - Minimum SDK is 31; compile/target SDK is 36.
 - JDK target is 17; Android Gradle Plugin is 8.13.2 and Kotlin plugin is 2.2.21.
-- CI uses Gradle 8.13, runs unit tests, Android lint, and debug APK assembly.
+- CI uses Gradle 8.13, runs Flutter analysis/widget tests, Android unit tests, lint, and debug APK assembly. The workflow checks `runner.debug` and emits a warning when repository-level debug logging is not enabled; full GitHub runner/step diagnostics require repository secrets or variables `ACTIONS_STEP_DEBUG=true` and `ACTIONS_RUNNER_DEBUG=true`.
 - The repository currently has no committed Gradle Wrapper at `gradle/wrapper/gradle-wrapper.properties`.
 - Current PR #2 is open against `main`; do not merge as part of this work.
-- Latest verified Android CI run #128 completed successfully before this research update.
+- PR #2 remains open against `main`; the latest CI attempt during this update is #149 and is still running. Run #148 failed before Gradle because the generated Flutter module did not contain `.android/include_flutter.groovy`.
 
 ## 2. Implemented Compose baseline
 
@@ -26,12 +26,12 @@
 
 ### Flutter Add-to-App baseline
 
-- Tracked Flutter source lives in `flutter_module_source/`; `scripts/bootstrap_flutter_module.sh` generates the ignored `flutter_module/` Add-to-App module and installs its Dart dependencies.
+- Tracked Flutter source lives in `flutter_module_source/`; `scripts/bootstrap_flutter_module.sh` generates the ignored `flutter_module/` Add-to-App module, allows Flutter project creation to initialize its generated Android wrapper, installs Dart dependencies, and verifies `.android/include_flutter.groovy` before Gradle configuration.
 - The Android host links the generated `:flutter` Gradle project and launches `FlutterToolsActivity` inside the same application process/package.
 - `org.exambrodx/hybrid` is a bidirectional MethodChannel: Dart requests a read-only exam snapshot with `getExamSnapshot`; Kotlin sends `nativeReady` and the same snapshot to Dart.
 - The bridge exposes only status, current URL, and allowed-host count. Flutter cannot change the allowlist, navigate WebView, grant permissions, or change exam lifecycle/security state.
 - Flutter Activity owns its engine lifecycle through Flutter's Activity embedding; Compose does not create or retain a FlutterEngine during recomposition.
-- CI now bootstraps the module, runs `flutter analyze` and `flutter test`, then runs Android unit tests, lint, and debug APK assembly. CI must pass before this is considered build-verified.
+- CI now bootstraps the module, runs `flutter analyze` and `flutter test`, then runs Android unit tests, lint, and debug APK assembly. Run #148 proved Flutter analysis and the widget test pass, but failed because the module wrapper was not generated. Run #149 tests the bootstrap adjustment. This migration is not build-verified until the complete Android job passes.
 - Pigeon remains the next bridge-hardening step for generated typed APIs and versioned request/response contracts.
 
 ## 4. Recommended integration shape
