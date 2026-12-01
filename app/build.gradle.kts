@@ -59,6 +59,5 @@ dependencies {
     if (providers.gradleProperty("includeFlutterTools").orNull == "true") {
         add("toolsImplementation", project(":flutter"))
     }
-    debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")
 }
