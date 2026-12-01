@@ -199,6 +199,7 @@ object EdxPackageCodec {
             return output.toByteArray()
         } finally {
             buffer.fill(0)
+            output.reset()
         }
     }
 
