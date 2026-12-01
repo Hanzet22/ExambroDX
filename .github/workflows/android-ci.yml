@@ -70,6 +70,26 @@ jobs:
           --no-daemon
           --stacktrace
 
+      - name: Verify standard runtime excludes Flutter and enforce size budgets
+        shell: bash
+        run: |
+          set -euo pipefail
+          gradle :app:dependencies --configuration standardReleaseRuntimeClasspath --no-daemon > standard-runtime-dependencies.txt
+          if grep -Eiq 'io\.flutter|flutter_embedding|project :flutter' standard-runtime-dependencies.txt; then
+            echo "The standard runtime unexpectedly contains Flutter dependencies." >&2
+            exit 1
+          fi
+          debug_apk="app/build/outputs/apk/standard/debug/app-standard-debug.apk"
+          release_apk="app/build/outputs/apk/standard/release/app-standard-release-unsigned.apk"
+          [[ -f "$debug_apk" && -f "$release_apk" ]]
+          debug_bytes="$(stat -c '%s' "$debug_apk")"
+          release_bytes="$(stat -c '%s' "$release_apk")"
+          debug_limit=$((45 * 1024 * 1024))
+          release_limit=$((60 * 1024 * 1024))
+          printf 'Standard debug APK: %s bytes\nStandard release APK: %s bytes\n' "$debug_bytes" "$release_bytes"
+          (( debug_bytes <= debug_limit )) || { echo "Standard debug APK exceeded 45 MiB." >&2; exit 1; }
+          (( release_bytes <= release_limit )) || { echo "Standard release APK exceeded 60 MiB." >&2; exit 1; }
+
       - name: Set up Flutter stable
         uses: subosito/flutter-action@v2
         with:
