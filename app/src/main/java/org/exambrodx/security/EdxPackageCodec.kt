@@ -18,7 +18,7 @@ import javax.crypto.spec.SecretKeySpec
 /**
  * EDXPKG01 container:
  * magic[8] || salt[16] || nonce[12] || AES-256-GCM ciphertext+tag.
- * The encrypted plaintext is a ZIP package containing manifest.json and exam/README.txt.
+ * The encrypted plaintext is a ZIP package containing manifest.json and exam/questions.json.
  */
 object EdxPackageCodec {
     private val MAGIC = "EDXPKG01".toByteArray(StandardCharsets.US_ASCII)
@@ -32,22 +32,27 @@ object EdxPackageCodec {
     private const val MAX_ENTRIES = 64
     private val random = SecureRandom()
 
-    data class PackageInfo(val manifestJson: String, val title: String)
+    data class PackageInfo(
+        val manifestJson: String,
+        val title: String,
+        val exam: EdxExamDocument
+    )
 
-    fun create(title: String, description: String, password: CharArray): ByteArray {
+    fun create(title: String, description: String, password: CharArray): ByteArray =
+        create(EdxExamDocument(title.trim(), description.trim()), password)
+
+    fun create(exam: EdxExamDocument, password: CharArray): ByteArray {
         require(password.size >= 12) { "Password must contain at least 12 characters." }
-        val safeTitle = title.trim()
-        require(safeTitle.isNotEmpty() && safeTitle.length <= 120) { "Exam title must be 1–120 characters." }
-        require(description.length <= 2_000) { "Description is too long." }
-
-        val manifest = """{"format":"edx","version":1,"title":"${jsonEscape(safeTitle)}","description":"${jsonEscape(description.trim())}","encryption":"AES-256-GCM","createdAt":"${java.time.Instant.now()}"}"""
+        exam.validate()
+        val safeTitle = exam.title.trim()
+        val manifest = """{"format":"edx","version":1,"title":"${jsonEscape(safeTitle)}","description":"${jsonEscape(exam.description.trim())}","encryption":"AES-256-GCM","createdAt":"${java.time.Instant.now()}"}"""
         val plainZip = ByteArrayOutputStream().use { output ->
             ZipOutputStream(output).use { zip ->
                 zip.putNextEntry(ZipEntry("manifest.json"))
                 zip.write(manifest.toByteArray(StandardCharsets.UTF_8))
                 zip.closeEntry()
-                zip.putNextEntry(ZipEntry("exam/README.txt"))
-                zip.write("Add exam content using a compatible ExambroDX authoring workflow.".toByteArray(StandardCharsets.UTF_8))
+                zip.putNextEntry(ZipEntry("exam/questions.json"))
+                zip.write(exam.toJson().toByteArray(StandardCharsets.UTF_8))
                 zip.closeEntry()
             }
             output.toByteArray()
@@ -96,6 +101,7 @@ object EdxPackageCodec {
 
         try {
             var manifest: String? = null
+            var questionsJson: String? = null
             var entryCount = 0
             var totalEntryBytes = 0
             ZipInputStream(ByteArrayInputStream(plainZip)).use { zip ->
@@ -112,9 +118,15 @@ object EdxPackageCodec {
                         val content = readBounded(zip, MAX_ENTRY_BYTES)
                         totalEntryBytes += content.size
                         require(totalEntryBytes <= 8 * 1024 * 1024) { "Package expands beyond the total content limit." }
-                        if (name == "manifest.json") {
-                            require(manifest == null) { "Package contains duplicate manifests." }
-                            manifest = String(content, StandardCharsets.UTF_8)
+                        when (name) {
+                            "manifest.json" -> {
+                                require(manifest == null) { "Package contains duplicate manifests." }
+                                manifest = String(content, StandardCharsets.UTF_8)
+                            }
+                            "exam/questions.json" -> {
+                                require(questionsJson == null) { "Package contains duplicate question documents." }
+                                questionsJson = String(content, StandardCharsets.UTF_8)
+                            }
                         }
                         content.fill(0)
                     }
@@ -129,7 +141,12 @@ object EdxPackageCodec {
             val title = Regex("\"title\"\\s*:\\s*\"((?:\\\\.|[^\\"])*)\"")
                 .find(manifestText)?.groupValues?.get(1)?.let(::jsonUnescape).orEmpty()
             require(title.isNotBlank()) { "Manifest title is missing." }
-            return PackageInfo(manifestText, title)
+            val description = Regex("\\"description\\"\\s*:\\s*\\"((?:\\\\.|[^\\"])*)\\"")
+                .find(manifestText)?.groupValues?.get(1)?.let(::jsonUnescape).orEmpty()
+            val exam = questionsJson?.let(EdxExamDocument::fromJson)
+                ?: EdxExamDocument(title = title, description = description)
+            require(exam.title == title) { "Manifest and question document titles do not match." }
+            return PackageInfo(manifestText, title, exam)
         } finally {
             plainZip.fill(0)
         }
