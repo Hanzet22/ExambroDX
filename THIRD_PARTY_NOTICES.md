@@ -25,3 +25,4 @@
 - Do not imply that ExambroDX is endorsed by Android, Google, Flutter, or any examination provider.
 
 This file is an engineering inventory, not legal advice or a claim that the release dependency audit is complete.
+- kotlinx.serialization JSON: Apache License 2.0.
