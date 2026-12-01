@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-01  
 **Target:** `feature/ux-ui`  
-**Status:** Jetpack Compose browser shell implemented on `feature/ux-ui`; Flutter Add-to-App, typed Kotlin↔Dart messaging, and device-level validation remain pending.
+**Status:** Jetpack Compose browser shell and a Flutter Add-to-App diagnostics surface are implemented on `feature/ux-ui`. The initial Kotlin↔Dart MethodChannel is read-only; Pigeon-generated typed APIs, broader lifecycle testing, and physical-device validation remain pending.
 
 ## 1. Repository baseline verified
 
@@ -24,7 +24,17 @@
 - Added a polite accessibility live region for status changes and retained visible text labels for actions.
 - The current CI run must pass before this migration is treated as build-verified; physical-device TalkBack, keyboard, and screen-size checks remain outstanding.
 
-## 3. Recommended integration shape
+### Flutter Add-to-App baseline
+
+- Tracked Flutter source lives in `flutter_module_source/`; `scripts/bootstrap_flutter_module.sh` generates the ignored `flutter_module/` Add-to-App module and installs its Dart dependencies.
+- The Android host links the generated `:flutter` Gradle project and launches `FlutterToolsActivity` inside the same application process/package.
+- `org.exambrodx/hybrid` is a bidirectional MethodChannel: Dart requests a read-only exam snapshot with `getExamSnapshot`; Kotlin sends `nativeReady` and the same snapshot to Dart.
+- The bridge exposes only status, current URL, and allowed-host count. Flutter cannot change the allowlist, navigate WebView, grant permissions, or change exam lifecycle/security state.
+- Flutter Activity owns its engine lifecycle through Flutter's Activity embedding; Compose does not create or retain a FlutterEngine during recomposition.
+- CI now bootstraps the module, runs `flutter analyze` and `flutter test`, then runs Android unit tests, lint, and debug APK assembly. CI must pass before this is considered build-verified.
+- Pigeon remains the next bridge-hardening step for generated typed APIs and versioned request/response contracts.
+
+## 4. Recommended integration shape
 
 ### Compose host
 
@@ -51,7 +61,7 @@ Prefer this order of integration:
 - Define stable channel/API names, message versioning, error codes, and stream cancellation ownership.
 - Flutter must not decide whether a URL, host, permission, or exam lifecycle transition is trusted.
 
-## 4. WebView and WebAssembly
+## 5. WebView and WebAssembly
 
 - Keep Android System WebView as the sole production browser engine.
 - Do not bundle Crosswalk, GeckoView, Chrome, or a separate Chromium runtime.
@@ -62,7 +72,7 @@ Prefer this order of integration:
 - Keep remote exam content untrusted. Do not expose unrestricted `addJavascriptInterface` APIs. Maintain HTTPS, exact-host navigation policy, TLS error cancellation, disabled file access, and Safe Browsing.
 - For AndroidX WebKit features, use `WebViewFeature.isFeatureSupported` for the specific feature; this is not a general WASM support query.
 
-## 5. Accessibility implementation gates
+## 6. Accessibility implementation gates
 
 Accessibility must be tested across four surfaces: Compose, Flutter, Android Views, and WebView content.
 
@@ -93,7 +103,7 @@ Accessibility must be tested across four surfaces: Compose, Flutter, Android Vie
 
 Automated accessibility checks are a useful gate, not a substitute for manual assistive-technology testing or a WCAG conformance claim.
 
-## 6. CI plan
+## 7. CI plan
 
 Keep the current Android CI green and add stages only when the corresponding toolchain exists in the repository.
 
@@ -104,7 +114,7 @@ Keep the current Android CI green and add stages only when the corresponding too
 5. Add Playwright for web exam-page E2E in a separate test package; it does not directly control the embedded Android WebView.
 6. Keep manual TalkBack/Switch Access validation as a release checklist; do not pretend it is covered by headless CI.
 
-## 7. Implementation sequence
+## 8. Implementation sequence
 
 - [ ] Add stable Compose dependencies and Compose UI test dependencies.
 - [ ] Migrate one native screen to Compose while preserving existing WebView security and navigation logic.
@@ -148,7 +158,7 @@ Keep the current Android CI green and add stages only when the corresponding too
 
 These studies inform inclusive design and evaluation priorities. They do not establish medical conclusions or certify ExambroDX.
 
-## 9. Explicitly out of scope
+## 10. Explicitly out of scope
 
 - Life-sciences databases are not relevant to this Android UI/WebView engineering task and no matching connected Life Sciences database tool is available in this session.
 - No medical or clinical functionality is being added to ExambroDX.
