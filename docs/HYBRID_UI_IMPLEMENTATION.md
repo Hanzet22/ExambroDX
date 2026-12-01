@@ -9,10 +9,11 @@
 - Android host retains Kotlin/Java as the native authority; the browser shell now uses Jetpack Compose + Material 3 and hosts the existing Android System WebView through `AndroidView` interoperability.
 - Minimum SDK is 31; compile/target SDK is 36.
 - JDK target is 17; Android Gradle Plugin is 8.13.2 and Kotlin plugin is 2.2.21.
-- CI uses Gradle 8.13, runs Flutter analysis/widget tests, Android unit tests, lint, and debug APK assembly. The workflow checks `runner.debug` and emits a warning when repository-level debug logging is not enabled; full GitHub runner/step diagnostics require repository secrets or variables `ACTIONS_STEP_DEBUG=true` and `ACTIONS_RUNNER_DEBUG=true`.
+- CI pins Flutter 3.47.8 and Gradle 8.14.0 to keep the Flutter Add-to-App toolchain compatible with the existing AGP 8.13.2 and Kotlin 2.2.21 project. It runs Flutter analysis/widget tests, Android unit tests, lint, and debug APK assembly. The workflow checks `runner.debug` and emits a warning when repository-level debug logging is not enabled; full GitHub runner/step diagnostics require repository secrets or variables `ACTIONS_STEP_DEBUG=true` and `ACTIONS_RUNNER_DEBUG=true`.
 - The repository currently has no committed Gradle Wrapper at `gradle/wrapper/gradle-wrapper.properties`.
 - Current PR #2 is open against `main`; do not merge as part of this work.
-- CI #149 was cancelled during Flutter SDK setup; bootstrap and Android build steps were skipped. It is not a code failure and does not verify the recent bootstrap correction.
+- CI #149 was cancelled during Flutter SDK setup; bootstrap and Android build steps were skipped.
+- CI #150 verified that Flutter module bootstrap, `flutter analyze`, and `flutter test` passed, but Android Gradle configuration failed because Flutter 3.50.1 requires Gradle 9.3.1 while the workflow used Gradle 8.13. The log also confirmed `runner.debug=0`.
 
 ## 2. Implemented Compose baseline
 
@@ -36,7 +37,7 @@
 - The host-side FlutterApi uses Pigeon's `@asyncCallback` mode so native notifications remain callback-based without adding a coroutine dependency to the Activity.
 - Added JVM unit coverage for snapshot field updates and normalization of missing URLs/negative host counts.
 - Flutter Activity owns its engine lifecycle through Flutter's Activity embedding; Compose does not create or retain a FlutterEngine during recomposition.
-- CI now bootstraps the module, runs `flutter analyze` and `flutter test`, then runs Android unit tests, lint, and debug APK assembly. Run #148 proved Flutter analysis and the widget test pass, but failed because the module wrapper was not generated. Run #149 was cancelled during Flutter SDK setup before bootstrap ran. The Pigeon bridge now extends the bootstrap; this migration is not build-verified until a debug-enabled complete Android job passes.
+- CI now bootstraps the module, runs `flutter analyze` and `flutter test`, then runs Android unit tests, lint, and debug APK assembly. Run #148 proved Flutter analysis and the widget test pass, but failed because the module wrapper was not generated. Run #149 was cancelled during Flutter SDK setup. Run #150 passed Flutter bootstrap/analyze/widget tests but failed at Gradle configuration because Flutter 3.50.1 required Gradle 9.3.1 while the workflow used 8.13. The workflow is now pinned to Flutter 3.47.8 and Gradle 8.14.0; this toolchain adjustment and Pigeon bridge are not build-verified until a debug-enabled complete Android job passes.
 - Pigeon is now the bridge contract in source; the generated bindings and Android build still require a debug-enabled CI verification.
 
 ## 4. Recommended integration shape
