@@ -30,6 +30,8 @@ class _HybridDiagnosticsPageState extends State<HybridDiagnosticsPage>
     implements ExambroFlutterApi {
   static const int _supportedProtocolVersion = 1;
 
+  static const int _supportedProtocolVersion = 1;
+
   final ExambroHostApi _hostApi = ExambroHostApi();
   ExamSnapshot? _snapshot;
   String _bridgeState = 'Waiting for native host';
