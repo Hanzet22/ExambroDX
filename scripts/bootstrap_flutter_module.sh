@@ -10,13 +10,12 @@ command -v flutter >/dev/null 2>&1 || {
   exit 1
 }
 
-# The Flutter module template configures its supported platform itself.
-# The --platforms option is not accepted by `flutter create --template module`.
+# Let Flutter initialize its generated Add-to-App wrapper as part of project
+# creation. --no-pub can leave .android uninitialized on some SDK releases.
 flutter create \
   --template module \
   --org org.exambrodx \
   --project-name exambrodx_flutter \
-  --no-pub \
   --overwrite \
   "$MODULE"
 
@@ -31,8 +30,10 @@ FLUTTER_INCLUDE="$MODULE/.android/include_flutter.groovy"
 if [[ ! -f "$FLUTTER_INCLUDE" ]]; then
   echo "Flutter module bootstrap did not generate the expected Gradle include script:" >&2
   echo "  $FLUTTER_INCLUDE" >&2
+  echo "Flutter version:" >&2
+  flutter --version >&2
   echo "Generated module directory contents:" >&2
-  find "$MODULE" -maxdepth 3 -mindepth 1 -print | sort >&2
+  find "$MODULE" -maxdepth 4 -mindepth 1 -print | sort >&2
   exit 1
 fi
 
