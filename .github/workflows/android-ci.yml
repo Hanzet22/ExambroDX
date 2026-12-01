@@ -79,9 +79,9 @@ jobs:
             echo "The standard runtime unexpectedly contains Flutter dependencies." >&2
             exit 1
           fi
-          debug_apk="app/build/outputs/apk/standard/debug/app-standard-debug.apk"
-          release_apk="app/build/outputs/apk/standard/release/app-standard-release-unsigned.apk"
-          [[ -f "$debug_apk" && -f "$release_apk" ]]
+          debug_apk="$(find app/build/outputs/apk/standard/debug -maxdepth 1 -name '*.apk' -print -quit)"
+          release_apk="$(find app/build/outputs/apk/standard/release -maxdepth 1 -name '*.apk' -print -quit)"
+          [[ -n "$debug_apk" && -n "$release_apk" ]]
           debug_bytes="$(stat -c '%s' "$debug_apk")"
           release_bytes="$(stat -c '%s' "$release_apk")"
           debug_limit=$((45 * 1024 * 1024))
