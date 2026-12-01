@@ -100,6 +100,43 @@ class EdxPackageCodecTest {
         assertEquals(exam.description, imported.description)
     }
 
+    @Test
+    fun roundTripsEveryQuestionTypeAndTimedInstructions() {
+        val exam = EdxExamDocument(
+            title = "Comprehensive Assessment",
+            description = "Local package compatibility test",
+            instructions = "Read each question carefully.",
+            durationSeconds = 3_600,
+            questions = listOf(
+                EdxQuestion(
+                    id = "single",
+                    prompt = "Choose one.",
+                    type = EdxQuestionType.SINGLE_CHOICE,
+                    options = listOf(EdxOption("a", "A"), EdxOption("b", "B"))
+                ),
+                EdxQuestion(
+                    id = "multiple",
+                    prompt = "Choose all that apply.",
+                    type = EdxQuestionType.MULTIPLE_CHOICE,
+                    options = listOf(EdxOption("a", "A"), EdxOption("b", "B"), EdxOption("c", "C"))
+                ),
+                EdxQuestion(
+                    id = "boolean",
+                    prompt = "This statement is true.",
+                    type = EdxQuestionType.TRUE_FALSE,
+                    options = listOf(EdxOption("true", "True"), EdxOption("false", "False"))
+                ),
+                EdxQuestion(
+                    id = "short",
+                    prompt = "Explain your answer.",
+                    type = EdxQuestionType.SHORT_ANSWER
+                )
+            )
+        )
+        val imported = EdxPackageCodec.inspect(EdxPackageCodec.create(exam, password), password).exam
+        assertEquals(exam, imported)
+    }
+
     private fun sampleExam() = EdxExamDocument(
         title = "Midterm Exam",
         description = "Network fundamentals",
