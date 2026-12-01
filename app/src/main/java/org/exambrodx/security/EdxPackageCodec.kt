@@ -1,0 +1,171 @@
+package org.exambrodx.security
+
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
+import java.nio.charset.StandardCharsets
+import java.security.SecureRandom
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
+import javax.crypto.AEADBadTagException
+import javax.crypto.Cipher
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.spec.PBEKeySpec
+import javax.crypto.spec.SecretKeySpec
+
+/**
+ * EDXPKG01 container:
+ * magic[8] || salt[16] || nonce[12] || AES-256-GCM ciphertext+tag.
+ * The encrypted plaintext is a ZIP package containing manifest.json and exam/README.txt.
+ */
+object EdxPackageCodec {
+    private val MAGIC = "EDXPKG01".toByteArray(StandardCharsets.US_ASCII)
+    private const val SALT_BYTES = 16
+    private const val NONCE_BYTES = 12
+    private const val TAG_BITS = 128
+    private const val KEY_BITS = 256
+    private const val PBKDF2_ITERATIONS = 600_000
+    private const val MAX_PACKAGE_BYTES = 64 * 1024 * 1024
+    private const val MAX_ENTRY_BYTES = 2 * 1024 * 1024
+    private const val MAX_ENTRIES = 64
+    private val random = SecureRandom()
+
+    data class PackageInfo(val manifestJson: String, val title: String)
+
+    fun create(title: String, description: String, password: CharArray): ByteArray {
+        require(password.size >= 12) { "Password must contain at least 12 characters." }
+        val safeTitle = title.trim()
+        require(safeTitle.isNotEmpty() && safeTitle.length <= 120) { "Exam title must be 1–120 characters." }
+        require(description.length <= 2_000) { "Description is too long." }
+
+        val manifest = """{"format":"edx","version":1,"title":"${jsonEscape(safeTitle)}","description":"${jsonEscape(description.trim())}","encryption":"AES-256-GCM","createdAt":"${java.time.Instant.now()}"}"""
+        val plainZip = ByteArrayOutputStream().use { output ->
+            ZipOutputStream(output).use { zip ->
+                zip.putNextEntry(ZipEntry("manifest.json"))
+                zip.write(manifest.toByteArray(StandardCharsets.UTF_8))
+                zip.closeEntry()
+                zip.putNextEntry(ZipEntry("exam/README.txt"))
+                zip.write("Add exam content using a compatible ExambroDX authoring workflow.".toByteArray(StandardCharsets.UTF_8))
+                zip.closeEntry()
+            }
+            output.toByteArray()
+        }
+        require(plainZip.size <= MAX_PACKAGE_BYTES) { "Package exceeds the size limit." }
+
+        val salt = ByteArray(SALT_BYTES).also(random::nextBytes)
+        val nonce = ByteArray(NONCE_BYTES).also(random::nextBytes)
+        val key = deriveKey(password, salt)
+        return try {
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(TAG_BITS, nonce))
+            val encrypted = cipher.doFinal(plainZip)
+            ByteBuffer.allocate(MAGIC.size + SALT_BYTES + NONCE_BYTES + encrypted.size)
+                .put(MAGIC).put(salt).put(nonce).put(encrypted).array()
+        } finally {
+            plainZip.fill(0)
+        }
+    }
+
+    fun inspect(packageBytes: ByteArray, password: CharArray): PackageInfo {
+        require(packageBytes.size in (MAGIC.size + SALT_BYTES + NONCE_BYTES + 16)..MAX_PACKAGE_BYTES) {
+            "Invalid or oversized EDX package."
+        }
+        val input = ByteBuffer.wrap(packageBytes)
+        val magic = ByteArray(MAGIC.size).also(input::get)
+        require(magic.contentEquals(MAGIC)) { "Not a supported .edx package." }
+        val salt = ByteArray(SALT_BYTES).also(input::get)
+        val nonce = ByteArray(NONCE_BYTES).also(input::get)
+        val encrypted = ByteArray(input.remaining()).also(input::get)
+        val key = deriveKey(password, salt)
+        val plainZip = try {
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BITS, nonce))
+            cipher.doFinal(encrypted)
+        } catch (_: AEADBadTagException) {
+            throw SecurityException("Password is incorrect or the .edx file was modified.")
+        } finally {
+            encrypted.fill(0)
+        }
+
+        try {
+            var manifest: String? = null
+            var entryCount = 0
+            ZipInputStream(ByteArrayInputStream(plainZip)).use { zip ->
+                while (true) {
+                    val entry = zip.nextEntry ?: break
+                    entryCount++
+                    require(entryCount <= MAX_ENTRIES) { "Package contains too many entries." }
+                    val name = entry.name
+                    require(!name.startsWith("/") && !name.contains("\\") &&
+                        name.split("/").none { it == ".." || it.isEmpty() }) {
+                        "Package contains an unsafe entry path."
+                    }
+                    if (!entry.isDirectory) {
+                        val content = readBounded(zip, MAX_ENTRY_BYTES)
+                        if (name == "manifest.json") {
+                            require(manifest == null) { "Package contains duplicate manifests." }
+                            manifest = String(content, StandardCharsets.UTF_8)
+                        }
+                        content.fill(0)
+                    }
+                    zip.closeEntry()
+                }
+            }
+            val manifestText = requireNotNull(manifest) { "Package manifest is missing." }
+            require(manifestText.contains("\"format\":\"edx\"") &&
+                manifestText.contains("\"version\":1")) { "Unsupported EDX manifest version." }
+            val title = Regex("\"title\"\\s*:\\s*\"((?:\\\\.|[^\\"])*)\"")
+                .find(manifestText)?.groupValues?.get(1)?.let(::jsonUnescape).orEmpty()
+            require(title.isNotBlank()) { "Manifest title is missing." }
+            return PackageInfo(manifestText, title)
+        } finally {
+            plainZip.fill(0)
+        }
+    }
+
+    private fun deriveKey(password: CharArray, salt: ByteArray): SecretKeySpec {
+        val spec = PBEKeySpec(password, salt, PBKDF2_ITERATIONS, KEY_BITS)
+        return try {
+            val bytes = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+                .generateSecret(spec).encoded
+            try { SecretKeySpec(bytes, "AES") } finally { bytes.fill(0) }
+        } finally {
+            spec.clearPassword()
+        }
+    }
+
+    private fun readBounded(input: java.io.InputStream, limit: Int): ByteArray {
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(8 * 1024)
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            require(output.size() + count <= limit) { "Package entry exceeds the size limit." }
+            output.write(buffer, 0, count)
+        }
+        buffer.fill(0)
+        return output.toByteArray()
+    }
+
+    private fun jsonEscape(value: String): String = buildString {
+        value.forEach { ch ->
+            when (ch) {
+                '\\' -> append("\\\\")
+                '"' -> append("\\\"")
+                '\n' -> append("\\n")
+                '\r' -> append("\\r")
+                '\t' -> append("\\t")
+                else -> if (ch.code < 0x20) append("\\u%04x".format(ch.code)) else append(ch)
+            }
+        }
+    }
+
+    private fun jsonUnescape(value: String): String = value
+        .replace("\\\"", "\"")
+        .replace("\\\\", "\\")
+        .replace("\\n", "\n")
+        .replace("\\r", "\r")
+        .replace("\\t", "\t")
+}
