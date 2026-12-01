@@ -42,7 +42,7 @@ class _HybridDiagnosticsPageState extends State<HybridDiagnosticsPage>
   }
 
   @override
-  void nativeReady(ExamSnapshot snapshot) {
+  Future<void> nativeReady(ExamSnapshot snapshot) async {
     _acceptSnapshot(snapshot, 'Native host connected');
   }
 
