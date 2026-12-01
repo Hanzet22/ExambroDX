@@ -59,7 +59,9 @@ pub fn parse_allowed_host(raw: &str) -> Option<String> {
     if candidate.is_empty()
         || candidate.chars().any(char::is_whitespace)
         || candidate.ends_with('.')
-        || candidate.chars().any(|ch| matches!(ch, '/' | ':' | '@' | '?' | '#' | '*' | '\\'))
+        || candidate
+            .chars()
+            .any(|ch| matches!(ch, '/' | ':' | '@' | '?' | '#' | '*' | '\\'))
     {
         return None;
     }
@@ -89,9 +91,9 @@ pub fn allows_main_frame_navigation(raw: &str, allowed_hosts: &[String]) -> bool
     let Some(target) = parse_initial_url(raw) else {
         return false;
     };
-    allowed_hosts.iter().any(|entry| {
-        parse_allowed_host(entry).as_deref() == Some(target.origin.host.as_str())
-    })
+    allowed_hosts
+        .iter()
+        .any(|entry| parse_allowed_host(entry).as_deref() == Some(target.origin.host.as_str()))
 }
 
 fn validated_domain(url: &Url) -> Option<String> {
@@ -107,7 +109,9 @@ fn validated_domain(url: &Url) -> Option<String> {
             || label.len() > 63
             || label.starts_with('-')
             || label.ends_with('-')
-            || !label.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+            || !label
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
         {
             return None;
         }
@@ -163,8 +167,14 @@ mod tests {
 
     #[test]
     fn validates_hostname_only_allowlist_entries() {
-        assert_eq!(parse_allowed_host("EXAMPLE.com"), Some("example.com".into()));
-        assert_eq!(parse_allowed_host("login.example.com"), Some("login.example.com".into()));
+        assert_eq!(
+            parse_allowed_host("EXAMPLE.com"),
+            Some("example.com".into())
+        );
+        assert_eq!(
+            parse_allowed_host("login.example.com"),
+            Some("login.example.com".into())
+        );
         for input in [
             "",
             "https://example.com",
@@ -194,10 +204,22 @@ mod tests {
     #[test]
     fn exact_host_matching_does_not_trust_subdomains() {
         let allowed = vec!["example.com".to_string()];
-        assert!(allows_main_frame_navigation("https://example.com/exam", &allowed));
-        assert!(!allows_main_frame_navigation("https://login.example.com/exam", &allowed));
-        assert!(!allows_main_frame_navigation("https://example.com.evil.test/", &allowed));
-        assert!(!allows_main_frame_navigation("http://example.com/", &allowed));
+        assert!(allows_main_frame_navigation(
+            "https://example.com/exam",
+            &allowed
+        ));
+        assert!(!allows_main_frame_navigation(
+            "https://login.example.com/exam",
+            &allowed
+        ));
+        assert!(!allows_main_frame_navigation(
+            "https://example.com.evil.test/",
+            &allowed
+        ));
+        assert!(!allows_main_frame_navigation(
+            "http://example.com/",
+            &allowed
+        ));
     }
 
     #[test]
