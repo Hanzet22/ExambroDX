@@ -4,10 +4,12 @@ import android.app.ActivityManager
 import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.PackageManager
 import java.io.ByteArrayInputStream
 import android.content.res.Configuration
 import android.net.Uri
 import android.os.Bundle
+import android.os.Process
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
@@ -350,6 +352,17 @@ class MainActivity : ComponentActivity() {
                 fileChooserParams: WebChromeClient.FileChooserParams
             ): Boolean {
                 pendingFileCallback?.onReceiveValue(null)
+                pendingFileCallback = null
+
+                if (
+                    fileChooserParams.mode != WebChromeClient.FileChooserParams.MODE_OPEN &&
+                    fileChooserParams.mode != WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE
+                ) {
+                    filePathCallback.onReceiveValue(null)
+                    statusText.text = "This file request mode is unsupported. Only read-only file attachments are allowed."
+                    return true
+                }
+
                 pendingFileCallback = filePathCallback
                 statusText.text = "Choose an attachment using the Android document picker."
                 launchDocumentPicker(fileChooserParams)
@@ -426,6 +439,10 @@ class MainActivity : ComponentActivity() {
             pendingFileCallback?.onReceiveValue(null)
             pendingFileCallback = null
             statusText.text = "No compatible document picker is available."
+        } catch (_: SecurityException) {
+            pendingFileCallback?.onReceiveValue(null)
+            pendingFileCallback = null
+            statusText.text = "Android did not grant access to the document picker."
         }
     }
 
@@ -436,7 +453,7 @@ class MainActivity : ComponentActivity() {
                     for (index in 0 until clip.itemCount) add(clip.getItemAt(index).uri)
                 } ?: data.data?.let { add(it) }
             }
-            candidates.filter { it.scheme == "content" }
+            candidates.filter(::isSafeUploadUri)
                 .distinct()
                 .toTypedArray()
                 .takeIf { it.isNotEmpty() }
@@ -444,10 +461,22 @@ class MainActivity : ComponentActivity() {
         pendingFileCallback?.onReceiveValue(selectedUris)
         pendingFileCallback = null
         statusText.text = if (selectedUris == null) {
-            "File selection cancelled."
+            "File selection cancelled or no readable, user-granted attachment was returned."
         } else {
             "Selected " + selectedUris.size + " attachment(s)."
         }
+    }
+
+    private fun isSafeUploadUri(uri: Uri): Boolean {
+        if (!uri.scheme.equals("content", ignoreCase = true)) return false
+        val authority = uri.authority ?: return false
+        if (authority == packageName || authority.startsWith("$packageName.")) return false
+        return checkUriPermission(
+            uri,
+            Process.myPid(),
+            Process.myUid(),
+            Intent.FLAG_GRANT_READ_URI_PERMISSION
+        ) == PackageManager.PERMISSION_GRANTED
     }
 
     private fun showFocusModeDialog() {
