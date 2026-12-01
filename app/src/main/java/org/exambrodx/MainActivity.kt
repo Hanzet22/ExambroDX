@@ -31,6 +31,10 @@ import android.widget.TextView
 import android.widget.Toast
 import java.io.ByteArrayOutputStream
 import org.exambrodx.security.EdxPackageCodec
+import org.exambrodx.security.EdxExamDocument
+import org.exambrodx.security.EdxOption
+import org.exambrodx.security.EdxQuestion
+import org.exambrodx.security.EdxQuestionType
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
@@ -53,6 +57,8 @@ class MainActivity : ComponentActivity() {
     private var userAgentValue by androidx.compose.runtime.mutableStateOf("")
     private var importedFileNameValue by androidx.compose.runtime.mutableStateOf("No file selected")
     private var importedExamTitleValue by androidx.compose.runtime.mutableStateOf("No .edx package imported")
+    private var importedExam: EdxExamDocument? = null
+    private var pendingEdxExam: EdxExamDocument? = null
     private var pendingEdxBytes: ByteArray? = null
     private val createEdxDocument = registerForActivityResult(
         ActivityResultContracts.CreateDocument("application/vnd.exambrodx.edx")
@@ -61,6 +67,7 @@ class MainActivity : ComponentActivity() {
         pendingEdxBytes = null
         if (uri == null || bytes == null) {
             bytes?.fill(0)
+            pendingEdxExam = null
             statusValue = "EDX package creation cancelled."
         } else {
             runCatching {
@@ -68,11 +75,15 @@ class MainActivity : ComponentActivity() {
                     ?: error("Unable to open destination.")
             }.onSuccess {
                 importedFileNameValue = uri.lastPathSegment ?: "Created .edx package"
+                importedExam = pendingEdxExam
+                importedExamTitleValue = pendingEdxExam?.let { "${it.title} · ${it.questions.size} questions" }
+                    ?: "Package saved"
                 statusValue = "Encrypted .edx package created successfully."
             }.onFailure {
                 statusValue = "Could not save .edx package: ${it.message ?: "storage error"}"
             }
             bytes.fill(0)
+            pendingEdxExam = null
         }
     }
     private var defaultUserAgent: String = ""
@@ -141,6 +152,8 @@ class MainActivity : ComponentActivity() {
                 onImportFile = { importExamDocument.launch(arrayOf("*/*")) },
                 onCreateEdx = { promptCreateEdx() },
                 importedExamTitle = importedExamTitleValue,
+                importedQuestionCount = importedExam?.questions?.size ?: 0,
+                onStartExam = { startImportedExam() },
                 onCreateShortcut = {
                     val candidate = addressValue.trim()
                     if (ExamUrlPolicy.parseInitialUrl(candidate) != null) {
@@ -322,47 +335,66 @@ class MainActivity : ComponentActivity() {
             hint = "Confirm package password"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
         }
+        val questions = mutableListOf<EdxQuestion>()
+        val addQuestionButton = Button(this).apply {
+            text = "Add question (required)"
+            setOnClickListener {
+                promptQuestionEditor { question ->
+                    questions.add(question)
+                    text = "Questions added: ${questions.size}"
+                }
+            }
+        }
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(8), dp(20), 0)
             addView(title, matchWrap())
             addView(description, matchWrap())
+            addView(addQuestionButton, matchWrap())
             addView(password, matchWrap())
             addView(confirmPassword, matchWrap())
         }
         AlertDialog.Builder(this)
             .setTitle("Create encrypted .edx")
-            .setMessage("Creates a version 1 package with an AES-256-GCM encrypted manifest. Keep the password safe; ExambroDX does not store it.")
+            .setMessage("Add one or more single-choice questions. AES-256-GCM protects the complete package. The password is never saved.")
             .setView(container)
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Create") { _, _ ->
-                val titleValue = title.text.toString()
-                val descriptionValue = description.text.toString()
                 val passwordChars = password.text.toString().toCharArray()
                 val confirmationChars = confirmPassword.text.toString().toCharArray()
                 if (!passwordChars.contentEquals(confirmationChars)) {
                     statusValue = "Password confirmation does not match."
-                    passwordChars.fill('\u0000')
-                    confirmationChars.fill('\u0000')
+                    passwordChars.fill('\\u0000')
+                    confirmationChars.fill('\\u0000')
                     return@setPositiveButton
                 }
-                confirmationChars.fill('\u0000')
+                confirmationChars.fill('\\u0000')
                 if (passwordChars.size < 12) {
                     statusValue = "Use a package password with at least 12 characters."
-                    passwordChars.fill('\u0000')
+                    passwordChars.fill('\\u0000')
+                    return@setPositiveButton
+                }
+                val exam = EdxExamDocument(
+                    title = title.text.toString().trim(),
+                    description = description.text.toString().trim(),
+                    questions = questions.toList()
+                )
+                val validation = runCatching { exam.validate(allowDraft = false) }
+                if (validation.isFailure) {
+                    statusValue = validation.exceptionOrNull()?.message ?: "Add a valid question before creating the package."
+                    passwordChars.fill('\\u0000')
                     return@setPositiveButton
                 }
                 statusValue = "Building encrypted .edx package…"
                 Thread {
-                    val result = runCatching {
-                        EdxPackageCodec.create(titleValue, descriptionValue, passwordChars)
-                    }
-                    passwordChars.fill('\u0000')
+                    val result = runCatching { EdxPackageCodec.create(exam, passwordChars) }
+                    passwordChars.fill('\\u0000')
                     runOnUiThread {
                         result.onSuccess { bytes ->
                             pendingEdxBytes?.fill(0)
                             pendingEdxBytes = bytes
-                            val safeName = titleValue.trim().replace(Regex("[^A-Za-z0-9._-]+"), "_")
+                            pendingEdxExam = exam
+                            val safeName = exam.title.replace(Regex("[^A-Za-z0-9._-]+"), "_")
                                 .trim('_').take(64).ifBlank { "exam" }
                             createEdxDocument.launch("$safeName.edx")
                         }.onFailure {
@@ -372,6 +404,66 @@ class MainActivity : ComponentActivity() {
                 }.start()
             }
             .show()
+    }
+
+    private fun promptQuestionEditor(onSave: (EdxQuestion) -> Unit) {
+        val prompt = EditText(this).apply {
+            hint = "Question prompt"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            minLines = 2
+        }
+        val options = EditText(this).apply {
+            hint = "One answer option per line (minimum 2)"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            minLines = 4
+            setText("Option A\\nOption B")
+        }
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), 0)
+            addView(prompt, matchWrap())
+            addView(options, matchWrap())
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Add single-choice question")
+            .setView(container)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Add") { _, _ ->
+                val optionTexts = options.text.toString().lineSequence()
+                    .map(String::trim).filter(String::isNotBlank).toList()
+                if (prompt.text.isNullOrBlank() || optionTexts.size !in 2..10) {
+                    statusValue = "A question needs a prompt and 2–10 non-empty options."
+                    return@setPositiveButton
+                }
+                onSave(
+                    EdxQuestion(
+                        id = "q_${java.util.UUID.randomUUID().toString().replace("-", "")}",
+                        prompt = prompt.text.toString().trim(),
+                        type = EdxQuestionType.SINGLE_CHOICE,
+                        options = optionTexts.mapIndexed { index, text ->
+                            EdxOption(id = "o${index + 1}", text = text)
+                        }
+                    )
+                )
+            }
+            .show()
+    }
+
+    private fun startImportedExam() {
+        val exam = importedExam
+        if (exam == null) {
+            statusValue = "Import or create an .edx package first."
+            return
+        }
+        val validation = runCatching { exam.validate(allowDraft = false) }
+        if (validation.isFailure) {
+            statusValue = validation.exceptionOrNull()?.message ?: "This package has no startable questions."
+            return
+        }
+        startActivity(
+            Intent(this, ExamSessionActivity::class.java)
+                .putExtra(ExamSessionActivity.EXTRA_EXAM_JSON, exam.toJson())
+        )
     }
 
     private fun promptEdxPassword(uri: Uri) {
@@ -397,9 +489,11 @@ class MainActivity : ComponentActivity() {
                     passwordChars.fill('\u0000')
                     runOnUiThread {
                         result.onSuccess { info ->
-                            importedExamTitleValue = info.title
-                            statusValue = "EDX package authenticated. Manifest validated: ${info.title}"
+                            importedExam = info.exam
+                            importedExamTitleValue = "${info.title} · ${info.exam.questions.size} questions"
+                            statusValue = "EDX package authenticated. ${info.exam.questions.size} questions are ready."
                         }.onFailure {
+                            importedExam = null
                             importedExamTitleValue = "Package not unlocked"
                             statusValue = "EDX import rejected: ${it.message ?: "invalid package"}"
                         }
