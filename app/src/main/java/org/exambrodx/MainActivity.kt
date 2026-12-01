@@ -142,7 +142,6 @@ class MainActivity : ComponentActivity() {
             textSize = 13f
             setTextColor(getColor(R.color.app_muted))
             setPadding(0, dp(5), 0, dp(5))
-            contentDescription = "Browser status"
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
         root.addView(statusText, matchWrap())
@@ -247,7 +246,6 @@ class MainActivity : ComponentActivity() {
             override fun onProgressChanged(view: WebView, newProgress: Int) {
                 progressBar.progress = newProgress
                 progressBar.visibility = if (newProgress in 1..99) View.VISIBLE else View.GONE
-                if (newProgress in 1..99) statusText.text = "Loading: " + newProgress + "%"
             }
 
             override fun onShowFileChooser(
@@ -257,6 +255,7 @@ class MainActivity : ComponentActivity() {
             ): Boolean {
                 pendingFileCallback?.onReceiveValue(null)
                 pendingFileCallback = filePathCallback
+                statusText.text = "Choose an attachment using the Android document picker."
                 launchDocumentPicker(fileChooserParams)
                 return true
             }
