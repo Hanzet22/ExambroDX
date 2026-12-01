@@ -17,7 +17,7 @@ ExambroDX must not claim that an accessible native shell makes every loaded exam
 
 ## 2. Native UI requirements
 
-The current native shell provides system light/dark resource variants and a fullscreen presentation toggle. Status messages retain their visible text for TalkBack, while the visual progress bar updates without announcing every percentage point. Fullscreen retains transient system-bar recovery; screen pinning is a separate user-confirmed Android feature with an explicit explanation of its limitations.
+The current native shell provides system light/dark resource variants, contrast-aware system-bar icons, edge-to-edge inset handling (including the on-screen keyboard and display cutouts), and a fullscreen presentation toggle. Orientation and window-size changes are handled without recreating the active WebView session. Status messages retain their visible text for TalkBack, while the visual progress bar updates without announcing every percentage point. Fullscreen retains transient system-bar recovery; screen pinning is a separate user-confirmed Android feature with an explicit explanation of its limitations.
 
 ### Visual access
 - Use scalable Android text units (`sp`) and honor system font/display scaling.

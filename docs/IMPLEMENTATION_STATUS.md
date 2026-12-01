@@ -12,7 +12,8 @@ This document tracks the working branch without treating CI completion as produc
 - Back, forward, reload, Stop, visual loading progress, and TalkBack-readable browser status announcements.
 - Native fullscreen presentation with transient system-bar recovery.
 - User-confirmed Android screen-pinning request with a documented exit path and managed-device limitations.
-- System light/dark resource themes.
+- System light/dark resource themes with matching status/navigation icon contrast.
+- Edge-to-edge system-bar, display-cutout, and IME inset handling; orientation/window-size changes preserve the active WebView instance.
 - TLS errors cancelled and Safe Browsing warnings returned to safety.
 - WebView file selection through Android's system document picker and Activity Result API.
 - Camera/microphone permission requests denied by default.
