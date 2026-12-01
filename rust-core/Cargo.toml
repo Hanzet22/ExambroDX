@@ -2,7 +2,7 @@
 name = "exambrodx-core"
 version = "0.1.0"
 edition = "2021"
-rust-version = "1.75"
+rust-version = "1.85"
 license = "AGPL-3.0-only"
 description = "Platform-independent URL and navigation policy for ExambroDX"
 
@@ -15,4 +15,4 @@ crate-type = ["cdylib", "rlib"]
 url = "=2.5.4"
 
 [target.'cfg(target_os = "android")'.dependencies]
-jni = "=0.22.0"
+jni = "=0.22.4"
