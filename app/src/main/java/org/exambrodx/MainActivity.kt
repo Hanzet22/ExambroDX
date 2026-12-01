@@ -31,6 +31,7 @@ import androidx.activity.OnBackPressedCallback
 import org.exambrodx.platform.WebViewSettingsAdapter
 import org.exambrodx.security.ExamOrigin
 import org.exambrodx.security.ExamUrlPolicy
+import org.exambrodx.security.NativeExamUrlPolicy
 
 class MainActivity : ComponentActivity() {
     private lateinit var addressBar: EditText
@@ -136,9 +137,7 @@ class MainActivity : ComponentActivity() {
                 request: WebResourceRequest
             ): Boolean {
                 if (!request.isForMainFrame) return false
-                if (ExamUrlPolicy.allowsMainFrameNavigation(
-                        request.url.toString(), allowedHosts
-                    )) return false
+                if (allowsMainFrameNavigation(request.url.toString())) return false
                 statusText.text = "Blocked host or insecure top-level navigation."
                 Toast.makeText(
                     this@MainActivity,
@@ -267,6 +266,21 @@ class MainActivity : ComponentActivity() {
                 statusText.text = "Website data cleared. Allowed hosts were kept."
                 Toast.makeText(this, "Website data cleared.", Toast.LENGTH_SHORT).show()
             }
+        }
+    }
+
+    private fun allowsMainFrameNavigation(rawUrl: String): Boolean {
+        if (!NativeExamUrlPolicy.isAvailable()) {
+            return ExamUrlPolicy.allowsMainFrameNavigation(rawUrl, allowedHosts)
+        }
+        return try {
+            NativeExamUrlPolicy.allowsMainFrameNavigation(rawUrl, allowedHosts.toTypedArray())
+        } catch (_: RuntimeException) {
+            // Fail closed through the existing Kotlin policy if JNI reports an error.
+            ExamUrlPolicy.allowsMainFrameNavigation(rawUrl, allowedHosts)
+        } catch (_: UnsatisfiedLinkError) {
+            // A missing or mismatched native symbol must not break navigation policy.
+            ExamUrlPolicy.allowsMainFrameNavigation(rawUrl, allowedHosts)
         }
     }
 
