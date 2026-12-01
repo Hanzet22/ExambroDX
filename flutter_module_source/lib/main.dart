@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'src/pigeon/messages.g.dart';
@@ -28,8 +28,6 @@ class HybridDiagnosticsPage extends StatefulWidget {
 
 class _HybridDiagnosticsPageState extends State<HybridDiagnosticsPage>
     implements ExambroFlutterApi {
-  static const int _supportedProtocolVersion = 1;
-
   static const int _supportedProtocolVersion = 1;
 
   final ExambroHostApi _hostApi = ExambroHostApi();
