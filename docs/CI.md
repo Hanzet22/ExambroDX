@@ -20,7 +20,7 @@ Toolchain:
 - Android Build Tools 36.0.0
 - Android NDK 27.2.12479018
 - Stable Rust with `aarch64-linux-android`
-- `cargo-ndk`
+- `cargo-ndk` 4.1.2 (pinned)
 - Gradle 8.13 (the repository does not yet commit a verified Gradle Wrapper)
 
 ## Rust core pipeline
