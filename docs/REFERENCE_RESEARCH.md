@@ -72,3 +72,21 @@ This document records public reference projects and official platform documentat
 ## 5. Tooling limitation
 
 Firecrawl research could not be completed because the connected account had insufficient credits at the time of the request. This snapshot therefore relies on Exa, Parallel, GitHub repository metadata, and official documentation URLs. Revalidate links and licenses before reusing third-party code.
+
+
+## 6. Android WebView security literature (reviewed 2026-12-01)
+
+The following peer-reviewed work supports the conservative WebView boundary used by ExambroDX. These studies inform risk prioritization; they do not prove that every WebView application is vulnerable.
+
+- Nguyen & Stock, *Studying the Privacy Risks in Android WebView's Web Permission Enforcement* (2025), ACM ASIACCS. The study reports widespread permission-enforcement mistakes in its analyzed Android-app sample and demonstrates confused-deputy abuse involving camera, microphone, and location capabilities. DOI: https://doi.org/10.1145/3708821.3710821. Design consequence: deny WebView device permissions by default; require a future origin-bound native consent flow before granting any capability.
+- Tiwari et al., *A Large Scale Analysis of Android-Web Hybridization* (2020), Journal of Systems and Software. The study analyzes WebView/JavaScript bridge use and reports sensitive-data flows to potentially untrusted JavaScript in a portion of analyzed apps. DOI: https://doi.org/10.48550/arXiv.2008.01725. Design consequence: ExambroDX does not expose a JavaScript-to-native bridge to external exam pages.
+- Kuchhal et al., *Whatcha Lookin' At: Investigating Third-Party Web Content in Popular Android Apps* (2024), ACM Internet Measurement Conference. The study examines how Android apps embed third-party web content and discusses security and privacy implications. DOI: https://doi.org/10.1145/3646547.3688405. Design consequence: treat embedded third-party pages as untrusted content and keep native capabilities behind explicit app-controlled boundaries.
+
+## 7. Native integration references
+
+- jni-rs 0.22 API: https://docs.rs/jni/latest/jni/
+- jni-rs `EnvUnowned` native-method boundary: https://docs.rs/jni/latest/jni/struct.EnvUnowned.html
+- cargo-ndk 4.1.2 usage and environment variables: https://docs.rs/crate/cargo-ndk/latest
+- Android NDK ABI guide: https://developer.android.com/ndk/guides/abis
+
+The JNI dependency is pinned to non-yanked `jni = 0.22.4` (MSRV 1.85). The build workflow runs `cargo ndk` from the `rust-core/` package directory, sets the API level with `CARGO_NDK_PLATFORM=31`, and packages the resulting shared library under the Android `arm64-v8a` JNI library directory.

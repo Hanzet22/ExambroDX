@@ -96,6 +96,7 @@ GitHub Actions runs the same unit-test, lint, and debug-APK tasks on pushes to `
 
 - [Product specification](docs/PRODUCT_SPECIFICATION.md)
 - [Implementation status](docs/IMPLEMENTATION_STATUS.md)
+- [Focus mode and screen pinning](docs/FOCUS_MODE.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Accessibility and WebView security baseline](docs/ACCESSIBILITY_AND_SECURITY.md)
 - [Reference research](docs/REFERENCE_RESEARCH.md)

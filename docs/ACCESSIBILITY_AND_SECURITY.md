@@ -17,6 +17,8 @@ ExambroDX must not claim that an accessible native shell makes every loaded exam
 
 ## 2. Native UI requirements
 
+The current native shell provides system light/dark resource variants and a fullscreen presentation toggle. Fullscreen retains transient system-bar recovery; screen pinning is a separate user-confirmed Android feature with an explicit explanation of its limitations.
+
 ### Visual access
 - Use scalable Android text units (`sp`) and honor system font/display scaling.
 - Do not clip, overlap, or hide essential controls at enlarged text sizes.
