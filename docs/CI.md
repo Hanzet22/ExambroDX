@@ -32,11 +32,12 @@ gradle \
   :app:assembleStandardDebug \
   :app:assembleStandardRelease \
   :app:bundleStandardRelease \
-  :app:assembleToolsRelease \
   --no-daemon --stacktrace
+
+gradle -PincludeFlutterTools=true :app:assembleToolsRelease --no-daemon --stacktrace
 ```
 
-The standard flavor is the lightweight browser distribution and excludes the Flutter engine. The tools flavor is compiled separately to preserve the optional Flutter diagnostics integration. CI reports APK/AAB sizes and uploads the standard debug APK, standard release APK, standard release AAB, and test/lint reports.
+The standard flavor is the lightweight browser distribution and excludes the Flutter engine. The tools flavor is compiled in a separate Gradle invocation with `-PincludeFlutterTools=true`, which opts into the generated Flutter module. CI reports APK/AAB sizes and uploads the standard debug APK, standard release APK, standard release AAB, and test/lint reports.
 
 ## Current boundaries
 
