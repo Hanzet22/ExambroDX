@@ -29,6 +29,8 @@ object EdxPackageCodec {
     private const val SALT_BYTES = 16
     private const val NONCE_BYTES = 12
     private const val TAG_BITS = 128
+    private const val TAG_BYTES = TAG_BITS / 8
+    private const val HEADER_BYTES = 8 + 16 + 12
     private const val KEY_BITS = 256
     private const val PBKDF2_ITERATIONS = 600_000
     private const val MAX_PACKAGE_BYTES = 64 * 1024 * 1024
@@ -139,6 +141,9 @@ object EdxPackageCodec {
             }
             val manifestText = requireNotNull(manifest) { "Package manifest is missing." }
             val manifestObject = Json.parseToJsonElement(manifestText).jsonObject
+            require(manifestObject.keys == setOf(
+                "format", "version", "title", "description", "encryption", "createdAt"
+            )) { "Manifest contains missing or unsupported fields." }
             require(
                 manifestObject["format"]?.jsonPrimitive?.content == "edx" &&
                     manifestObject["version"]?.jsonPrimitive?.int == 1 &&
@@ -150,7 +155,9 @@ object EdxPackageCodec {
             val examJson = requireNotNull(questionsJson) { "Exam question document is missing." }
             val exam = EdxExamDocument.fromJson(examJson)
             exam.validate(allowDraft = false)
-            require(exam.title == title) { "Manifest and question document titles do not match." }
+            require(exam.title == title && exam.description == description) {
+                "Manifest and question document metadata do not match."
+            }
             return PackageInfo(manifestText, title, exam)
         } finally {
             plainZip.fill(0)
