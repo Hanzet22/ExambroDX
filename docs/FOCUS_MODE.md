@@ -4,7 +4,7 @@ ExambroDX provides two distinct presentation/focus controls:
 
 ## Fullscreen presentation
 
-Fullscreen hides Android system bars using the documented window-insets API. Users can reveal system bars with the system edge gesture. Fullscreen is a presentation setting, not an anti-cheat boundary.
+Fullscreen hides Android system bars using the documented window-insets API. Users can reveal system bars with the system edge gesture. Web pages can also request HTML fullscreen content; ExambroDX displays that custom view over the browser controls and lets the Android Back action exit it. The prior native fullscreen state is restored afterward. Fullscreen is a presentation setting, not an anti-cheat boundary.
 
 ## Screen pinning / Lock Task
 

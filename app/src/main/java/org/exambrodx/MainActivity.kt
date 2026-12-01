@@ -12,6 +12,7 @@ import android.os.Bundle
 import android.os.Process
 import android.text.InputType
 import android.view.Gravity
+import android.widget.FrameLayout
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
@@ -53,6 +54,10 @@ class MainActivity : ComponentActivity() {
     private lateinit var statusText: TextView
     private lateinit var progressBar: ProgressBar
     private lateinit var webView: WebView
+    private var browserRoot: LinearLayout? = null
+    private var customView: View? = null
+    private var customViewCallback: WebChromeClient.CustomViewCallback? = null
+    private var customViewWasFullscreen = false
     private var examOrigin: ExamOrigin? = null
     @Volatile private var allowedHosts: Set<String> = emptySet()
     private var pendingFileCallback: ValueCallback<Array<Uri>>? = null
@@ -73,6 +78,10 @@ class MainActivity : ComponentActivity() {
         }
         browserBackCallback = object : OnBackPressedCallback(false) {
             override fun handleOnBackPressed() {
+                if (customView != null) {
+                    exitWebFullscreen()
+                    return
+                }
                 if (::webView.isInitialized && webView.canGoBack()) {
                     webView.goBack()
                 } else {
@@ -198,6 +207,7 @@ class MainActivity : ComponentActivity() {
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
         ))
         setContentView(root)
+        browserRoot = root
         val isNightMode = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
             Configuration.UI_MODE_NIGHT_YES
         WindowInsetsControllerCompat(window, root).apply {
@@ -323,6 +333,40 @@ class MainActivity : ComponentActivity() {
             ).show()
         }
         webView.webChromeClient = object : WebChromeClient() {
+            override fun onShowCustomView(
+                view: View,
+                callback: WebChromeClient.CustomViewCallback
+            ) {
+                if (customView != null) {
+                    callback.onCustomViewHidden()
+                    return
+                }
+                val content = findViewById<FrameLayout>(android.R.id.content)
+                customView = view
+                customViewCallback = callback
+                customViewWasFullscreen = fullscreenEnabled
+                browserRoot?.visibility = View.GONE
+                content.addView(
+                    view,
+                    FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT
+                    )
+                )
+                WindowInsetsControllerCompat(window, view).apply {
+                    systemBarsBehavior =
+                        WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                    hide(WindowInsetsCompat.Type.systemBars())
+                }
+                fullscreenEnabled = true
+                browserBackCallback.isEnabled = true
+                statusText.text = "Exam page entered fullscreen. Press Back to exit."
+            }
+
+            override fun onHideCustomView() {
+                exitWebFullscreen()
+            }
+
             override fun onPermissionRequest(request: PermissionRequest) {
                 // External exam pages receive no camera/microphone capability by default.
                 request.deny()
@@ -371,7 +415,41 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun exitWebFullscreen() {
+        val activeView = customView ?: return
+        val callback = customViewCallback
+        customView = null
+        customViewCallback = null
+        (activeView.parent as? ViewGroup)?.removeView(activeView)
+        browserRoot?.visibility = View.VISIBLE
+        fullscreenEnabled = customViewWasFullscreen
+        val controller = WindowInsetsControllerCompat(
+            window,
+            browserRoot ?: window.decorView
+        )
+        if (fullscreenEnabled) {
+            controller.systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+        } else {
+            controller.show(WindowInsetsCompat.Type.systemBars())
+        }
+        if (::fullscreenButton.isInitialized) {
+            fullscreenButton.text = if (fullscreenEnabled) "Exit fullscreen" else "Enter fullscreen"
+            fullscreenButton.contentDescription =
+                if (fullscreenEnabled) "Exit fullscreen presentation" else "Enter fullscreen presentation"
+        }
+        callback?.onCustomViewHidden()
+        if (::webView.isInitialized) {
+            browserBackCallback.isEnabled = webView.canGoBack()
+        }
+        if (::statusText.isInitialized) {
+            statusText.text = "Exam page fullscreen closed."
+        }
+    }
+
     private fun recoverWebViewRenderer(view: WebView, didCrash: Boolean): Boolean {
+        if (customView != null) exitWebFullscreen()
         pendingFileCallback?.onReceiveValue(null)
         pendingFileCallback = null
         val parent = view.parent as? ViewGroup
@@ -719,6 +797,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        if (customView != null) exitWebFullscreen()
         pendingFileCallback?.onReceiveValue(null)
         pendingFileCallback = null
         if (::webView.isInitialized) {
