@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 MODULE="$ROOT/flutter_module"
 SOURCE="$ROOT/flutter_module_source"
-PIGEON_KOTLIN_OUT="$ROOT/app/build/generated/source/pigeon/main/kotlin/org/exambrodx/PigeonMessages.g.kt"
+PIGEON_KOTLIN_OUT="$ROOT/app/build/generated/source/pigeon/tools/kotlin/org/exambrodx/PigeonMessages.g.kt"
 
 command -v flutter >/dev/null 2>&1 || {
   echo "Flutter SDK is required. Install Flutter stable and retry." >&2
