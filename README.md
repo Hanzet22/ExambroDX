@@ -82,7 +82,7 @@ Run from the repository root. Build the Rust JNI library before Gradle so the AP
 ```sh
 cargo install cargo-ndk --locked
 cd rust-core
-CARGO_NDK_PLATFORM=31 cargo ndk -t arm64-v8a -p 31 -o ../app/src/main/jniLibs build --release
+CARGO_NDK_PLATFORM=31 cargo ndk -t arm64-v8a -o ../app/src/main/jniLibs build --release
 gradle :app:testDebugUnitTest
 gradle :app:lintDebug
 gradle :app:assembleDebug
