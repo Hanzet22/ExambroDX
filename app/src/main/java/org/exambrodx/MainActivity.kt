@@ -177,8 +177,13 @@ class MainActivity : ComponentActivity() {
                 },
                 onAllowedHosts = { editAllowedHosts() },
                 onClearWebsiteData = { confirmClearWebsiteData() },
+                showFlutterTools = BuildConfig.FLUTTER_TOOLS_ENABLED,
                 onOpenFlutterTools = {
-                    startActivity(Intent(this, FlutterToolsActivity::class.java))
+                    if (BuildConfig.FLUTTER_TOOLS_ENABLED) {
+                        startActivity(Intent(this, FlutterToolsActivity::class.java))
+                    } else {
+                        statusValue = "Flutter diagnostics are excluded from the lightweight debug build."
+                    }
                 }
             )
         }
