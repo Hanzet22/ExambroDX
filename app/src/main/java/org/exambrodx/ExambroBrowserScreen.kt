@@ -56,6 +56,9 @@ internal fun ExambroBrowserScreen(
     onAddressChange: (String) -> Unit,
     status: String,
     progress: Int,
+    canGoBack: Boolean,
+    canGoForward: Boolean,
+    isLoading: Boolean,
     webView: WebView,
     selectedTab: ExamTab,
     onTabSelected: (ExamTab) -> Unit,
@@ -68,6 +71,7 @@ internal fun ExambroBrowserScreen(
     onBack: () -> Unit,
     onForward: () -> Unit,
     onReload: () -> Unit,
+    onStop: () -> Unit,
     onAllowedHosts: () -> Unit,
     onClearWebsiteData: () -> Unit,
     onOpenFlutterTools: () -> Unit
@@ -99,8 +103,8 @@ internal fun ExambroBrowserScreen(
             ) {
                 when (selectedTab) {
                     ExamTab.Home -> HomePage(
-                        address, onAddressChange, status, progress, webView,
-                        onOpen, onBack, onForward, onReload
+                        address, onAddressChange, status, progress, canGoBack, canGoForward, isLoading, webView,
+                        onOpen, onBack, onForward, onReload, onStop
                     )
                     ExamTab.Setting -> SettingsPage(
                         status, onAllowedHosts, onClearWebsiteData, onOpenFlutterTools
@@ -122,16 +126,19 @@ private fun HomePage(
     onAddressChange: (String) -> Unit,
     status: String,
     progress: Int,
+    canGoBack: Boolean,
+    canGoForward: Boolean,
+    isLoading: Boolean,
     webView: WebView,
     onOpen: () -> Unit,
     onBack: () -> Unit,
     onForward: () -> Unit,
-    onReload: () -> Unit
+    onReload: () -> Unit,
+    onStop: () -> Unit
 ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .windowInsetsPadding(WindowInsets.safeDrawing)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -163,9 +170,11 @@ private fun HomePage(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Button(onClick = onBack, modifier = Modifier.weight(1f)) { Text("Back") }
-            Button(onClick = onForward, modifier = Modifier.weight(1f)) { Text("Forward") }
-            Button(onClick = onReload, modifier = Modifier.weight(1f)) { Text("Reload") }
+            Button(onClick = onBack, enabled = canGoBack, modifier = Modifier.weight(1f)) { Text("Back") }
+            Button(onClick = onForward, enabled = canGoForward, modifier = Modifier.weight(1f)) { Text("Forward") }
+            Button(onClick = if (isLoading) onStop else onReload, modifier = Modifier.weight(1f)) {
+                Text(if (isLoading) "Stop" else "Reload")
+            }
         }
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(10.dp)) {

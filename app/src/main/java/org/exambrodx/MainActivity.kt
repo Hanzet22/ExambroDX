@@ -44,6 +44,9 @@ class MainActivity : ComponentActivity() {
     private var addressValue by androidx.compose.runtime.mutableStateOf("")
     private var statusValue by androidx.compose.runtime.mutableStateOf("Ready. Enter an HTTPS examination URL.")
     private var progressValue by androidx.compose.runtime.mutableStateOf(0)
+    private var canGoBackValue by androidx.compose.runtime.mutableStateOf(false)
+    private var canGoForwardValue by androidx.compose.runtime.mutableStateOf(false)
+    private var isLoadingValue by androidx.compose.runtime.mutableStateOf(false)
     private var selectedTabValue by androidx.compose.runtime.mutableStateOf(ExamTab.Home)
     private var userAgentValue by androidx.compose.runtime.mutableStateOf("")
     private var importedFileNameValue by androidx.compose.runtime.mutableStateOf("No file selected")
@@ -94,6 +97,9 @@ class MainActivity : ComponentActivity() {
                 onAddressChange = { addressValue = it },
                 status = statusValue,
                 progress = progressValue,
+                canGoBack = canGoBackValue,
+                canGoForward = canGoForwardValue,
+                isLoading = isLoadingValue,
                 webView = webView,
                 selectedTab = selectedTabValue,
                 onTabSelected = { selectedTabValue = it },
@@ -121,6 +127,11 @@ class MainActivity : ComponentActivity() {
                 onBack = { if (webView.canGoBack()) webView.goBack() },
                 onForward = { if (webView.canGoForward()) webView.goForward() },
                 onReload = { webView.reload() },
+                onStop = {
+                    webView.stopLoading()
+                    isLoadingValue = false
+                    statusValue = "Page loading stopped by user."
+                },
                 onAllowedHosts = { editAllowedHosts() },
                 onClearWebsiteData = { confirmClearWebsiteData() },
                 onOpenFlutterTools = {
@@ -160,8 +171,25 @@ class MainActivity : ComponentActivity() {
                 statusValue = "Secure connection failed. Navigation was cancelled."
             }
 
+            override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                isLoadingValue = true
+                statusValue = "Loading examination page…"
+                canGoBackValue = view.canGoBack()
+                canGoForwardValue = view.canGoForward()
+            }
+
             override fun onPageFinished(view: WebView, url: String) {
+                isLoadingValue = false
                 statusValue = "Page loaded. Exam website is hosted externally."
+                canGoBackValue = view.canGoBack()
+                canGoForwardValue = view.canGoForward()
+                browserBackCallback.isEnabled = view.canGoBack()
+            }
+
+            override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
+                super.doUpdateVisitedHistory(view, url, isReload)
+                canGoBackValue = view.canGoBack()
+                canGoForwardValue = view.canGoForward()
                 browserBackCallback.isEnabled = view.canGoBack()
             }
 
@@ -178,7 +206,9 @@ class MainActivity : ComponentActivity() {
         webView.webChromeClient = object : WebChromeClient() {
             override fun onProgressChanged(view: WebView, newProgress: Int) {
                 progressValue = newProgress
-
+                isLoadingValue = newProgress < 100
+                canGoBackValue = view.canGoBack()
+                canGoForwardValue = view.canGoForward()
             }
 
             override fun onShowFileChooser(
@@ -258,6 +288,7 @@ class MainActivity : ComponentActivity() {
 
     private fun clearWebsiteData() {
         webView.stopLoading()
+        isLoadingValue = false
         webView.clearCache(true)
         webView.clearHistory()
         webView.clearFormData()
@@ -283,6 +314,8 @@ class MainActivity : ComponentActivity() {
             .getStringSet(ALLOWED_HOSTS_KEY, emptySet()).orEmpty()
         allowedHosts = saved.toSet() + parsed.second.host
         statusValue = "Opening " + parsed.second.host
+        progressValue = 0
+        isLoadingValue = true
         webView.loadUrl(parsed.first.toString())
     }
 
