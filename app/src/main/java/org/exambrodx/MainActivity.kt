@@ -10,6 +10,8 @@ import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowInsets
+import android.view.WindowInsetsController
 import android.view.inputmethod.EditorInfo
 import android.webkit.CookieManager
 import android.webkit.PermissionRequest
@@ -46,6 +48,8 @@ class MainActivity : ComponentActivity() {
     private var allowedHosts: Set<String> = emptySet()
     private var pendingFileCallback: ValueCallback<Array<Uri>>? = null
     private lateinit var browserBackCallback: OnBackPressedCallback
+    private lateinit var fullscreenButton: Button
+    private var fullscreenEnabled = false
     private lateinit var documentPickerLauncher: ActivityResultLauncher<Intent>
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -110,8 +114,15 @@ class MainActivity : ComponentActivity() {
             if (webView.canGoForward()) webView.goForward()
         }, weightedButton())
         actions.addView(actionButton("Reload") { webView.reload() }, weightedButton())
+        actions.addView(actionButton("Stop") {
+            webView.stopLoading()
+            progressBar.visibility = View.GONE
+            statusText.text = "Page loading stopped."
+        }, weightedButton())
         root.addView(actions, matchWrap())
 
+        fullscreenButton = actionButton("Enter fullscreen") { toggleFullscreen() }
+        root.addView(fullscreenButton, matchWrap())
         root.addView(actionButton("Allowed hosts") { editAllowedHosts() }, matchWrap())
         root.addView(actionButton("Clear website data") { confirmClearWebsiteData() }, matchWrap())
 
@@ -285,6 +296,30 @@ class MainActivity : ComponentActivity() {
             "File selection cancelled."
         } else {
             "Selected " + selectedUris.size + " attachment(s)."
+        }
+    }
+
+    private fun toggleFullscreen() {
+        val controller = window.insetsController
+        if (controller == null) {
+            statusText.text = "Fullscreen mode is unavailable on this device."
+            return
+        }
+        val systemBars = WindowInsets.Type.systemBars()
+        if (fullscreenEnabled) {
+            controller.show(systemBars)
+            fullscreenEnabled = false
+            fullscreenButton.text = "Enter fullscreen"
+            fullscreenButton.contentDescription = "Enter fullscreen presentation"
+            statusText.text = "Fullscreen presentation exited."
+        } else {
+            controller.systemBarsBehavior =
+                WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(systemBars)
+            fullscreenEnabled = true
+            fullscreenButton.text = "Exit fullscreen"
+            fullscreenButton.contentDescription = "Exit fullscreen presentation"
+            statusText.text = "Fullscreen presentation enabled. Swipe from a screen edge to reveal system bars."
         }
     }
 
