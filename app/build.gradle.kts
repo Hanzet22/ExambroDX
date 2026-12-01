@@ -21,6 +21,19 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+    buildTypes {
+        getByName("debug") {
+            // Keep debug builds debuggable; do not mistake this artifact for release size.
+        }
+        getByName("release") {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+        }
+    }
     testOptions { unitTests.isReturnDefaultValues = true }
 }
 dependencies {
