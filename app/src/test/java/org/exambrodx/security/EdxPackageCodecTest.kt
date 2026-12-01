@@ -43,6 +43,11 @@ class EdxPackageCodecTest {
         EdxPackageCodec.inspect(ByteArray(20), password)
     }
 
+    @Test(expected = IllegalArgumentException::class)
+    fun refusesToCreateAnEmptyExamPackage() {
+        EdxPackageCodec.create(EdxExamDocument(title = "Empty exam"), password)
+    }
+
     @Test(expected = SecurityException::class)
     fun rejectsWrongPassword() {
         val bytes = EdxPackageCodec.create(sampleExam(), password)
