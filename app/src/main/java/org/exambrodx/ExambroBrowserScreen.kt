@@ -65,7 +65,9 @@ internal fun ExambroBrowserScreen(
     userAgent: String,
     onUserAgentApply: (String) -> Unit,
     importedFileName: String,
+    importedExamTitle: String,
     onImportFile: () -> Unit,
+    onCreateEdx: () -> Unit,
     onCreateShortcut: () -> Unit,
     onOpen: () -> Unit,
     onBack: () -> Unit,
@@ -111,7 +113,7 @@ internal fun ExambroBrowserScreen(
                     )
                     ExamTab.UA -> UserAgentPage(userAgent, onUserAgentApply)
                     ExamTab.CreateImport -> CreateImportPage(
-                        importedFileName, address, onImportFile, onCreateShortcut
+                        importedFileName, importedExamTitle, address, onImportFile, onCreateEdx, onCreateShortcut
                     )
                     ExamTab.About -> AboutPage()
                 }
@@ -285,8 +287,10 @@ private fun UserAgentPage(current: String, onApply: (String) -> Unit) {
 @Composable
 private fun CreateImportPage(
     importedFileName: String,
+    importedExamTitle: String,
     address: String,
     onImportFile: () -> Unit,
+    onCreateEdx: () -> Unit,
     onCreateShortcut: () -> Unit
 ) {
     Column(
@@ -294,14 +298,18 @@ private fun CreateImportPage(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Text("Create / Import", style = MaterialTheme.typography.headlineMedium)
-        Text("Use this area when an examination is supplied as a file, or create a local shortcut for an HTTPS exam page.")
+        Text("Create or import encrypted ExambroDX .edx examination packages. Package contents use AES-256-GCM.")
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Import examination file", style = MaterialTheme.typography.titleMedium)
-                Text("Choose a file through Android's system document picker. ExambroDX does not scan shared storage.")
+                Text("Import an .edx package using Android's document picker. The package password is verified locally; no account or cloud service is used.")
                 Text("Selected: $importedFileName", style = MaterialTheme.typography.bodySmall)
+                Text("Unlocked exam: $importedExamTitle", style = MaterialTheme.typography.bodySmall)
                 Button(onClick = onImportFile, modifier = Modifier.fillMaxWidth()) {
-                    Text("Choose file")
+                    Text("Import .edx package")
+                }
+                Button(onClick = onCreateEdx, modifier = Modifier.fillMaxWidth()) {
+                    Text("Create encrypted .edx package")
                 }
             }
         }
@@ -317,7 +325,7 @@ private fun CreateImportPage(
             }
         }
         Text(
-            "Imported files are selected explicitly by you. Supported file formats depend on the exam provider and the Android apps available on this device.",
+            "EDX v1 currently creates and validates an encrypted manifest package. Import authentication does not yet launch exam questions or render attached exam content.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
