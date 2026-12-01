@@ -10,9 +10,9 @@ import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
-import javax.crypto.SecretKeyFactory
+import javax.crypto.Mac
 import javax.crypto.spec.GCMParameterSpec
-import javax.crypto.spec.PBEKeySpec
+import java.text.Normalizer
 import javax.crypto.spec.SecretKeySpec
 
 /**
@@ -136,13 +136,31 @@ object EdxPackageCodec {
     }
 
     private fun deriveKey(password: CharArray, salt: ByteArray): SecretKeySpec {
-        val spec = PBEKeySpec(password, salt, PBKDF2_ITERATIONS, KEY_BITS)
-        return try {
-            val bytes = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
-                .generateSecret(spec).encoded
-            try { SecretKeySpec(bytes, "AES") } finally { bytes.fill(0) }
+        // Define password octets explicitly so independent implementations agree on UTF-8 NFC.
+        val normalized = Normalizer.normalize(String(password), Normalizer.Form.NFC)
+        val passwordBytes = normalized.toByteArray(StandardCharsets.UTF_8)
+        val blockInput = ByteBuffer.allocate(salt.size + 4).put(salt).putInt(1).array()
+        var u = ByteArray(0)
+        val accumulator = ByteArray(32)
+        try {
+            val mac = Mac.getInstance("HmacSHA256")
+            mac.init(SecretKeySpec(passwordBytes, "HmacSHA256"))
+            u = mac.doFinal(blockInput)
+            System.arraycopy(u, 0, accumulator, 0, accumulator.size)
+            repeat(PBKDF2_ITERATIONS - 1) {
+                val next = mac.doFinal(u)
+                u.fill(0)
+                u = next
+                for (index in accumulator.indices) {
+                    accumulator[index] = (accumulator[index].toInt() xor u[index].toInt()).toByte()
+                }
+            }
+            return SecretKeySpec(accumulator.copyOf(KEY_BITS / 8), "AES")
         } finally {
-            spec.clearPassword()
+            passwordBytes.fill(0)
+            blockInput.fill(0)
+            u.fill(0)
+            accumulator.fill(0)
         }
     }
 
