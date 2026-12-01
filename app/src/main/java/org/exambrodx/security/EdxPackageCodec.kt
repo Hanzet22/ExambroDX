@@ -60,9 +60,11 @@ object EdxPackageCodec {
         return try {
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(TAG_BITS, nonce))
+            val header = ByteBuffer.allocate(MAGIC.size + SALT_BYTES + NONCE_BYTES)
+                .put(MAGIC).put(salt).put(nonce).array()
+            cipher.updateAAD(header)
             val encrypted = cipher.doFinal(plainZip)
-            ByteBuffer.allocate(MAGIC.size + SALT_BYTES + NONCE_BYTES + encrypted.size)
-                .put(MAGIC).put(salt).put(nonce).put(encrypted).array()
+            ByteBuffer.allocate(header.size + encrypted.size).put(header).put(encrypted).array()
         } finally {
             plainZip.fill(0)
         }
@@ -82,6 +84,9 @@ object EdxPackageCodec {
         val plainZip = try {
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BITS, nonce))
+            val header = ByteBuffer.allocate(MAGIC.size + SALT_BYTES + NONCE_BYTES)
+                .put(MAGIC).put(salt).put(nonce).array()
+            cipher.updateAAD(header)
             cipher.doFinal(encrypted)
         } catch (_: AEADBadTagException) {
             throw SecurityException("Password is incorrect or the .edx file was modified.")
@@ -92,6 +97,7 @@ object EdxPackageCodec {
         try {
             var manifest: String? = null
             var entryCount = 0
+            var totalEntryBytes = 0
             ZipInputStream(ByteArrayInputStream(plainZip)).use { zip ->
                 while (true) {
                     val entry = zip.nextEntry ?: break
@@ -104,6 +110,8 @@ object EdxPackageCodec {
                     }
                     if (!entry.isDirectory) {
                         val content = readBounded(zip, MAX_ENTRY_BYTES)
+                        totalEntryBytes += content.size
+                        require(totalEntryBytes <= 8 * 1024 * 1024) { "Package expands beyond the total content limit." }
                         if (name == "manifest.json") {
                             require(manifest == null) { "Package contains duplicate manifests." }
                             manifest = String(content, StandardCharsets.UTF_8)
