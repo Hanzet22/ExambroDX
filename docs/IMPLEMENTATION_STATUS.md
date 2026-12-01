@@ -1,0 +1,40 @@
+# ExambroDX implementation status
+
+This document tracks the working branch without treating CI completion as product completion.
+
+## Implemented in the current development branch
+
+- Native Kotlin/Java Android shell with embedded Android System WebView.
+- HTTPS-only initial URL parsing and exact-host top-level navigation policy.
+- Rust URL policy crate with IDNA normalization, JNI boundary, and Kotlin fallback when the native library is not packaged.
+- Kotlin URL parser aligned with Rust hostname canonicalization.
+- Android NDK cross-build configuration for `arm64-v8a`.
+- Back, forward, reload, Stop, loading progress, and browser status announcements.
+- Native fullscreen presentation with transient system-bar recovery.
+- System light/dark resource themes.
+- TLS errors cancelled and Safe Browsing warnings returned to safety.
+- WebView file selection through Android's system document picker and Activity Result API.
+- Camera/microphone permission requests denied by default.
+- Download callbacks blocked with a user-visible explanation until redirect-safe handling exists.
+- Local exact-host preferences and confirmation-gated website-data clearing.
+- Architecture, product, security, browser-permission, and build documentation.
+
+## Remaining before a first usable release
+
+1. Validate the JNI shared library and app on a physical Android 12+ arm64 device.
+2. Add reliable Activity/WebView recreation and offline/provider-unavailable recovery.
+3. Finish native accessibility review with TalkBack, Switch Access, large text, and keyboard navigation.
+4. Implement redirect-aware downloads before enabling any download path.
+5. Decide whether any camera/microphone exam workflow is genuinely required; otherwise keep the default-deny policy.
+6. Add managed-device Lock Task Mode only with documented device-owner provisioning and an accessible exit/recovery path.
+7. Produce a signed release build only after device validation and dependency/license review.
+
+## Intentionally deferred
+
+- C++/NDK is reserved for a distinct low-level requirement. It must not duplicate the Rust URL policy or become a second browser engine.
+- Go is reserved for a local library with a demonstrated standard-library advantage. It must not start an HTTP listener, daemon, or background server.
+- QR import, downloads, and additional device permissions remain disabled until their trust boundaries are designed and implemented.
+
+## Validation boundary
+
+GitHub Actions provides host Rust checks and Android NDK/Gradle build feedback. It does not prove physical-device behavior, compatibility with every external exam site, kiosk enforcement on unmanaged devices, or a production release.

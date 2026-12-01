@@ -400,15 +400,28 @@ class MainActivity : ComponentActivity() {
             .setView(editor)
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Save") { _, _ ->
-                val parsedHosts = editor.text.toString()
+                val entries = editor.text.toString()
                     .lineSequence()
-                    .mapNotNull(ExamUrlPolicy::parseAllowedHost)
-                    .toSet()
+                    .filter { it.isNotBlank() }
+                    .toList()
+                val parsedHosts = entries.mapNotNull(ExamUrlPolicy::parseAllowedHost).toSet()
+                val rejectedCount = entries.size - parsedHosts.size
                 getSharedPreferences(PREFERENCES, MODE_PRIVATE).edit()
                     .putStringSet(ALLOWED_HOSTS_KEY, parsedHosts)
                     .apply()
                 allowedHosts = parsedHosts + listOfNotNull(examOrigin?.host)
-                statusText.text = "Saved " + parsedHosts.size + " exact allowed host(s)."
+                statusText.text = if (rejectedCount == 0) {
+                    "Saved " + parsedHosts.size + " exact allowed host(s)."
+                } else {
+                    "Saved " + parsedHosts.size + " valid host(s); rejected " + rejectedCount + " invalid entr(y/ies)."
+                }
+                if (rejectedCount > 0) {
+                    Toast.makeText(
+                        this,
+                        rejectedCount.toString() + " invalid hostname entr(y/ies) were rejected.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
             }
             .show()
     }
