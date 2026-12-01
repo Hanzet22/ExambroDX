@@ -1,5 +1,6 @@
 package org.exambrodx
 
+import android.app.ActivityManager
 import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -48,6 +49,7 @@ class MainActivity : ComponentActivity() {
     private var pendingFileCallback: ValueCallback<Array<Uri>>? = null
     private lateinit var browserBackCallback: OnBackPressedCallback
     private lateinit var fullscreenButton: Button
+    private lateinit var focusModeButton: Button
     private var fullscreenEnabled = false
     private var mainFrameLoadError: String? = null
     private lateinit var documentPickerLauncher: ActivityResultLauncher<Intent>
@@ -123,6 +125,8 @@ class MainActivity : ComponentActivity() {
 
         fullscreenButton = actionButton("Enter fullscreen") { toggleFullscreen() }
         root.addView(fullscreenButton, matchWrap())
+        focusModeButton = actionButton("Screen pinning") { showFocusModeDialog() }
+        root.addView(focusModeButton, matchWrap())
         root.addView(actionButton("Allowed hosts") { editAllowedHosts() }, matchWrap())
         root.addView(actionButton("Clear website data") { confirmClearWebsiteData() }, matchWrap())
 
@@ -305,6 +309,50 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun showFocusModeDialog() {
+        val mode = getSystemService(ActivityManager::class.java).lockTaskModeState
+        if (mode != ActivityManager.LOCK_TASK_MODE_NONE) {
+            AlertDialog.Builder(this)
+                .setTitle("Exit focus mode?")
+                .setMessage("This asks Android to stop screen pinning or managed Lock Task Mode for ExambroDX.")
+                .setNegativeButton("Keep active", null)
+                .setPositiveButton("Exit focus mode") { _, _ ->
+                    stopLockTask()
+                    statusText.text = "Focus mode exit requested."
+                    updateFocusModeButton()
+                }
+                .show()
+            return
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle("Start screen pinning?")
+            .setMessage(
+                "Android may ask you to confirm screen pinning. Screen pinning is user-controlled and can be exited using Android's system controls. " +
+                    "Stronger managed Lock Task Mode requires an authorized device-owner setup. This is not a guarantee that a personal device cannot leave the app."
+            )
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Continue") { _, _ ->
+                try {
+                    startLockTask()
+                    statusText.text = "Screen pinning requested. Follow Android's system prompt if shown."
+                } catch (_: SecurityException) {
+                    statusText.text = "Android did not allow screen pinning on this device."
+                }
+                updateFocusModeButton()
+            }
+            .show()
+    }
+
+    private fun updateFocusModeButton() {
+        if (!::focusModeButton.isInitialized) return
+        val mode = getSystemService(ActivityManager::class.java).lockTaskModeState
+        val active = mode != ActivityManager.LOCK_TASK_MODE_NONE
+        focusModeButton.text = if (active) "Exit focus mode" else "Screen pinning"
+        focusModeButton.contentDescription =
+            if (active) "Exit screen pinning or managed focus mode" else "Request Android screen pinning"
+    }
+
     private fun toggleFullscreen() {
         val controller = window.insetsController
         if (controller == null) {
@@ -461,6 +509,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         if (::webView.isInitialized) webView.onResume()
+        updateFocusModeButton()
     }
 
     override fun onDestroy() {
