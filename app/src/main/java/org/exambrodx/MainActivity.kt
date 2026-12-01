@@ -15,6 +15,7 @@ import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.inputmethod.EditorInfo
 import android.webkit.CookieManager
+import android.webkit.GeolocationPermissions
 import android.webkit.PermissionRequest
 import android.webkit.SafeBrowsingResponse
 import android.webkit.ValueCallback
@@ -237,11 +238,19 @@ class MainActivity : ComponentActivity() {
             override fun onPermissionRequest(request: PermissionRequest) {
                 // External exam pages receive no camera/microphone capability by default.
                 request.deny()
-                statusText.text = "A website requested device access. Camera and microphone access are disabled."
+                statusText.text = "A website requested device access. Device permissions are disabled."
             }
 
             override fun onPermissionRequestCanceled(request: PermissionRequest) {
                 statusText.text = "Website device-access request cancelled."
+            }
+
+            override fun onGeolocationPermissionsShowPrompt(
+                origin: String,
+                callback: GeolocationPermissions.Callback
+            ) {
+                callback.invoke(origin, false, false)
+                statusText.text = "Location access is disabled."
             }
 
             override fun onProgressChanged(view: WebView, newProgress: Int) {
