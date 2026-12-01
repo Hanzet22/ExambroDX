@@ -22,11 +22,14 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+    buildFeatures { buildConfig = true }
     buildTypes {
         getByName("debug") {
-            // Keep debug builds debuggable; do not mistake this artifact for release size.
+            // Flutter diagnostics are compile-time only in debug; the native browser stays lightweight.
+            buildConfigField("boolean", "FLUTTER_TOOLS_ENABLED", "false")
         }
         getByName("release") {
+            buildConfigField("boolean", "FLUTTER_TOOLS_ENABLED", "true")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -45,7 +48,8 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
-    implementation(project(":flutter"))
+    debugCompileOnly(project(":flutter"))
+    releaseImplementation(project(":flutter"))
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")
 }
