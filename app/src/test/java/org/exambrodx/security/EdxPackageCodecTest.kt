@@ -19,6 +19,30 @@ class EdxPackageCodecTest {
         assertTrue(info.manifestJson.contains("\"encryption\":\"AES-256-GCM\""))
     }
 
+
+    @Test fun preservesUnicodeAndEscapedManifestText() {
+        val exam = sampleExam().copy(
+            title = "Exam \"A\" — 网络",
+            description = "Line one\\nLine two"
+        )
+        val bytes = EdxPackageCodec.create(exam, password)
+        val decoded = EdxPackageCodec.inspect(bytes, password)
+        assertEquals(exam.title, decoded.title)
+        assertEquals(exam.description, decoded.exam.description)
+    }
+
+    @Test fun usesFreshSaltAndNonceForEveryPackage() {
+        val first = EdxPackageCodec.create(sampleExam(), password)
+        val second = EdxPackageCodec.create(sampleExam(), password)
+        assertTrue(!first.contentEquals(second))
+        assertTrue(!first.copyOfRange(8, 36).contentEquals(second.copyOfRange(8, 36)))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsTruncatedPackageHeader() {
+        EdxPackageCodec.inspect(ByteArray(20), password)
+    }
+
     @Test(expected = SecurityException::class)
     fun rejectsWrongPassword() {
         val bytes = EdxPackageCodec.create(sampleExam(), password)
