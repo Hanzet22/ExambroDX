@@ -60,3 +60,9 @@ The bottom bar remains visible across destinations. The WebView is hosted only o
 - Tab switching: WebView retains its current URL and history.
 - UA: default restoration and custom value application are tested against representative exam pages.
 - Import: cancellation, persistable URI grants, display name, and unsupported file handling are tested.
+
+## Native .edx create / import
+
+The Cr/Ip destination creates and imports the native `.edx` package format. Create uses Android's Save Document flow and a user-entered package password. Import uses Android's Open Document flow, checks the `.edx` extension, asks for the password, authenticates AES-256-GCM, and validates the v1 manifest locally. Passwords are not saved.
+
+The current v1 package is a manifest skeleton with a placeholder exam README. The workflow does not yet provide question authoring, question rendering, or exam-session launch. See [EDX_FORMAT_V1.md](EDX_FORMAT_V1.md).
