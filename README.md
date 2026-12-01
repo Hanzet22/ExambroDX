@@ -37,6 +37,8 @@ ExambroDX is an open-source Android application intended to provide a focused br
 - Android System WebView configured with safer defaults.
 - HTTPS-only top-level navigation policy with exact-host allowlisting.
 - Local allowlist management; no ExambroDX account or server is required.
+- System document picker for user-selected attachments; camera/microphone WebView permissions denied by default.
+- Downloads visibly blocked until redirect-safe handling is implemented.
 - Initial unit tests for URL parsing and allowlist decisions.
 
 The allowlist currently applies to top-level navigation. It is not a complete browser sandbox, and external pages can still load their own subresources inside WebView.
@@ -97,6 +99,7 @@ GitHub Actions runs the same unit-test, lint, and debug-APK tasks on pushes to `
 - [Accessibility and WebView security baseline](docs/ACCESSIBILITY_AND_SECURITY.md)
 - [Reference research](docs/REFERENCE_RESEARCH.md)
 - [Research update](docs/RESEARCH_UPDATE_2026-11-30.md)
+- [Browser permission and download policy](docs/BROWSER_PERMISSION_AND_DOWNLOAD_POLICY.md)
 - [Android CI](docs/CI.md)
 - [Contributing](CONTRIBUTING.md)
 - [Security policy](SECURITY.md)
