@@ -70,7 +70,7 @@ Implemented in the current development branch: native browser shell, URL input a
 
 ### P2 — Focus and device controls
 
-- Screen-pinning instructions for ordinary personal devices.
+- User-confirmed Android screen-pinning request for ordinary personal devices, with an explicit exit path.
 - Optional managed-device Lock Task Mode integration for devices provisioned by an authorized device owner / DPC.
 - Screenshot protection using documented Android window security controls where appropriate.
 - Focused fullscreen mode and controlled system-bar visibility.
