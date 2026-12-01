@@ -16,7 +16,17 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += listOf("arm64-v8a") }
     }
-    sourceSets["main"].java.srcDir(layout.buildDirectory.dir("generated/source/pigeon/main/kotlin"))
+    sourceSets["tools"].java.srcDir(layout.buildDirectory.dir("generated/source/pigeon/tools/kotlin"))
+    flavorDimensions += "diagnostics"
+    productFlavors {
+        create("standard") {
+            dimension = "diagnostics"
+            buildConfigField("boolean", "FLUTTER_TOOLS_ENABLED", "false")
+        }
+        create("tools") {
+            dimension = "diagnostics"
+        }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -25,8 +35,6 @@ android {
     buildFeatures { buildConfig = true }
     buildTypes {
         getByName("debug") {
-            // Flutter diagnostics are compile-time only in debug; the native browser stays lightweight.
-            buildConfigField("boolean", "FLUTTER_TOOLS_ENABLED", "false")
         }
         getByName("release") {
             buildConfigField("boolean", "FLUTTER_TOOLS_ENABLED", "true")
@@ -48,8 +56,7 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
-    debugCompileOnly(project(":flutter"))
-    releaseImplementation(project(":flutter"))
+    toolsImplementation(project(":flutter"))
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")
 }
