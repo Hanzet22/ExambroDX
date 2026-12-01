@@ -2,11 +2,11 @@
 
 **Date:** 2026-12-01  
 **Target:** `feature/ux-ui`  
-**Status:** Research-validated implementation plan; code integration is not yet complete.
+**Status:** Jetpack Compose browser shell implemented on `feature/ux-ui`; Flutter Add-to-App, typed Kotlin↔Dart messaging, and device-level validation remain pending.
 
 ## 1. Repository baseline verified
 
-- Android host currently uses Kotlin/Java and Android Views.
+- Android host retains Kotlin/Java as the native authority; the browser shell now uses Jetpack Compose + Material 3 and hosts the existing Android System WebView through `AndroidView` interoperability.
 - Minimum SDK is 31; compile/target SDK is 36.
 - JDK target is 17; Android Gradle Plugin is 8.13.2 and Kotlin plugin is 2.2.21.
 - CI uses Gradle 8.13, runs unit tests, Android lint, and debug APK assembly.
@@ -14,7 +14,17 @@
 - Current PR #2 is open against `main`; do not merge as part of this work.
 - Latest verified Android CI run #128 completed successfully before this research update.
 
-## 2. Recommended integration shape
+## 2. Implemented Compose baseline
+
+- Added the Kotlin Compose compiler plugin aligned to Kotlin 2.2.21.
+- Added Compose UI, Material 3, Activity Compose, and a pinned Compose BOM.
+- Migrated the primary browser chrome (address entry, navigation, status/progress, and utility actions) into a Compose screen.
+- Kept the existing `android.webkit.WebView` instance and all URL allowlist, HTTPS, TLS, Safe Browsing, file-picker, and website-data logic in the native Activity.
+- Embedded the WebView with `AndroidView`; this is interoperability, not a second browser engine.
+- Added a polite accessibility live region for status changes and retained visible text labels for actions.
+- The current CI run must pass before this migration is treated as build-verified; physical-device TalkBack, keyboard, and screen-size checks remain outstanding.
+
+## 3. Recommended integration shape
 
 ### Compose host
 
@@ -41,7 +51,7 @@ Prefer this order of integration:
 - Define stable channel/API names, message versioning, error codes, and stream cancellation ownership.
 - Flutter must not decide whether a URL, host, permission, or exam lifecycle transition is trusted.
 
-## 3. WebView and WebAssembly
+## 4. WebView and WebAssembly
 
 - Keep Android System WebView as the sole production browser engine.
 - Do not bundle Crosswalk, GeckoView, Chrome, or a separate Chromium runtime.
@@ -52,7 +62,7 @@ Prefer this order of integration:
 - Keep remote exam content untrusted. Do not expose unrestricted `addJavascriptInterface` APIs. Maintain HTTPS, exact-host navigation policy, TLS error cancellation, disabled file access, and Safe Browsing.
 - For AndroidX WebKit features, use `WebViewFeature.isFeatureSupported` for the specific feature; this is not a general WASM support query.
 
-## 4. Accessibility implementation gates
+## 5. Accessibility implementation gates
 
 Accessibility must be tested across four surfaces: Compose, Flutter, Android Views, and WebView content.
 
@@ -83,7 +93,7 @@ Accessibility must be tested across four surfaces: Compose, Flutter, Android Vie
 
 Automated accessibility checks are a useful gate, not a substitute for manual assistive-technology testing or a WCAG conformance claim.
 
-## 5. CI plan
+## 6. CI plan
 
 Keep the current Android CI green and add stages only when the corresponding toolchain exists in the repository.
 
@@ -94,7 +104,7 @@ Keep the current Android CI green and add stages only when the corresponding too
 5. Add Playwright for web exam-page E2E in a separate test package; it does not directly control the embedded Android WebView.
 6. Keep manual TalkBack/Switch Access validation as a release checklist; do not pretend it is covered by headless CI.
 
-## 6. Implementation sequence
+## 7. Implementation sequence
 
 - [ ] Add stable Compose dependencies and Compose UI test dependencies.
 - [ ] Migrate one native screen to Compose while preserving existing WebView security and navigation logic.
@@ -138,7 +148,7 @@ Keep the current Android CI green and add stages only when the corresponding too
 
 These studies inform inclusive design and evaluation priorities. They do not establish medical conclusions or certify ExambroDX.
 
-## 8. Explicitly out of scope
+## 9. Explicitly out of scope
 
 - Life-sciences databases are not relevant to this Android UI/WebView engineering task and no matching connected Life Sciences database tool is available in this session.
 - No medical or clinical functionality is being added to ExambroDX.
