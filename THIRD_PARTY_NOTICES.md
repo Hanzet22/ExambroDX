@@ -26,3 +26,4 @@
 
 This file is an engineering inventory, not legal advice or a claim that the release dependency audit is complete.
 - kotlinx.serialization JSON: Apache License 2.0.
+- Dart `meta` package: BSD 3-Clause License.
