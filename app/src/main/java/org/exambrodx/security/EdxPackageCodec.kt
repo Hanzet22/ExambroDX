@@ -42,9 +42,6 @@ object EdxPackageCodec {
         val exam: EdxExamDocument
     )
 
-    fun create(title: String, description: String, password: CharArray): ByteArray =
-        create(EdxExamDocument(title.trim(), description.trim()), password)
-
     fun create(exam: EdxExamDocument, password: CharArray): ByteArray {
         require(password.size >= 12) { "Password must contain at least 12 characters." }
         exam.validate(allowDraft = false)
