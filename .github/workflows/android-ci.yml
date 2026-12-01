@@ -76,11 +76,12 @@ jobs:
       - name: Run unit tests, Android lint and assemble debug APK
         run: >-
           gradle
-          :app:testDebugUnitTest
-          :app:lintDebug
-          :app:assembleDebug
-          :app:assembleRelease
-          :app:bundleRelease
+          :app:testStandardDebugUnitTest
+          :app:lintStandardDebug
+          :app:assembleStandardDebug
+          :app:assembleStandardRelease
+          :app:bundleStandardRelease
+          :app:assembleToolsRelease
           --no-daemon
           --stacktrace
 
@@ -90,9 +91,9 @@ jobs:
         with:
           name: exambrodx-android-reports
           path: |
-            app/build/reports/tests/
-            app/build/reports/lint-results-debug.html
-            app/build/test-results/testDebugUnitTest/
+            app/build/reports/tests/testStandardDebugUnitTest/
+            app/build/reports/lint-results-standardDebug.html
+            app/build/test-results/testStandardDebugUnitTest/
           if-no-files-found: ignore
           retention-days: 14
 
@@ -102,7 +103,7 @@ jobs:
         run: |
           echo "## ExambroDX package sizes" >> "$GITHUB_STEP_SUMMARY"
           found=0
-          for artifact in app/build/outputs/apk/*/*.apk app/build/outputs/bundle/*/*.aab; do
+          for artifact in app/build/outputs/apk/*/*/*.apk app/build/outputs/bundle/*/*.aab; do
             [[ -f "$artifact" ]] || continue
             found=1
             bytes="$(stat -c '%s' "$artifact")"
@@ -118,7 +119,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: exambrodx-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: app/build/outputs/apk/standard/debug/*.apk
           if-no-files-found: error
           retention-days: 14
 
@@ -126,8 +127,8 @@ jobs:
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: exambrodx-release-apk
-          path: app/build/outputs/apk/release/*.apk
+          name: exambrodx-standard-release-apk
+          path: app/build/outputs/apk/standard/release/*.apk
           if-no-files-found: error
           retention-days: 14
 
@@ -136,6 +137,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: exambrodx-release-aab
-          path: app/build/outputs/bundle/release/*.aab
+          path: app/build/outputs/bundle/standardRelease/*.aab
           if-no-files-found: error
           retention-days: 14
