@@ -84,7 +84,7 @@ gradle :app:assembleStandardRelease
 gradle :app:bundleStandardRelease
 ```
 
-The lightweight standard debug APK is generated under `app/build/outputs/apk/standard/debug/`; the optimized standard release APK is under `app/build/outputs/apk/standard/release/`. The standard flavor excludes the Flutter engine and diagnostics Activity. The optional `tools` flavor includes the Flutter diagnostics surface and requires the Flutter SDK; build it with `gradle :app:assembleToolsRelease`.
+The lightweight standard debug APK is generated under `app/build/outputs/apk/standard/debug/`; the optimized standard release APK is under `app/build/outputs/apk/standard/release/`. The standard flavor excludes the Flutter engine and diagnostics Activity and does not require Flutter to build. The optional `tools` flavor includes the Flutter diagnostics surface. To build it, install Flutter stable, run `bash scripts/bootstrap_flutter_module.sh`, then run `gradle -PincludeFlutterTools=true :app:assembleToolsRelease`.
 
 GitHub Actions runs standard unit tests, lint, standard debug/release builds, the standard App Bundle, and a tools-flavor release compile. See [Android CI](docs/CI.md). CI is a validation loop, not a development stop condition.
 
