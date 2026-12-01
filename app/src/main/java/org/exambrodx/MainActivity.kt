@@ -525,7 +525,7 @@ class MainActivity : ComponentActivity() {
         }
         AlertDialog.Builder(this)
             .setTitle(title)
-            .setView(container)
+            .setView(ScrollView(this).apply { addView(container) })
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Add") { _, _ ->
                 val optionTexts = when (type) {
