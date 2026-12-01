@@ -367,6 +367,8 @@ class MainActivity : ComponentActivity() {
             .setPositiveButton("Create") { _, _ ->
                 val passwordChars = password.text.toString().toCharArray()
                 val confirmationChars = confirmPassword.text.toString().toCharArray()
+                password.text.clear()
+                confirmPassword.text.clear()
                 if (!passwordChars.contentEquals(confirmationChars)) {
                     statusValue = "Password confirmation does not match."
                     passwordChars.fill('\u0000')
@@ -483,6 +485,7 @@ class MainActivity : ComponentActivity() {
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Unlock") { _, _ ->
                 val passwordChars = password.text.toString().toCharArray()
+                password.text.clear()
                 statusValue = "Authenticating and validating .edx package…"
                 Thread {
                     val result = runCatching {
@@ -515,7 +518,7 @@ class MainActivity : ComponentActivity() {
             while (true) {
                 val count = input.read(buffer)
                 if (count < 0) break
-                require(output.size() + count <= 64 * 1024 * 1024) {
+                require(output.size() + count <= MAX_EDX_PACKAGE_BYTES) {
                     ".edx file exceeds the 64 MiB limit."
                 }
                 output.write(buffer, 0, count)
@@ -670,5 +673,6 @@ class MainActivity : ComponentActivity() {
         private const val ALLOWED_HOSTS_KEY = "allowed_exact_https_hosts"
         private const val EXAM_SHORTCUTS_KEY = "local_exam_shortcuts"
         private const val FILE_CHOOSER_REQUEST = 4102
+        private const val MAX_EDX_PACKAGE_BYTES = 64 * 1024 * 1024
     }
 }
