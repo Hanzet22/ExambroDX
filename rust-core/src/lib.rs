@@ -59,7 +59,7 @@ pub fn parse_allowed_host(raw: &str) -> Option<String> {
     if candidate.is_empty()
         || candidate.chars().any(char::is_whitespace)
         || candidate.ends_with('.')
-        || candidate.contains(['/', ':', '@', '?', '#', '*', '\\'])
+        || candidate.chars().any(|ch| matches!(ch, '/' | ':' | '@' | '?' | '#' | '*' | '\\'))
     {
         return None;
     }
@@ -120,7 +120,7 @@ fn has_userinfo(raw: &str) -> bool {
         return false;
     };
     let authority = after_scheme
-        .split(['/', '?', '#'])
+        .split(|ch| matches!(ch, '/' | '?' | '#'))
         .next()
         .unwrap_or_default();
     authority.contains('@')
