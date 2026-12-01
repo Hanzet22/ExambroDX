@@ -606,7 +606,8 @@ class MainActivity : ComponentActivity() {
             .setTitle("Unlock .edx package")
             .setMessage("The password is used locally to authenticate and decrypt this package. It is not saved.")
             .setView(password)
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton("Cancel") { _, _ -> password.text.clear() }
+            .setOnCancelListener { password.text.clear() }
             .setPositiveButton("Unlock") { _, _ ->
                 val passwordChars = password.text.toString().toCharArray()
                 password.text.clear()
