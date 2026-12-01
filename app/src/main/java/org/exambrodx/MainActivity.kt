@@ -511,14 +511,20 @@ class MainActivity : ComponentActivity() {
     private fun readEdxBytes(input: java.io.InputStream): ByteArray {
         val output = ByteArrayOutputStream()
         val buffer = ByteArray(8 * 1024)
-        while (true) {
-            val count = input.read(buffer)
-            if (count < 0) break
-            require(output.size() + count <= 64 * 1024 * 1024) { ".edx file exceeds the 64 MiB limit." }
-            output.write(buffer, 0, count)
+        try {
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                require(output.size() + count <= 64 * 1024 * 1024) {
+                    ".edx file exceeds the 64 MiB limit."
+                }
+                output.write(buffer, 0, count)
+            }
+            return output.toByteArray()
+        } finally {
+            buffer.fill(0)
+            output.reset()
         }
-        buffer.fill(0)
-        return output.toByteArray()
     }
 
     private fun confirmClearWebsiteData() {
