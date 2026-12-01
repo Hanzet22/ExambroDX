@@ -16,7 +16,6 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += listOf("arm64-v8a") }
     }
-    sourceSets["tools"].java.srcDir(layout.buildDirectory.dir("generated/source/pigeon/tools/kotlin"))
     flavorDimensions += "diagnostics"
     productFlavors {
         create("standard") {
@@ -25,8 +24,10 @@ android {
         }
         create("tools") {
             dimension = "diagnostics"
+            buildConfigField("boolean", "FLUTTER_TOOLS_ENABLED", "true")
         }
     }
+    sourceSets["tools"].java.srcDir(layout.buildDirectory.dir("generated/source/pigeon/tools/kotlin"))
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -37,7 +38,6 @@ android {
         getByName("debug") {
         }
         getByName("release") {
-            buildConfigField("boolean", "FLUTTER_TOOLS_ENABLED", "true")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
