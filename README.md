@@ -101,3 +101,9 @@ GitHub Actions runs the same unit-test, lint, and debug-APK tasks on pushes to `
 ExambroDX is licensed under the **GNU Affero General Public License v3.0 only (AGPL-3.0-only)**. See [LICENSE](LICENSE).
 
 Third-party components retain their own licenses. Their licenses and notices must be reviewed before integration.
+
+## Encrypted examination packages
+
+ExambroDX uses the `.edx` extension for its native encrypted exam-package format. The initial v1 implementation uses AES-256-GCM and PBKDF2-HMAC-SHA256 password derivation. It can create an encrypted manifest package and authenticate/validate an imported package. Full question authoring, content rendering, and packaged exam-session execution are not yet implemented.
+
+See [EDX format v1](docs/EDX_FORMAT_V1.md) for the container specification and security boundaries.
