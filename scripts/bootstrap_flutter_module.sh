@@ -4,9 +4,14 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 MODULE="$ROOT/flutter_module"
 SOURCE="$ROOT/flutter_module_source"
+PIGEON_KOTLIN_OUT="$ROOT/app/build/generated/source/pigeon/main/kotlin/org/exambrodx/PigeonMessages.g.kt"
 
 command -v flutter >/dev/null 2>&1 || {
   echo "Flutter SDK is required. Install Flutter stable and retry." >&2
+  exit 1
+}
+command -v dart >/dev/null 2>&1 || {
+  echo "Dart SDK (bundled with Flutter) is required. Install Flutter stable and retry." >&2
   exit 1
 }
 
@@ -20,11 +25,24 @@ flutter create \
   "$MODULE"
 
 cp "$SOURCE/pubspec.yaml" "$MODULE/pubspec.yaml"
-mkdir -p "$MODULE/lib" "$MODULE/test"
+mkdir -p "$MODULE/lib" "$MODULE/test" "$MODULE/pigeons"
 cp "$SOURCE/lib/main.dart" "$MODULE/lib/main.dart"
 cp "$SOURCE/test/widget_test.dart" "$MODULE/test/widget_test.dart"
+cp "$SOURCE/pigeons/messages.dart" "$MODULE/pigeons/messages.dart"
 
 (cd "$MODULE" && flutter pub get)
+
+# Generate both sides from one contract. Kotlin output lives under app/build
+# and is intentionally regenerated rather than committed as generated source.
+mkdir -p "$(dirname "$PIGEON_KOTLIN_OUT")" "$MODULE/lib/src/pigeon"
+(
+  cd "$MODULE"
+  dart run pigeon \
+    --input pigeons/messages.dart \
+    --dart_out lib/src/pigeon/messages.g.dart \
+    --kotlin_out "$PIGEON_KOTLIN_OUT" \
+    --kotlin_package org.exambrodx
+)
 
 FLUTTER_INCLUDE="$MODULE/.android/include_flutter.groovy"
 if [[ ! -f "$FLUTTER_INCLUDE" ]]; then
@@ -37,4 +55,11 @@ if [[ ! -f "$FLUTTER_INCLUDE" ]]; then
   exit 1
 fi
 
+if [[ ! -f "$PIGEON_KOTLIN_OUT" || ! -f "$MODULE/lib/src/pigeon/messages.g.dart" ]]; then
+  echo "Pigeon did not generate both Kotlin and Dart bindings." >&2
+  exit 1
+fi
+
 echo "Verified Flutter Add-to-App include script: $FLUTTER_INCLUDE"
+echo "Verified Pigeon Dart bindings: $MODULE/lib/src/pigeon/messages.g.dart"
+echo "Verified Pigeon Kotlin bindings: $PIGEON_KOTLIN_OUT"
