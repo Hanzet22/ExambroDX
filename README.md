@@ -70,20 +70,23 @@ scripts/       Build and maintenance helpers
 
 Requirements:
 - JDK 17
-- Android SDK Platform 36 and Android Build Tools
-- Gradle 8.13 (until a verified Gradle Wrapper is committed)
+- Android SDK Platform 36 and Android Build Tools 36.0.0
+- Gradle 8.14.8
+- Flutter stable 3.47.8 only when building the optional diagnostics flavor
 
 Run from the repository root:
 
 ```sh
-gradle :app:testDebugUnitTest
-gradle :app:lintDebug
-gradle :app:assembleDebug
+gradle :app:testStandardDebugUnitTest
+gradle :app:lintStandardDebug
+gradle :app:assembleStandardDebug
+gradle :app:assembleStandardRelease
+gradle :app:bundleStandardRelease
 ```
 
-The debug APK is generated at `app/build/outputs/apk/debug/app-debug.apk`.
+The lightweight standard debug APK is generated under `app/build/outputs/apk/standard/debug/`; the optimized standard release APK is under `app/build/outputs/apk/standard/release/`. The standard flavor excludes the Flutter engine and diagnostics Activity. The optional `tools` flavor includes the Flutter diagnostics surface and requires the Flutter SDK; build it with `gradle :app:assembleToolsRelease`.
 
-GitHub Actions runs the same unit-test, lint, and debug-APK tasks on pushes to `main`, pull requests, and manual dispatch. See [Android CI](docs/CI.md). CI is a validation loop, not a development stop condition.
+GitHub Actions runs standard unit tests, lint, standard debug/release builds, the standard App Bundle, and a tools-flavor release compile. See [Android CI](docs/CI.md). CI is a validation loop, not a development stop condition.
 
 ## Documentation
 
