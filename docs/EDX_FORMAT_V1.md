@@ -54,3 +54,7 @@ AES-GCM detects modification and authenticates encrypted content, but does not p
 ## 7. Compatibility
 
 Implementations must preserve the exact header layout, AAD bytes, KDF parameters, ZIP entry names, UTF-8 encoding, and manifest version rules. Unsupported versions must fail closed with a user-visible explanation.
+
+## Question document schema
+
+`exam/questions.json` is serialized using UTF-8 JSON. Its top-level fields are `title`, `description`, `instructions`, optional `durationSeconds`, and `questions`. Each question has a unique `id`, `prompt`, `type`, `options`, `required`, and `points`. Question types are `SINGLE_CHOICE`, `MULTIPLE_CHOICE`, `TRUE_FALSE`, and `SHORT_ANSWER`. Choice questions require 2–10 unique options. Short-answer questions must not contain options. The validator limits packages to 100 questions, prompt text to 4,000 characters, option text to 500 characters, and points to 1–100. The v1 importer accepts older v1 packages without `exam/questions.json` as empty drafts; they cannot start a session.
