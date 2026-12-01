@@ -124,7 +124,7 @@ fn has_userinfo(raw: &str) -> bool {
         return false;
     };
     let authority = after_scheme
-        .split(|ch| matches!(ch, '/' | '?' | '#'))
+        .split(['/', '?', '#'])
         .next()
         .unwrap_or_default();
     authority.contains('@')
