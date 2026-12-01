@@ -55,20 +55,27 @@ data class EdxExamDocument(
             }
             require(question.points in 1..100) { "Question points must be between 1 and 100." }
             when (question.type) {
-                EdxQuestionType.SINGLE_CHOICE, EdxQuestionType.MULTIPLE_CHOICE, EdxQuestionType.TRUE_FALSE -> {
+                EdxQuestionType.SINGLE_CHOICE, EdxQuestionType.MULTIPLE_CHOICE -> {
                     require(question.options.size in 2..10) { "Choice questions need 2–10 options." }
-                    val optionIds = mutableSetOf<String>()
-                    question.options.forEach { option ->
-                        require(ID_PATTERN.matches(option.id) && optionIds.add(option.id)) {
-                            "Option IDs must be valid and unique within their question."
-                        }
-                        require(option.text.isNotBlank() && option.text.length <= 500) {
-                            "Each option must contain 1–500 characters."
-                        }
-                    }
+                }
+                EdxQuestionType.TRUE_FALSE -> {
+                    require(
+                        question.options.size == 2 &&
+                            question.options[0].text.equals("True", ignoreCase = true) &&
+                            question.options[1].text.equals("False", ignoreCase = true)
+                    ) { "True/false questions must contain exactly True and False options in that order." }
                 }
                 EdxQuestionType.SHORT_ANSWER -> require(question.options.isEmpty()) {
                     "Short-answer questions cannot contain choice options."
+                }
+            }
+            val optionIds = mutableSetOf<String>()
+            question.options.forEach { option ->
+                require(ID_PATTERN.matches(option.id) && optionIds.add(option.id)) {
+                    "Option IDs must be valid and unique within their question."
+                }
+                require(option.text.isNotBlank() && option.text.length <= 500) {
+                    "Each option must contain 1–500 characters."
                 }
             }
         }
