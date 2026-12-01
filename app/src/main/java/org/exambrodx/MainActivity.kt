@@ -413,12 +413,12 @@ class MainActivity : ComponentActivity() {
                 statusText.text = if (rejectedCount == 0) {
                     "Saved " + parsedHosts.size + " exact allowed host(s)."
                 } else {
-                    "Saved " + parsedHosts.size + " valid host(s); rejected " + rejectedCount + " invalid entr(y/ies)."
+                    "Saved " + parsedHosts.size + " valid host(s); rejected " + rejectedCount + " invalid entries."
                 }
                 if (rejectedCount > 0) {
                     Toast.makeText(
                         this,
-                        rejectedCount.toString() + " invalid hostname entr(y/ies) were rejected.",
+                        rejectedCount.toString() + " invalid hostname entries were rejected.",
                         Toast.LENGTH_LONG
                     ).show()
                 }

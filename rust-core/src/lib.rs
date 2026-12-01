@@ -32,6 +32,11 @@ pub fn parse_initial_url(raw: &str) -> Option<ValidatedExamUrl> {
         return None;
     }
 
+    let authority = raw_authority(input)?;
+    if authority.contains('%') {
+        return None;
+    }
+
     let url = Url::parse(input).ok()?;
     if url.scheme() != "https" || has_userinfo(input) {
         return None;
@@ -59,6 +64,7 @@ pub fn parse_allowed_host(raw: &str) -> Option<String> {
     if candidate.is_empty()
         || candidate.chars().any(char::is_whitespace)
         || candidate.ends_with('.')
+        || candidate.contains('%')
         || candidate
             .chars()
             .any(|ch| matches!(ch, '/' | ':' | '@' | '?' | '#' | '*' | '\\'))
@@ -119,15 +125,13 @@ fn validated_domain(url: &Url) -> Option<String> {
     Some(domain.to_ascii_lowercase())
 }
 
+fn raw_authority(raw: &str) -> Option<&str> {
+    let (_, after_scheme) = raw.split_once("://")?;
+    after_scheme.split(['/', '?', '#']).next()
+}
+
 fn has_userinfo(raw: &str) -> bool {
-    let Some((_, after_scheme)) = raw.split_once("://") else {
-        return false;
-    };
-    let authority = after_scheme
-        .split(['/', '?', '#'])
-        .next()
-        .unwrap_or_default();
-    authority.contains('@')
+    raw_authority(raw).is_some_and(|authority| authority.contains('@'))
 }
 
 #[cfg(test)]
@@ -159,6 +163,7 @@ mod tests {
             "https://:secret@example.com/exam",
             "https://example.com\\@evil.test/",
             "https://example.com/white space",
+            "https://%65xample.com/",
             "",
         ] {
             assert!(parse_initial_url(input).is_none(), "accepted: {input}");
@@ -186,6 +191,7 @@ mod tests {
             "user@example.com",
             "example.com?x=1",
             "example.com#fragment",
+            "%65xample.com",
             "127.0.0.1",
             "[::1]",
         ] {
