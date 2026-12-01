@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-01  
 **Target:** `feature/ux-ui`  
-**Status:** Jetpack Compose browser shell and a Flutter Add-to-App diagnostics surface are implemented on `feature/ux-ui`. The initial Kotlin↔Dart MethodChannel is read-only; Pigeon-generated typed APIs, broader lifecycle testing, and physical-device validation remain pending.
+**Status:** Jetpack Compose browser shell and Flutter Add-to-App diagnostics surface are implemented on `feature/ux-ui`. The raw MethodChannel has been replaced in source with a versioned Pigeon platform-channel contract. Pigeon generation, Android compilation, broader lifecycle testing, and physical-device validation remain unverified.
 
 ## 1. Repository baseline verified
 
@@ -35,7 +35,7 @@
 - The Pigeon bridge source is committed but not yet build-verified. CI must confirm the generator CLI, generated Kotlin signatures, Flutter analysis/widget tests, Android compilation, lint, and APK assembly before the migration is considered complete.
 - Flutter Activity owns its engine lifecycle through Flutter's Activity embedding; Compose does not create or retain a FlutterEngine during recomposition.
 - CI now bootstraps the module, runs `flutter analyze` and `flutter test`, then runs Android unit tests, lint, and debug APK assembly. Run #148 proved Flutter analysis and the widget test pass, but failed because the module wrapper was not generated. Run #149 was cancelled during Flutter SDK setup before bootstrap ran. The Pigeon bridge now extends the bootstrap; this migration is not build-verified until a debug-enabled complete Android job passes.
-- Pigeon remains the next bridge-hardening step for generated typed APIs and versioned request/response contracts.
+- Pigeon is now the bridge contract in source; the generated bindings and Android build still require a debug-enabled CI verification.
 
 ## 4. Recommended integration shape
 
