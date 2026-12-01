@@ -37,7 +37,11 @@ ExambroDX is an open-source Android application intended to provide a focused br
 - Android System WebView configured with safer defaults.
 - HTTPS-only top-level navigation policy with exact-host allowlisting.
 - Local allowlist management; no ExambroDX account or server is required.
-- Initial unit tests for URL parsing and allowlist decisions.
+- Five-tab native UI: Home, Setting, UA, Cr/Ip, and About.
+- HTTPS-first WebView navigation with exact-host allowlisting, Safe Browsing callbacks, SSL-error cancellation, and local website-data controls.
+- Encrypted `.edx` package authoring and import using AES-256-GCM, PBKDF2-HMAC-SHA256, and authenticated metadata.
+- Local native exam sessions with four question types, required-question validation, and optional time limits.
+- Unit tests for URL policy, exam-document validation, encrypted package round trips, wrong-password rejection, and tamper detection.
 
 The allowlist currently applies to top-level navigation. It is not a complete browser sandbox, and external pages can still load their own subresources inside WebView.
 
