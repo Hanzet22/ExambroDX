@@ -3,6 +3,8 @@ package org.exambrodx
 import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.database.Cursor
+import android.provider.OpenableColumns
 import android.net.Uri
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
@@ -28,6 +30,7 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -41,6 +44,24 @@ class MainActivity : ComponentActivity() {
     private var addressValue by androidx.compose.runtime.mutableStateOf("")
     private var statusValue by androidx.compose.runtime.mutableStateOf("Ready. Enter an HTTPS examination URL.")
     private var progressValue by androidx.compose.runtime.mutableStateOf(0)
+    private var selectedTabValue by androidx.compose.runtime.mutableStateOf(ExamTab.Home)
+    private var userAgentValue by androidx.compose.runtime.mutableStateOf("")
+    private var importedFileNameValue by androidx.compose.runtime.mutableStateOf("No file selected")
+    private var defaultUserAgent: String = ""
+    private val importExamDocument = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) {
+            statusValue = "File import cancelled."
+        } else {
+            runCatching {
+                contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            importedFileNameValue = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+                ?: uri.lastPathSegment
+                ?: "Selected file"
+            statusValue = "Imported file selected: $importedFileNameValue"
+        }
+    }
     private var examOrigin: ExamOrigin? = null
     private var allowedHosts: Set<String> = emptySet()
     private var pendingFileCallback: ValueCallback<Array<Uri>>? = null
@@ -74,6 +95,28 @@ class MainActivity : ComponentActivity() {
                 status = statusValue,
                 progress = progressValue,
                 webView = webView,
+                selectedTab = selectedTabValue,
+                onTabSelected = { selectedTabValue = it },
+                userAgent = userAgentValue,
+                onUserAgentApply = { requested ->
+                    webView.settings.userAgentString = if (requested.isBlank()) defaultUserAgent else requested
+                    userAgentValue = requested
+                    statusValue = if (requested.isBlank()) "System default User-Agent restored." else "Custom User-Agent applied. Reload the page to use it."
+                },
+                importedFileName = importedFileNameValue,
+                onImportFile = { importExamDocument.launch(arrayOf("*/*")) },
+                onCreateShortcut = {
+                    val candidate = addressValue.trim()
+                    if (ExamUrlPolicy.parseInitialUrl(candidate) != null) {
+                        val prefs = getSharedPreferences(PREFERENCES, MODE_PRIVATE)
+                        val shortcuts = prefs.getStringSet(EXAM_SHORTCUTS_KEY, emptySet()).orEmpty().toMutableSet()
+                        shortcuts.add(candidate)
+                        prefs.edit().putStringSet(EXAM_SHORTCUTS_KEY, shortcuts).apply()
+                        statusValue = "Exam shortcut saved locally."
+                    } else {
+                        statusValue = "Enter a valid HTTPS exam address before saving a shortcut."
+                    }
+                },
                 onOpen = { openAddress(addressValue) },
                 onBack = { if (webView.canGoBack()) webView.goBack() },
                 onForward = { if (webView.canGoForward()) webView.goForward() },
@@ -89,6 +132,7 @@ class MainActivity : ComponentActivity() {
 
     private fun configureBrowser() {
         WebViewSettingsAdapter.configure(webView)
+        defaultUserAgent = webView.settings.userAgentString.orEmpty()
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(
                 view: WebView,
@@ -336,6 +380,7 @@ class MainActivity : ComponentActivity() {
     companion object {
         private const val PREFERENCES = "exambrodx_local_preferences"
         private const val ALLOWED_HOSTS_KEY = "allowed_exact_https_hosts"
+        private const val EXAM_SHORTCUTS_KEY = "local_exam_shortcuts"
         private const val FILE_CHOOSER_REQUEST = 4102
     }
 }

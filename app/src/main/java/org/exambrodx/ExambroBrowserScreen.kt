@@ -1,6 +1,7 @@
 package org.exambrodx
 
 import android.webkit.WebView
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,22 +13,42 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Divider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.ui.viewinterop.AndroidView
+
+internal enum class ExamTab(val title: String, val glyph: String) {
+    Home("Home", "⌂"),
+    Setting("Setting", "⚙"),
+    UA("UA", "UA"),
+    CreateImport("Cr/Ip", "⇧"),
+    About("About", "ⓘ")
+}
 
 @Composable
 internal fun ExambroBrowserScreen(
@@ -36,6 +57,13 @@ internal fun ExambroBrowserScreen(
     status: String,
     progress: Int,
     webView: WebView,
+    selectedTab: ExamTab,
+    onTabSelected: (ExamTab) -> Unit,
+    userAgent: String,
+    onUserAgentApply: (String) -> Unit,
+    importedFileName: String,
+    onImportFile: () -> Unit,
+    onCreateShortcut: () -> Unit,
     onOpen: () -> Unit,
     onBack: () -> Unit,
     onForward: () -> Unit,
@@ -45,108 +73,286 @@ internal fun ExambroBrowserScreen(
     onOpenFlutterTools: () -> Unit
 ) {
     MaterialTheme {
-        Surface(
+        Scaffold(
             modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.background
-        ) {
-            Column(
+            contentWindowInsets = WindowInsets.safeDrawing,
+            bottomBar = {
+                NavigationBar {
+                    ExamTab.entries.forEach { tab ->
+                        NavigationBarItem(
+                            selected = selectedTab == tab,
+                            onClick = { onTabSelected(tab) },
+                            icon = { Text(tab.glyph, style = MaterialTheme.typography.labelLarge) },
+                            label = { Text(tab.title, maxLines = 1) },
+                            alwaysShowLabel = true,
+                            modifier = Modifier.testTag("tab-${tab.name.lowercase()}")
+                        )
+                    }
+                }
+            }
+        ) { innerPadding ->
+            Surface(
                 modifier = Modifier
                     .fillMaxSize()
-                    .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .padding(innerPadding),
+                color = MaterialTheme.colorScheme.background
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column {
-                        Text("ExambroDX", style = MaterialTheme.typography.headlineSmall)
-                        Text(
-                            "NATIVE EXAM BROWSER",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Text(
-                        "READY",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary
+                when (selectedTab) {
+                    ExamTab.Home -> HomePage(
+                        address, onAddressChange, status, progress, webView,
+                        onOpen, onBack, onForward, onReload
                     )
+                    ExamTab.Setting -> SettingsPage(
+                        status, onAllowedHosts, onClearWebsiteData, onOpenFlutterTools
+                    )
+                    ExamTab.UA -> UserAgentPage(userAgent, onUserAgentApply)
+                    ExamTab.CreateImport -> CreateImportPage(
+                        importedFileName, address, onImportFile, onCreateShortcut
+                    )
+                    ExamTab.About -> AboutPage()
                 }
+            }
+        }
+    }
+}
 
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(12.dp)) {
-                        Text(
-                            "EXAMINATION ADDRESS",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        OutlinedTextField(
-                            value = address,
-                            onValueChange = onAddressChange,
-                            modifier = Modifier.fillMaxWidth().testTag("exam-address"),
-                            singleLine = true,
-                            label = { Text("HTTPS address") },
-                            placeholder = { Text("https://exam.example") }
-                        )
-                        Button(
-                            onClick = onOpen,
-                            modifier = Modifier.fillMaxWidth().height(48.dp)
-                        ) {
-                            Text("Open examination page")
-                        }
-                    }
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Button(onClick = onBack, modifier = Modifier.weight(1f)) { Text("Back") }
-                    Button(onClick = onForward, modifier = Modifier.weight(1f)) { Text("Forward") }
-                    Button(onClick = onReload, modifier = Modifier.weight(1f)) { Text("Reload") }
-                }
-
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(10.dp)) {
-                        if (progress in 1..99) {
-                            LinearProgressIndicator(
-                                progress = { progress / 100f },
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                        }
-                        Text(
-                            status,
-                            modifier = Modifier.semantics {
-                                liveRegion = LiveRegionMode.Polite
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-
-                AndroidView(
-                    factory = { webView },
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                    update = { it.contentDescription = "Examination website" }
+@Composable
+private fun HomePage(
+    address: String,
+    onAddressChange: (String) -> Unit,
+    status: String,
+    progress: Int,
+    webView: WebView,
+    onOpen: () -> Unit,
+    onBack: () -> Unit,
+    onForward: () -> Unit,
+    onReload: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Column {
+            Text("ExambroDX", style = MaterialTheme.typography.headlineSmall)
+            Text(
+                "NATIVE EXAM BROWSER",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("EXAMINATION ADDRESS", style = MaterialTheme.typography.labelMedium)
+                OutlinedTextField(
+                    value = address,
+                    onValueChange = onAddressChange,
+                    modifier = Modifier.fillMaxWidth().testTag("exam-address"),
+                    singleLine = true,
+                    label = { Text("HTTPS address") },
+                    placeholder = { Text("https://exam.example") }
                 )
+                Button(onClick = onOpen, modifier = Modifier.fillMaxWidth().height(48.dp)) {
+                    Text("Open examination page")
+                }
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Button(onClick = onBack, modifier = Modifier.weight(1f)) { Text("Back") }
+            Button(onClick = onForward, modifier = Modifier.weight(1f)) { Text("Forward") }
+            Button(onClick = onReload, modifier = Modifier.weight(1f)) { Text("Reload") }
+        }
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(10.dp)) {
+                if (progress in 1..99) {
+                    LinearProgressIndicator(
+                        progress = { progress / 100f },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                }
+                Text(
+                    status,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        AndroidView(
+            factory = { webView },
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            update = { it.contentDescription = "Examination website" }
+        )
+    }
+}
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    TextButton(onClick = onAllowedHosts) { Text("Allowed hosts") }
-                    TextButton(onClick = onClearWebsiteData) { Text("Clear website data") }
+@Composable
+private fun SettingsPage(
+    status: String,
+    onAllowedHosts: () -> Unit,
+    onClearWebsiteData: () -> Unit,
+    onOpenFlutterTools: () -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Text("Settings", style = MaterialTheme.typography.headlineMedium)
+        Text("Local application controls. No ExambroDX account or cloud sync is used.")
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Browser security", style = MaterialTheme.typography.titleMedium)
+                Text("Manage exact HTTPS hostnames permitted for top-level exam navigation.")
+                Button(onClick = onAllowedHosts, modifier = Modifier.fillMaxWidth()) {
+                    Text("Manage allowed hosts")
                 }
+            }
+        }
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Website data", style = MaterialTheme.typography.titleMedium)
+                Text("Clear WebView cookies, cache, form data, site storage and history. This may sign you out.")
+                Button(onClick = onClearWebsiteData, modifier = Modifier.fillMaxWidth()) {
+                    Text("Clear website data")
+                }
+            }
+        }
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Diagnostics", style = MaterialTheme.typography.titleMedium)
+                Text("Open the separate Flutter diagnostics surface.")
+                TextButton(onClick = onOpenFlutterTools) { Text("Open Flutter diagnostics") }
+            }
+        }
+        Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun UserAgentPage(current: String, onApply: (String) -> Unit) {
+    var draft by remember(current) { mutableStateOf(current) }
+    Column(
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text("User Agent", style = MaterialTheme.typography.headlineMedium)
+        Text("The User-Agent string is sent to websites and can affect how they present their pages.")
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = draft.isBlank(), onClick = { draft = "" })
+                    Column {
+                        Text("System default", style = MaterialTheme.typography.titleSmall)
+                        Text("Use the Android System WebView default string.")
+                    }
+                }
+                Divider()
+                Text("Custom User-Agent", style = MaterialTheme.typography.titleSmall)
+                OutlinedTextField(
+                    value = draft,
+                    onValueChange = { draft = it },
+                    modifier = Modifier.fillMaxWidth().testTag("custom-user-agent"),
+                    minLines = 3,
+                    label = { Text("User-Agent string") },
+                    placeholder = { Text("Paste a custom User-Agent string") }
+                )
                 Button(
-                    onClick = onOpenFlutterTools,
-                    modifier = Modifier.fillMaxWidth().height(48.dp)
-                ) {
-                    Text("Open Flutter diagnostics")
+                    onClick = { onApply(draft.trim()) },
+                    enabled = draft.isBlank() || draft.trim().length >= 20,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Apply User-Agent") }
+                Text("Changes apply to future page loads. A reload may be needed.", style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CreateImportPage(
+    importedFileName: String,
+    address: String,
+    onImportFile: () -> Unit,
+    onCreateShortcut: () -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Text("Create / Import", style = MaterialTheme.typography.headlineMedium)
+        Text("Use this area when an examination is supplied as a file, or create a local shortcut for an HTTPS exam page.")
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Import examination file", style = MaterialTheme.typography.titleMedium)
+                Text("Choose a file through Android's system document picker. ExambroDX does not scan shared storage.")
+                Text("Selected: $importedFileName", style = MaterialTheme.typography.bodySmall)
+                Button(onClick = onImportFile, modifier = Modifier.fillMaxWidth()) {
+                    Text("Choose file")
                 }
+            }
+        }
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Create local exam shortcut", style = MaterialTheme.typography.titleMedium)
+                Text(if (address.isBlank()) "Enter an HTTPS exam address on Home first." else address)
+                Button(
+                    onClick = onCreateShortcut,
+                    enabled = address.startsWith("https://", ignoreCase = true),
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Save current address locally") }
+            }
+        }
+        Text(
+            "Imported files are selected explicitly by you. Supported file formats depend on the exam provider and the Android apps available on this device.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun AboutPage() {
+    Column(
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text("About ExambroDX", style = MaterialTheme.typography.headlineMedium)
+        Text("Standalone Android examination browser", style = MaterialTheme.typography.titleMedium)
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Application", style = MaterialTheme.typography.titleMedium)
+                Text("Version 0.1.0")
+                Text("Minimum Android: 12 (API 31)")
+                Text("Target architecture: arm64-v8a")
+                Text("No ExambroDX backend, account, authentication or cloud service.")
+            }
+        }
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Browser and system", style = MaterialTheme.typography.titleMedium)
+                Text("Exam pages are rendered by Android System WebView supplied and updated separately by the device provider.")
+                Text("Kotlin / Java and Jetpack Compose provide the native application interface.")
+                Text("Flutter is used for the separate diagnostics surface.")
+            }
+        }
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("License and warranty", style = MaterialTheme.typography.titleMedium)
+                Text("ExambroDX core source code: GNU Affero General Public License v3.0 only (AGPL-3.0-only).")
+                Text("The software is provided without warranty as described by the license. Third-party components retain their own licenses.")
+                Text("See the repository LICENSE and third-party notices for full legal terms and attributions.")
+            }
+        }
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Privacy and security", style = MaterialTheme.typography.titleMedium)
+                Text("No hidden telemetry or collection of exam credentials. Navigation policy and website data controls are handled locally.")
+                Text("Security restrictions are not a guarantee that a personal device is tamper-proof or that every external exam website is safe.")
             }
         }
     }
