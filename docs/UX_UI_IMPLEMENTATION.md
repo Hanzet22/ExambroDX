@@ -6,7 +6,7 @@ The application is a focused exam browser, not a promotional landing page. Keep 
 ## Primary navigation
 The native bottom navigation contains five destinations:
 1. **Home** — HTTPS address entry, browser viewport, loading state, and Back/Forward/Reload.
-2. **Setting** — exact-host allowlist, website-data cleanup, and diagnostics entry point.
+2. **Setting** — exact-host allowlist and website-data cleanup. The Flutter diagnostics entry point is shown only in the optional tools flavor.
 3. **UA** — restore the Android System WebView default User-Agent or apply a user-supplied custom User-Agent string.
 4. **Cr/Ip (Create / Import)** — choose an examination file through Android's system document picker, or save the current valid HTTPS address as a local shortcut.
 5. **About** — application scope, platform and renderer attribution, AGPL-3.0-only license, warranty notice, privacy/security boundaries, and third-party notice location.
@@ -66,3 +66,11 @@ The bottom bar remains visible across destinations. The WebView is hosted only o
 The Cr/Ip destination creates and imports the native `.edx` package format. Create uses Android's Save Document flow and a user-entered package password. Import uses Android's Open Document flow, checks the `.edx` extension, asks for the password, authenticates AES-256-GCM, and validates the v1 manifest locally. Passwords are not saved.
 
 The Create flow supports adding multiple single-choice questions before encryption. Import authenticates and validates the question document. A native exam session renders question prompts and choices, accepts short-answer input, and locks answers after local submission. Session answers remain in memory and are not uploaded or graded. See [EDX_FORMAT_V1.md](EDX_FORMAT_V1.md).
+
+
+## Build variants and package footprint
+
+- `standard` is the default distribution target. It contains the native Kotlin/Compose browser and EDX workflow without bundling the Flutter engine or diagnostics Activity.
+- `tools` is an opt-in engineering variant. It adds the Flutter Add-to-App diagnostics surface and its Pigeon bridge.
+- The standard variant is built and tested independently so diagnostic tooling cannot inflate the ordinary exam-browser package.
+- Build standard outputs with `assembleStandardDebug`, `assembleStandardRelease`, and `bundleStandardRelease`. Build the optional diagnostics APK with `assembleToolsRelease`.
