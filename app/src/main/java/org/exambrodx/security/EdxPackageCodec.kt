@@ -190,10 +190,31 @@ object EdxPackageCodec {
         }
     }
 
-    private fun jsonUnescape(value: String): String = value
-        .replace("\\\"", "\"")
-        .replace("\\\\", "\\")
-        .replace("\\n", "\n")
-        .replace("\\r", "\r")
-        .replace("\\t", "\t")
+    private fun jsonUnescape(value: String): String = buildString {
+        var index = 0
+        while (index < value.length) {
+            val current = value[index++]
+            if (current != '\\\\') {
+                append(current)
+                continue
+            }
+            require(index < value.length) { "Invalid JSON escape in manifest title." }
+            when (val escaped = value[index++]) {
+                '"', '\\\\', '/' -> append(escaped)
+                'b' -> append('\\b')
+                'f' -> append('\\u000C')
+                'n' -> append('\\n')
+                'r' -> append('\\r')
+                't' -> append('\\t')
+                'u' -> {
+                    require(index + 4 <= value.length) { "Invalid Unicode escape in manifest title." }
+                    val code = value.substring(index, index + 4).toIntOrNull(16)
+                        ?: error("Invalid Unicode escape in manifest title.")
+                    append(code.toChar())
+                    index += 4
+                }
+                else -> error("Unsupported JSON escape in manifest title.")
+            }
+        }
+    }
 }
