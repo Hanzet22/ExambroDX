@@ -37,7 +37,7 @@ The format version fixes KDF parameters for v1. Future KDF or cipher changes req
 
 Version 1 currently contains:
 - `manifest.json`: format identifier, version, title, description, encryption label, and creation timestamp.
-- `exam/README.txt`: placeholder for the future exam-content authoring workflow.
+- `exam/questions.json`: UTF-8 JSON document containing exam metadata and the ordered question list.
 
 The full ZIP is encrypted before it is written to the .edx file. The importer decrypts in memory, validates the manifest, rejects unsafe archive paths and duplicate manifests, and enforces package and expanded-entry size limits. It does not extract arbitrary archive paths to shared storage.
 
