@@ -194,18 +194,18 @@ object EdxPackageCodec {
         var index = 0
         while (index < value.length) {
             val current = value[index++]
-            if (current != '\\\\') {
+            if (current != '\\') {
                 append(current)
                 continue
             }
             require(index < value.length) { "Invalid JSON escape in manifest title." }
             when (val escaped = value[index++]) {
-                '"', '\\\\', '/' -> append(escaped)
-                'b' -> append('\\b')
-                'f' -> append('\\u000C')
-                'n' -> append('\\n')
-                'r' -> append('\\r')
-                't' -> append('\\t')
+                '"', '\\', '/' -> append(escaped)
+                'b' -> append('\b')
+                'f' -> append('\u000C')
+                'n' -> append('\n')
+                'r' -> append('\r')
+                't' -> append('\t')
                 'u' -> {
                     require(index + 4 <= value.length) { "Invalid Unicode escape in manifest title." }
                     val code = value.substring(index, index + 4).toIntOrNull(16)
