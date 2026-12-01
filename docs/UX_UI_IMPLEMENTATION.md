@@ -3,6 +3,16 @@
 ## Design intent
 The application is a focused exam browser, not a promotional landing page. Keep the page viewport dominant and keep browser actions predictable. Avoid decorative animation while an exam page is active.
 
+## Primary navigation
+The native bottom navigation contains five destinations:
+1. **Home** — HTTPS address entry, browser viewport, loading state, and Back/Forward/Reload.
+2. **Setting** — exact-host allowlist, website-data cleanup, and diagnostics entry point.
+3. **UA** — restore the Android System WebView default User-Agent or apply a user-supplied custom User-Agent string.
+4. **Cr/Ip (Create / Import)** — choose an examination file through Android's system document picker, or save the current valid HTTPS address as a local shortcut.
+5. **About** — application scope, platform and renderer attribution, AGPL-3.0-only license, warranty notice, privacy/security boundaries, and third-party notice location.
+
+The bottom bar remains visible across destinations. The WebView is hosted only on Home so settings and file selection do not overlay exam content. Switching tabs must not destroy the WebView instance or alter the current page/session.
+
 ## Visual tokens
 | Token | Value | Use |
 |---|---|---|
@@ -23,6 +33,7 @@ The application is a focused exam browser, not a promotional landing page. Keep 
 - On narrow displays, allow secondary actions to wrap or scroll instead of compressing labels.
 - Do not overlay browser controls on top of exam content.
 - Use clear disabled states when Back/Forward are unavailable.
+- Keep all five bottom destinations labelled; do not rely on glyphs alone.
 
 ## Interaction model
 1. Ready: URL field and Open action are available.
@@ -30,6 +41,8 @@ The application is a focused exam browser, not a promotional landing page. Keep 
 3. Loaded: page viewport gets priority; navigation remains available.
 4. Blocked/error: explain the reason and the recovery action.
 5. Session cleanup: confirm destructive website-data removal and explain that the local host list remains.
+6. File import: use Android's document picker; do not request broad storage permissions.
+7. User-Agent: default is the system WebView value; custom values apply to subsequent requests and may require a reload.
 
 ## Theme behavior
 - Respect Android system font scaling and high-contrast preferences where available.
@@ -43,3 +56,7 @@ The application is a focused exam browser, not a promotional landing page. Keep 
 - Keyboard/D-pad: all native controls can be reached and activated.
 - Small screen: WebView retains usable height and actions remain reachable.
 - Error state: reason and next action are visible without relying on color.
+- Bottom navigation: each destination can be reached with touch and accessibility services.
+- Tab switching: WebView retains its current URL and history.
+- UA: default restoration and custom value application are tested against representative exam pages.
+- Import: cancellation, persistable URI grants, display name, and unsupported file handling are tested.
