@@ -45,9 +45,9 @@ The full ZIP is encrypted before it is written to the .edx file. The importer de
 
 - Create: creates an encrypted v1 manifest package and saves it through Android's Storage Access Framework.
 - Import: selects a `.edx` file, requests its password, authenticates the GCM tag, and validates the manifest.
-- The native authoring UI supports single-choice, multiple-choice, true/false, and short-answer questions, with multiple questions per package. Choice questions accept 2–10 options; true/false uses two fixed options; short-answer has no options.
+- The native authoring UI supports optional instructions, an optional 1–1,440 minute time limit, and single-choice, multiple-choice, true/false, and short-answer questions. Multiple questions can be included in one package. Choice questions accept 2–10 options; true/false uses two fixed options; short-answer has no options.
 - Import authenticates and decrypts the package locally, validates the manifest and question document, and rejects packages that contain no startable questions.
-- The native exam session records responses in memory only. It does not upload results, persist submissions across process death, or calculate a score because v1 packages do not carry an answer key.
+- The native exam session records responses in memory only. Its optional countdown uses Android's monotonic elapsed-realtime clock, so changing the wall clock does not extend the session. It does not upload results, persist submissions across process death, or calculate a score because v1 packages do not carry an answer key.
 - The authoring and import flows use Android's Storage Access Framework. Passwords are requested per operation and are not stored by the app.
 
 ## 6. Security boundaries
