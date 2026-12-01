@@ -143,3 +143,8 @@ These papers inform design priorities; they do not establish medical claims or p
 ## 9. Release gate
 
 A release candidate must not be called accessibility-tested until the manual test matrix has been executed and results recorded for both the native shell and representative WebView exam pages. A release candidate must not be called kiosk-secure unless it has been tested on a device provisioned for managed Lock Task Mode. No security or accessibility claim may exceed the actual tested scope.
+
+
+## Navigation-policy limitation
+
+The exact-host checks are defense in depth, not a complete network isolation boundary. Android documents that `shouldOverrideUrlLoading` is not called for POST requests, and `shouldInterceptRequest` sees only the initial URL of a redirect chain. Service-worker requests also require separate handling. ExambroDX therefore does not promise to prevent every possible cross-origin request or redirect. The examination provider must enforce authentication, origin checks, session rules, and submission integrity on its own server.

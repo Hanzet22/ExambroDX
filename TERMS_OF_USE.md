@@ -15,7 +15,7 @@ Users must follow the instructions and rules provided by their school, examinati
 
 ## 3. Security and device limitations
 
-ExambroDX uses HTTPS-first navigation, an exact-host allowlist, Android WebView Safe Browsing, and native permission boundaries. These controls reduce certain risks but do not make a device tamper-proof or guarantee that every external exam website is secure.
+ExambroDX uses HTTPS-first navigation, an exact-host allowlist, Android WebView Safe Browsing, and native permission boundaries. These controls reduce certain risks but do not make a device tamper-proof or guarantee that every external exam website is secure. Android WebView has documented navigation-callback limitations (including POST and redirect behavior), so ExambroDX's exact-host checks are defense in depth rather than a complete network firewall. The external exam provider must enforce origin, authentication, and session integrity server-side.
 
 Fullscreen is a presentation feature. Screen pinning is user-controlled. Stronger managed Lock Task Mode requires authorized Android device-owner provisioning. ExambroDX does not claim that an ordinary app can universally prevent a user from leaving a personal device.
 

@@ -5,7 +5,7 @@ This document tracks the working branch without treating CI completion as produc
 ## Implemented in the current development branch
 
 - Native Kotlin/Java Android shell with embedded Android System WebView.
-- HTTPS-only initial URL parsing and exact-host top-level navigation policy.
+- HTTPS-only initial URL parsing and exact-host top-level navigation checks as defense in depth; this is not a complete network firewall and external exam providers must enforce server-side origin/session rules.
 - Rust URL policy crate with IDNA normalization, JNI boundary, and Kotlin fallback when the native library is not packaged.
 - Kotlin URL parser aligned with Rust hostname canonicalization.
 - Android NDK cross-build configuration for `arm64-v8a`.

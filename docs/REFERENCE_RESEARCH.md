@@ -90,3 +90,11 @@ The following peer-reviewed work supports the conservative WebView boundary used
 - Android NDK ABI guide: https://developer.android.com/ndk/guides/abis
 
 The JNI dependency is pinned to non-yanked `jni = 0.22.4` (MSRV 1.85). The build workflow runs `cargo ndk` from the `rust-core/` package directory, sets the API level with `CARGO_NDK_PLATFORM=31`, and packages the resulting shared library under the Android `arm64-v8a` JNI library directory.
+
+
+## 8. WebView navigation callback limits
+
+- Android WebViewClient API reference: https://developer.android.com/reference/android/webkit/WebViewClient
+- Android WebResourceRequest API reference: https://developer.android.com/reference/android/webkit/WebResourceRequest
+
+The Android API documents that `shouldOverrideUrlLoading` is not called for POST requests and that `shouldInterceptRequest` is called only for the initial URL in a redirect chain. Service-worker requests require a separate Service Worker client. ExambroDX uses multiple callbacks as defense in depth but does not claim a complete network firewall; the external exam service must enforce server-side origin and session integrity.

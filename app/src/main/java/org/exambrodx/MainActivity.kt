@@ -224,6 +224,10 @@ class MainActivity : ComponentActivity() {
                 return true
             }
 
+            // Defense in depth for main-frame resource requests. Android documents that
+            // shouldOverrideUrlLoading is not called for POST, while shouldInterceptRequest
+            // sees only the initial URL in a redirect chain. This is not a network firewall;
+            // the exam provider must enforce origin and session rules server-side.
             override fun shouldInterceptRequest(
                 view: WebView,
                 request: WebResourceRequest
