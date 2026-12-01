@@ -11,12 +11,6 @@
             android:name=".ExamSessionActivity"
             android:exported="false"
             android:screenOrientation="unspecified" />
-        <activity
-            android:name=".FlutterToolsActivity"
-            android:exported="false"
-            android:hardwareAccelerated="true"
-            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
-            android:windowSoftInputMode="adjustResize" />
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
