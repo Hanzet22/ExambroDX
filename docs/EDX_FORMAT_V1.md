@@ -2,7 +2,7 @@
 
 **Extension:** `.edx`  
 **Container identifier:** `EDXPKG01`  
-**Status:** Initial encrypted package implementation
+**Status:** Encrypted package format with structured exam-question payload
 
 ## 1. Purpose
 
