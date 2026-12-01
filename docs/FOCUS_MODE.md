@@ -17,3 +17,10 @@ The native **Focus mode** action checks whether the device administrator has all
 - The app provides an explicit exit action when Android reports that a task-pinning mode is active.
 
 Do not describe either feature as undefeatable kiosk mode or as proof that exam rules cannot be bypassed. Keep an accessible exit and recovery path.
+
+
+## Optional screen capture protection
+
+The native **Screen capture** control is off by default and requires explicit user confirmation. When enabled, ExambroDX applies Android's `FLAG_SECURE` to the Activity window. This asks Android to block ordinary screenshots and non-secure display capture while the app is visible. It may also prevent screen sharing or casting.
+
+This is a best-effort platform control only. It cannot stop an external camera, a compromised operating system, or every device-specific capture method. It must never be described as tamper-proof anti-cheat enforcement. The user's choice is stored locally and can be changed from the browser controls.

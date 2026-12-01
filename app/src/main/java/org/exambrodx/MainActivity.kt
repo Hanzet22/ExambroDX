@@ -15,6 +15,7 @@ import android.view.Gravity
 import android.widget.FrameLayout
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.inputmethod.EditorInfo
@@ -64,12 +65,17 @@ class MainActivity : ComponentActivity() {
     private lateinit var browserBackCallback: OnBackPressedCallback
     private lateinit var fullscreenButton: Button
     private lateinit var focusModeButton: Button
+    private lateinit var captureProtectionButton: Button
+    private var screenCaptureProtectionEnabled = false
     private var fullscreenEnabled = false
     private var mainFrameLoadError: String? = null
     private lateinit var documentPickerLauncher: ActivityResultLauncher<Intent>
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        screenCaptureProtectionEnabled = getSharedPreferences(PREFERENCES, MODE_PRIVATE)
+            .getBoolean(SCREEN_CAPTURE_PROTECTION_KEY, false)
+        applyScreenCaptureProtection()
         WindowCompat.setDecorFitsSystemWindows(window, false)
         documentPickerLauncher = registerForActivityResult(
             ActivityResultContracts.StartActivityForResult()
@@ -163,8 +169,12 @@ class MainActivity : ComponentActivity() {
 
         fullscreenButton = actionButton("Enter fullscreen") { toggleFullscreen() }
         root.addView(fullscreenButton, matchWrap())
-        focusModeButton = actionButton("Screen pinning") { showFocusModeDialog() }
+        focusModeButton = actionButton("Focus mode") { showFocusModeDialog() }
         root.addView(focusModeButton, matchWrap())
+        captureProtectionButton = actionButton("Screen capture: Off") {
+            showCaptureProtectionDialog()
+        }
+        root.addView(captureProtectionButton, matchWrap())
         root.addView(actionButton("Allowed hosts") { editAllowedHosts() }, matchWrap())
         root.addView(actionButton("Clear website data") { confirmClearWebsiteData() }, matchWrap())
 
@@ -557,6 +567,60 @@ class MainActivity : ComponentActivity() {
         ) == PackageManager.PERMISSION_GRANTED
     }
 
+    private fun showCaptureProtectionDialog() {
+        val nextEnabled = !screenCaptureProtectionEnabled
+        val title = if (nextEnabled) "Enable screen capture protection?" else "Disable screen capture protection?"
+        val explanation = if (nextEnabled) {
+            "Android will block ordinary screenshots and non-secure display capture while ExambroDX is visible. Some screen sharing and casting may stop working."
+        } else {
+            "Android screenshot and non-secure display capture will no longer be blocked by ExambroDX."
+        }
+        AlertDialog.Builder(this)
+            .setTitle(title)
+            .setMessage(
+                "$explanation This is a best-effort platform control, not an anti-cheat guarantee. " +
+                    "It cannot prevent an external camera, a compromised device, or every capture method."
+            )
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton(if (nextEnabled) "Enable" else "Disable") { _, _ ->
+                screenCaptureProtectionEnabled = nextEnabled
+                getSharedPreferences(PREFERENCES, MODE_PRIVATE).edit()
+                    .putBoolean(SCREEN_CAPTURE_PROTECTION_KEY, nextEnabled)
+                    .apply()
+                applyScreenCaptureProtection()
+                updateCaptureProtectionButton()
+                statusText.text = if (nextEnabled) {
+                    "Screen capture protection enabled."
+                } else {
+                    "Screen capture protection disabled."
+                }
+            }
+            .show()
+    }
+
+    private fun applyScreenCaptureProtection() {
+        if (screenCaptureProtectionEnabled) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+    }
+
+    private fun updateCaptureProtectionButton() {
+        if (!::captureProtectionButton.isInitialized) return
+        captureProtectionButton.text = if (screenCaptureProtectionEnabled) {
+            "Screen capture: On"
+        } else {
+            "Screen capture: Off"
+        }
+        captureProtectionButton.contentDescription =
+            if (screenCaptureProtectionEnabled) {
+                "Screen capture protection is on. Activate to disable."
+            } else {
+                "Screen capture protection is off. Activate to enable."
+            }
+    }
+
     private fun showFocusModeDialog() {
         val manager = getSystemService(ActivityManager::class.java)
         val mode = manager.lockTaskModeState
@@ -818,6 +882,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         if (::webView.isInitialized) webView.onResume()
         updateFocusModeButton()
+        updateCaptureProtectionButton()
     }
 
     override fun onDestroy() {
@@ -838,5 +903,6 @@ class MainActivity : ComponentActivity() {
     companion object {
         private const val PREFERENCES = "exambrodx_local_preferences"
         private const val ALLOWED_HOSTS_KEY = "allowed_exact_https_hosts"
+        private const val SCREEN_CAPTURE_PROTECTION_KEY = "screen_capture_protection_enabled"
     }
 }
