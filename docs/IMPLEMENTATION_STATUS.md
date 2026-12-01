@@ -11,6 +11,7 @@ This document tracks the working branch without treating CI completion as produc
 - Android NDK cross-build configuration for `arm64-v8a`.
 - Back, forward, reload, Stop, loading progress, and browser status announcements.
 - Native fullscreen presentation with transient system-bar recovery.
+- User-confirmed Android screen-pinning request with a documented exit path and managed-device limitations.
 - System light/dark resource themes.
 - TLS errors cancelled and Safe Browsing warnings returned to safety.
 - WebView file selection through Android's system document picker and Activity Result API.
