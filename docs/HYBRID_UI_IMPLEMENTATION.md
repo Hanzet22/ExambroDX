@@ -33,6 +33,8 @@
 - Kotlin remains authoritative; Flutter cannot change the allowlist, navigate WebView, grant permissions, or change exam lifecycle/security state.
 - Pigeon 30.0.4 is a pinned Dart development dependency. The bootstrap generates Dart bindings into the generated Flutter module and Kotlin bindings under `app/build/generated/`; generated code is intentionally not committed.
 - The Pigeon bridge source is committed but not yet build-verified. CI must confirm the generator CLI, generated Kotlin signatures, Flutter analysis/widget tests, Android compilation, lint, and APK assembly before the migration is considered complete.
+- The host-side FlutterApi uses Pigeon's `@asyncCallback` mode so native notifications remain callback-based without adding a coroutine dependency to the Activity.
+- Added JVM unit coverage for snapshot field updates and normalization of missing URLs/negative host counts.
 - Flutter Activity owns its engine lifecycle through Flutter's Activity embedding; Compose does not create or retain a FlutterEngine during recomposition.
 - CI now bootstraps the module, runs `flutter analyze` and `flutter test`, then runs Android unit tests, lint, and debug APK assembly. Run #148 proved Flutter analysis and the widget test pass, but failed because the module wrapper was not generated. Run #149 was cancelled during Flutter SDK setup before bootstrap ran. The Pigeon bridge now extends the bootstrap; this migration is not build-verified until a debug-enabled complete Android job passes.
 - Pigeon is now the bridge contract in source; the generated bindings and Android build still require a debug-enabled CI verification.
@@ -125,6 +127,7 @@ Keep the current Android CI green and add stages only when the corresponding too
 - [ ] Add a lifecycle-safe FlutterEngine owner.
 - [x] Implement a versioned, typed Kotlin↔Dart bridge in source using Pigeon platform channels.
 - [ ] Verify Pigeon code generation and compile the generated Kotlin/Dart bindings in CI.
+- [x] Add JVM unit tests for the native bridge snapshot state.
 - [ ] Add Compose↔Flutter shared-state and lifecycle tests.
 - [ ] Add WebView provider diagnostics and WASM feature probes.
 - [ ] Add Android instrumentation tests for actual WebView and hybrid focus behavior.
