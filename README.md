@@ -104,6 +104,6 @@ Third-party components retain their own licenses. Their licenses and notices mus
 
 ## Encrypted examination packages
 
-ExambroDX uses the `.edx` extension for its native encrypted exam-package format. The initial v1 implementation uses AES-256-GCM and PBKDF2-HMAC-SHA256 password derivation. It can create an encrypted manifest package and authenticate/validate an imported package. Full question authoring, content rendering, and packaged exam-session execution are not yet implemented.
+ExambroDX uses the `.edx` extension for its native encrypted exam-package format. The initial v1 implementation uses AES-256-GCM and PBKDF2-HMAC-SHA256 password derivation. It can create encrypted packages with multiple single-choice questions, authenticate and validate imported question documents, and launch a native local exam session. Session answers are held in memory and are not uploaded or graded.
 
 See [EDX format v1](docs/EDX_FORMAT_V1.md) for the container specification and security boundaries.
