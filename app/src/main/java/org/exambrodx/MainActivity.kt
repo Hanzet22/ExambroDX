@@ -395,7 +395,7 @@ class MainActivity : ComponentActivity() {
         }
         AlertDialog.Builder(this)
             .setTitle("Create encrypted .edx")
-            .setMessage("Add one or more single-choice questions. AES-256-GCM protects the complete package. The password is never saved.")
+            .setMessage("Add one or more questions. Single-choice, multiple-choice, true/false, and short-answer types are supported. AES-256-GCM protects the complete package. The password is never saved.")
             .setView(ScrollView(this).apply { addView(container) })
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Create") { _, _ ->
