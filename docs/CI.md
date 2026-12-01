@@ -23,7 +23,7 @@ The project currently does not commit a Gradle Wrapper. The workflow therefore p
 
 ## Validation tasks
 
-The workflow bootstraps Flutter 3.47.8 for the optional diagnostics flavor, runs Flutter analyze/tests, and then runs:
+The workflow first validates and builds the lightweight standard flavor without including the Flutter project. It then bootstraps Flutter 3.47.8, runs Flutter analyze/tests, and builds the optional diagnostics flavor separately.
 
 ```sh
 gradle \
@@ -37,7 +37,7 @@ gradle \
 gradle -PincludeFlutterTools=true :app:assembleToolsRelease --no-daemon --stacktrace
 ```
 
-The standard flavor is the lightweight browser distribution and excludes the Flutter engine. The tools flavor is compiled in a separate Gradle invocation with `-PincludeFlutterTools=true`, which opts into the generated Flutter module. CI reports APK/AAB sizes and uploads the standard debug APK, standard release APK, standard release AAB, and test/lint reports.
+The standard flavor is the lightweight browser distribution and excludes the Flutter engine. The tools flavor is compiled in a separate Gradle invocation with `-PincludeFlutterTools=true`, which opts into the generated Flutter module. The standard artifacts are uploaded even if the optional tools build later fails. CI reports APK/AAB sizes and uploads the standard debug APK, standard release APK, standard release AAB, and test/lint reports.
 
 ## Current boundaries
 
