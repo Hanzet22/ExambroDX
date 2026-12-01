@@ -29,9 +29,9 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.activity.OnBackPressedCallback
 import org.exambrodx.platform.WebViewSettingsAdapter
 import org.exambrodx.security.ExamOrigin
 import org.exambrodx.security.ExamUrlPolicy
@@ -222,6 +222,7 @@ class MainActivity : ComponentActivity() {
             override fun onPermissionRequestCanceled(request: PermissionRequest) {
                 statusText.text = "Website device-access request cancelled."
             }
+
             override fun onProgressChanged(view: WebView, newProgress: Int) {
                 progressBar.progress = newProgress
                 progressBar.visibility = if (newProgress in 1..99) View.VISIBLE else View.GONE
