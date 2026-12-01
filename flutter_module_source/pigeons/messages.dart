@@ -21,5 +21,6 @@ abstract class ExambroHostApi {
 
 @FlutterApi()
 abstract class ExambroFlutterApi {
+  @asyncCallback
   void nativeReady(ExamSnapshot snapshot);
 }
