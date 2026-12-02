@@ -6,6 +6,7 @@ import android.app.admin.DevicePolicyManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
+import java.io.ByteArrayInputStream
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
