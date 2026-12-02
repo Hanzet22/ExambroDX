@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<font-family xmlns:app="http://schemas.android.com/apk/res-auto">
+    <font app:font="@font/amarna_thin" app:fontWeight="100" app:fontStyle="normal" />
+    <font app:font="@font/amarna_extra_light" app:fontWeight="200" app:fontStyle="normal" />
+    <font app:font="@font/amarna_light" app:fontWeight="300" app:fontStyle="normal" />
+    <font app:font="@font/amarna_regular" app:fontWeight="400" app:fontStyle="normal" />
+    <font app:font="@font/amarna_medium" app:fontWeight="500" app:fontStyle="normal" />
+    <font app:font="@font/amarna_semibold" app:fontWeight="600" app:fontStyle="normal" />
+    <font app:font="@font/amarna_bold" app:fontWeight="700" app:fontStyle="normal" />
+    <font app:font="@font/amarna_thin_italic" app:fontWeight="100" app:fontStyle="italic" />
+    <font app:font="@font/amarna_extra_light_italic" app:fontWeight="200" app:fontStyle="italic" />
+    <font app:font="@font/amarna_light_italic" app:fontWeight="300" app:fontStyle="italic" />
+    <font app:font="@font/amarna_italic" app:fontWeight="400" app:fontStyle="italic" />
+    <font app:font="@font/amarna_medium_italic" app:fontWeight="500" app:fontStyle="italic" />
+    <font app:font="@font/amarna_semibold_italic" app:fontWeight="600" app:fontStyle="italic" />
+    <font app:font="@font/amarna_bold_italic" app:fontWeight="700" app:fontStyle="italic" />
+</font-family>
