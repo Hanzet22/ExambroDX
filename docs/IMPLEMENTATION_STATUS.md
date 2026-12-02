@@ -25,7 +25,7 @@ This document tracks the working branch without treating CI completion as produc
 
 ## Remaining before a first usable release
 
-1. Validate the JNI shared library, WebView navigation behavior, and APK on a physical Android 12+ arm64 device.
+1. Validate the JNI shared library, WebView navigation behavior, file-upload callback with `allowContentAccess=false`, and APK on a physical Android 12+ arm64 device.
 2. Finish native accessibility review with TalkBack, Switch Access, large text, keyboard navigation, and landscape use.
 3. Implement redirect-aware downloads before enabling any download path; downloads remain deliberately disabled.
 4. Keep camera, microphone, and geolocation denied unless a real exam workflow justifies an explicit origin-bound permission flow.

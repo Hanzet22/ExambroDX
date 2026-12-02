@@ -165,3 +165,19 @@ The screen-capture control is opt-in and uses `FLAG_SECURE` only as a best-effor
 - Chromium WebView file selection implementation: https://chromium.googlesource.com/chromium/src/+/HEAD/ui/android/java/src/org/chromium/ui/base/SelectFileDialog.java
 
 Android's `setAllowContentAccess(false)` disables direct `content://` URL loading by web content. The file chooser is a separate callback flow: the app receives a user-selected URI and returns it through `ValueCallback`. ExambroDX keeps direct content URL access disabled and validates the callback URI's scheme, read grant, and provider ownership before forwarding it. Device testing is still required to confirm uploads on supported System WebView providers.
+
+
+## 8. Current WebView file/content access review (2026-12-02)
+
+Primary references reviewed:
+
+- Android `WebSettings`: https://developer.android.com/reference/android/webkit/WebSettings
+- Android `WebChromeClient.onShowFileChooser`: https://developer.android.com/reference/android/webkit/WebChromeClient#onShowFileChooser(android.webkit.WebView,android.webkit.ValueCallback,android.webkit.WebChromeClient.FileChooserParams)
+- Android WebView unsafe file inclusion: https://developer.android.com/privacy-and-security/risks/webview-unsafe-file-inclusion
+- Chromium WebView CORS and API behavior: https://chromium.googlesource.com/chromium/src/+/HEAD/android_webview/docs/cors-and-webview-api.md
+
+The app explicitly disables `allowFileAccess`, `allowContentAccess`, `allowFileAccessFromFileURLs`, and `allowUniversalAccessFromFileURLs`. Android documents `setAllowContentAccess(false)` as preventing WebView from loading `content://` URLs from providers; Chromium's documentation describes this setting as controlling access to content-provider resources. Separately, `onShowFileChooser` is a user-initiated file-upload callback that returns one or more URIs, and Android places responsibility on the host app to validate those URIs before passing them back.
+
+The public API documentation does not establish that the `allowContentAccess` navigation setting necessarily blocks the separate file-upload callback path in every System WebView provider version. Do not assume either compatibility or failure from the API description alone. Keep broad content access disabled by default; physically validate HTML file upload on supported Android 12+ WebView providers using the current app picker and URI-grant checks. If a real exam site fails, investigate a narrower, temporary, provider-tested design rather than globally enabling arbitrary `content://` page/resource loading.
+
+Chromium's current WebView security guidance also warns against treating individual navigation/request callbacks as a complete security boundary. This reinforces the documented limitation that ExambroDX URL checks are defense in depth and the exam provider must enforce origin and session integrity.
