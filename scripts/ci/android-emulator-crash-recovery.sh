@@ -12,13 +12,13 @@ capture_diagnostics() {
   local reason="${1:-final}"
   mkdir -p "$OUT"
   adb devices -l > "$OUT/adb-devices.txt" 2>&1 || true
-  adb logcat -d -v threadtime > "$OUT/logcat-${reason}-full.txt" 2>&1 || true
-  adb logcat -d -b crash -v threadtime > "$OUT/logcat-${reason}-crash-buffer.txt" 2>&1 || true
-  adb shell dumpsys activity activities > "$OUT/activity-${reason}.txt" 2>&1 || true
-  adb shell dumpsys activity exit-info "$PACKAGE" > "$OUT/exit-info-${reason}.txt" 2>&1 || true
-  adb exec-out screencap -p > "$OUT/screenshot-${reason}.png" 2>/dev/null || true
-  adb shell uiautomator dump /sdcard/window-${reason}.xml >/dev/null 2>&1 || true
-  adb pull /sdcard/window-${reason}.xml "$OUT/window-${reason}.xml" >/dev/null 2>&1 || true
+  adb logcat -d -v threadtime > "$OUT/logcat-$reason-full.txt" 2>&1 || true
+  adb logcat -d -b crash -v threadtime > "$OUT/logcat-$reason-crash-buffer.txt" 2>&1 || true
+  adb shell dumpsys activity activities > "$OUT/activity-$reason.txt" 2>&1 || true
+  adb shell dumpsys activity exit-info "$PACKAGE" > "$OUT/exit-info-$reason.txt" 2>&1 || true
+  adb exec-out screencap -p > "$OUT/screenshot-$reason.png" 2>/dev/null || true
+  adb shell uiautomator dump /sdcard/window-$reason.xml >/dev/null 2>&1 || true
+  adb pull /sdcard/window-$reason.xml "$OUT/window-$reason.xml" >/dev/null 2>&1 || true
 }
 
 on_exit() {
@@ -73,17 +73,37 @@ launch_app() {
 }
 
 trigger_main_process_crash() {
-  # Explicitly target the debug-only receiver in the app's main process.
-  # "adb shell am crash <package>" can hit an isolated WebView renderer instead.
   local crashed_pid
   crashed_pid="$(get_app_pids)"
   if [[ -z "$crashed_pid" ]]; then
     echo "Cannot trigger crash: $PACKAGE has no running main process."
     return 1
   fi
-  echo "Triggering intentional crash in PID(s): $crashed_pid"
+  if [[ "$crashed_pid" == *" "* ]]; then
+    echo "Expected one main-process PID, got: $crashed_pid"
+    return 1
+  fi
+  echo "Triggering intentional crash in PID: $crashed_pid"
   adb shell am broadcast -n "$CRASH_COMPONENT" -a "$CRASH_ACTION"
   wait_for_pid_exit "$crashed_pid"
+}
+
+extract_crash_pids() {
+  python3 - "$1" <<'PY'
+import re
+import sys
+from pathlib import Path
+
+text = Path(sys.argv[1]).read_text(errors="replace")
+pids = set()
+for line in text.splitlines():
+    match = re.search(r"pid=(\d+).*?process=([^\s]+).*?reason=(\d+)", line)
+    if match:
+        pid, process_name, reason = match.groups()
+        if process_name == "org.exambrodx" and int(reason) in (4, 5):
+            pids.add(int(pid))
+print(" ".join(str(pid) for pid in sorted(pids)))
+PY
 }
 
 echo "Device:"
@@ -100,18 +120,29 @@ echo "Crash sequence 1/2: deterministic uncaught exception in app main process"
 launch_app
 trigger_main_process_crash
 adb shell dumpsys activity exit-info "$PACKAGE" > "$OUT/exit-info-after-crash-1.txt" 2>&1 || true
+FIRST_CRASH_PIDS="$(extract_crash_pids "$OUT/exit-info-after-crash-1.txt")"
+if [[ -z "$FIRST_CRASH_PIDS" ]]; then
+  echo "No Java/native main-process crash PID found after crash 1."
+  exit 1
+fi
+echo "Crash 1 recorded for PID(s): $FIRST_CRASH_PIDS"
 
 echo "Crash sequence 2/2: deterministic uncaught exception in app main process"
 launch_app
-trigger_main_process_crash
-adb shell dumpsys activity exit-info "$PACKAGE" > "$OUT/exit-info-after-crash-2.txt" 2>&1 || true
-adb logcat -d -v threadtime > "$OUT/logcat-induced-crashes.txt"
-
-CRASH_COUNT=$(grep -c "EXAMBRODX_CI_INTENTIONAL_CRASH" "$OUT/logcat-induced-crashes.txt" || true)
-if [[ "$CRASH_COUNT" -lt 2 ]]; then
-  echo "Expected two intentional app-process crash records; found $CRASH_COUNT."
+SECOND_PID_BEFORE_CRASH="$(get_app_pids)"
+if [[ " $FIRST_CRASH_PIDS " == *" $SECOND_PID_BEFORE_CRASH "* ]]; then
+  echo "Second crash reused the first PID; cannot prove two process instances."
   exit 1
 fi
+trigger_main_process_crash
+adb shell dumpsys activity exit-info "$PACKAGE" > "$OUT/exit-info-after-crash-2.txt" 2>&1 || true
+ALL_CRASH_PIDS="$(extract_crash_pids "$OUT/exit-info-after-crash-2.txt")"
+UNIQUE_CRASH_COUNT="$(wc -w <<< "$ALL_CRASH_PIDS" | tr -d ' ')"
+if [[ "$UNIQUE_CRASH_COUNT" -lt 2 ]]; then
+  echo "Expected two distinct main-process crash PIDs; found $UNIQUE_CRASH_COUNT: ${ALL_CRASH_PIDS:-none}"
+  exit 1
+fi
+echo "Verified two distinct main-process crash PIDs: $ALL_CRASH_PIDS"
 
 echo "Launch app after two consecutive main-process crashes; recovery dialog should appear"
 launch_app
@@ -176,7 +207,6 @@ else:
 PY
 read -r CONTINUE_X CONTINUE_Y < "$OUT/continue-tap.txt"
 
-# Clear intentional-crash entries so any fatal exception below belongs to CONTINUE/MainActivity.
 adb logcat -c
 adb shell input tap "$CONTINUE_X" "$CONTINUE_Y"
 sleep 12
@@ -192,20 +222,17 @@ if ! adb shell pidof "$PACKAGE" 2>/dev/null | tr -d '\r' | grep -q '[0-9]'; then
   echo "App process is not alive after pressing Continue."
   exit 1
 fi
-
 if ! grep -qi "Diagnostic logs" "$OUT/window-after-continue.xml"; then
   echo "MainActivity did not open its Logs tab after Continue."
   exit 1
 fi
-
 if ! grep -qi "MainActivity" "$OUT/activity-after-continue.txt"; then
   echo "MainActivity is not visible in the activity task dump after Continue."
   exit 1
 fi
-
 if grep -Eqi 'FATAL EXCEPTION|Fatal signal|Process .* has died' "$OUT/logcat-after-continue.txt"; then
   echo "Crash signature detected after pressing Continue."
   exit 1
 fi
 
-echo "PASS: two main-process crashes recorded, recovery dialog displayed, diagnostic viewer opened, and Continue returned to a live MainActivity."
+echo "PASS: two distinct main-process crashes recorded, recovery dialog displayed, diagnostic viewer opened, and Continue returned to a live MainActivity."

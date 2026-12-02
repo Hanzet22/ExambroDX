@@ -33,7 +33,12 @@ internal object CrashRecoveryManager {
         val baseline = preferences.getLong(BASELINE_TIMESTAMP, -1L)
         val lastNotified = preferences.getLong(LAST_NOTIFIED_TIMESTAMP, -1L)
         val records = exits.map { exit ->
-            CrashRecoveryPolicy.ExitRecord(exit.processName, exit.reason, exit.timestamp)
+            CrashRecoveryPolicy.ExitRecord(
+                processName = exit.processName,
+                pid = exit.pid,
+                reason = exit.reason,
+                timestamp = exit.timestamp
+            )
         }
         val crashTimestamp = CrashRecoveryPolicy.newestConsecutiveCrash(
             records = records,
@@ -43,6 +48,7 @@ internal object CrashRecoveryManager {
         )
         Log.i(TAG, "Recovery check: history=" + records.size +
             ", baseline=" + baseline + ", lastNotified=" + lastNotified +
+            ", candidateCrashTimestamp=" + crashTimestamp +
             ", recoveryRequired=" + (crashTimestamp != null))
         return crashTimestamp
     }

@@ -7,23 +7,53 @@ import org.junit.Test
 
 class CrashRecoveryPolicyTest {
     private val process = "org.exambrodx"
-    private fun record(reason: Int, timestamp: Long, name: String = process) =
-        CrashRecoveryPolicy.ExitRecord(name, reason, timestamp)
+    private fun record(
+        reason: Int,
+        timestamp: Long,
+        pid: Int = timestamp.toInt(),
+        name: String = process
+    ) = CrashRecoveryPolicy.ExitRecord(name, pid, reason, timestamp)
 
-    private fun evaluate(records: List<CrashRecoveryPolicy.ExitRecord>, baseline: Long = 0L, notified: Long = -1L) =
-        CrashRecoveryPolicy.newestConsecutiveCrash(records, process, baseline, notified)
+    private fun evaluate(
+        records: List<CrashRecoveryPolicy.ExitRecord>,
+        baseline: Long = 0L,
+        notified: Long = -1L
+    ) = CrashRecoveryPolicy.newestConsecutiveCrash(records, process, baseline, notified)
 
     @Test fun twoConsecutiveCrashesAreDetected() {
         assertEquals(300L, evaluate(listOf(
-            record(ApplicationExitInfo.REASON_CRASH, 300),
-            record(ApplicationExitInfo.REASON_CRASH, 200)
+            record(ApplicationExitInfo.REASON_CRASH, 300, pid = 300),
+            record(ApplicationExitInfo.REASON_CRASH, 200, pid = 200)
         ), baseline = 100))
     }
 
     @Test fun nativeCrashCounts() {
         assertEquals(300L, evaluate(listOf(
-            record(ApplicationExitInfo.REASON_CRASH_NATIVE, 300),
-            record(ApplicationExitInfo.REASON_CRASH, 200)
+            record(ApplicationExitInfo.REASON_CRASH_NATIVE, 300, pid = 300),
+            record(ApplicationExitInfo.REASON_CRASH, 200, pid = 200)
+        ), baseline = 100))
+    }
+
+    @Test fun duplicateResourceExitForSamePidDoesNotBreakCrashSequence() {
+        assertEquals(335L, evaluate(listOf(
+            record(ApplicationExitInfo.REASON_CRASH, 320, pid = 2861),
+            record(ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE, 335, pid = 2861),
+            record(ApplicationExitInfo.REASON_CRASH, 200, pid = 2281)
+        ), baseline = 100))
+    }
+
+    @Test fun twoCrashRecordsForSamePidCountAsOneProcessCrash() {
+        assertNull(evaluate(listOf(
+            record(ApplicationExitInfo.REASON_CRASH, 320, pid = 2861),
+            record(ApplicationExitInfo.REASON_CRASH_NATIVE, 335, pid = 2861)
+        ), baseline = 100))
+    }
+
+    @Test fun differentPidResourceExitBreaksCrashSequence() {
+        assertNull(evaluate(listOf(
+            record(ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE, 350, pid = 350),
+            record(ApplicationExitInfo.REASON_CRASH, 300, pid = 300),
+            record(ApplicationExitInfo.REASON_CRASH, 200, pid = 200)
         ), baseline = 100))
     }
 
@@ -41,7 +71,7 @@ class CrashRecoveryPolicyTest {
 
     @Test fun otherProcessIsIgnored() {
         assertNull(evaluate(listOf(
-            record(ApplicationExitInfo.REASON_CRASH, 300, "$process:worker"),
+            record(ApplicationExitInfo.REASON_CRASH, 300, name = "$process:worker"),
             record(ApplicationExitInfo.REASON_CRASH, 200)
         ), baseline = 100))
     }

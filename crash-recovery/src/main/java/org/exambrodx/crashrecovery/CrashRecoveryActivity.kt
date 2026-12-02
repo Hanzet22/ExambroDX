@@ -13,9 +13,11 @@ import java.io.File
 
 /** Dedicated recovery dialog host, separate from MainActivity. */
 class CrashRecoveryActivity : Activity() {
+    private var pendingCrashTimestamp: Long = -1L
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val crashTimestamp = intent.getLongExtra(CrashRecoveryManager.EXTRA_CRASH_TIMESTAMP, -1L)
+        pendingCrashTimestamp = intent.getLongExtra(CrashRecoveryManager.EXTRA_CRASH_TIMESTAMP, -1L)
         val targetActivity = intent.getStringExtra(CrashRecoveryManager.EXTRA_TARGET_ACTIVITY)
             ?: CrashRecoveryContract.resolveMainActivity(this)
 
@@ -34,18 +36,12 @@ class CrashRecoveryActivity : Activity() {
                 showDiagnosticLogs()
             }
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                continueToMainActivity(targetActivity)
-                dialog.dismiss()
+                if (continueToMainActivity(targetActivity)) dialog.dismiss()
             }
         }
         dialog.show()
-
-        if (crashTimestamp >= 0L) {
-            getSharedPreferences(CrashRecoveryManager.PREFERENCES_NAME, MODE_PRIVATE)
-                .edit()
-                .putLong(CrashRecoveryManager.LAST_NOTIFIED_KEY, crashTimestamp)
-                .apply()
-        }
+        dialog.setCancelable(false)
+        dialog.setCanceledOnTouchOutside(false)
     }
 
     private fun showDiagnosticLogs() {
@@ -82,25 +78,33 @@ class CrashRecoveryActivity : Activity() {
             .show()
     }
 
-    private fun continueToMainActivity(targetActivity: String?) {
+    private fun continueToMainActivity(targetActivity: String?): Boolean {
         if (targetActivity.isNullOrBlank()) {
             appendRecoveryLog("Cannot continue: main Activity metadata is missing")
             Log.e(TAG, "Cannot continue: main Activity metadata is missing")
             showDiagnosticLogs()
-            return
+            return false
         }
-        try {
+        return try {
             startActivity(
                 Intent().setClassName(packageName, targetActivity)
                     .putExtra("org.exambrodx.OPEN_DIAGNOSTIC_LOGS", true)
             )
+            if (pendingCrashTimestamp >= 0L) {
+                getSharedPreferences(CrashRecoveryManager.PREFERENCES_NAME, MODE_PRIVATE)
+                    .edit()
+                    .putLong(CrashRecoveryManager.LAST_NOTIFIED_KEY, pendingCrashTimestamp)
+                    .apply()
+            }
             finish()
+            true
         } catch (error: RuntimeException) {
             Log.e(TAG, "Unable to launch main Activity: $targetActivity", error)
             appendRecoveryLog(
                 "Recovery launch failed for $targetActivity\n" + Log.getStackTraceString(error)
             )
             showDiagnosticLogs()
+            false
         }
     }
 
