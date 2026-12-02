@@ -73,7 +73,9 @@ class MainActivity : ComponentActivity() {
     private lateinit var fullscreenButton: Button
     private lateinit var focusModeButton: Button
     private lateinit var captureProtectionButton: Button
+    private lateinit var pageStateButton: Button
     private var screenCaptureProtectionEnabled = false
+    private var preservePageStateEnabled = false
     private var fullscreenEnabled = false
     private var mainFrameLoadError: String? = null
     private lateinit var documentPickerLauncher: ActivityResultLauncher<Intent>
@@ -82,8 +84,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        screenCaptureProtectionEnabled = getSharedPreferences(PREFERENCES, MODE_PRIVATE)
-            .getBoolean(SCREEN_CAPTURE_PROTECTION_KEY, false)
+        val preferences = getSharedPreferences(PREFERENCES, MODE_PRIVATE)
+        screenCaptureProtectionEnabled = preferences.getBoolean(SCREEN_CAPTURE_PROTECTION_KEY, false)
+        preservePageStateEnabled = preferences.getBoolean(PRESERVE_PAGE_STATE_KEY, false)
         applyScreenCaptureProtection()
         WindowCompat.setDecorFitsSystemWindows(window, false)
         documentPickerLauncher = registerForActivityResult(
@@ -190,6 +193,10 @@ class MainActivity : ComponentActivity() {
             showCaptureProtectionDialog()
         }
         root.addView(captureProtectionButton, matchWrap())
+        pageStateButton = actionButton("Page state restore: Off") {
+            showPageStateDialog()
+        }
+        root.addView(pageStateButton, matchWrap())
         root.addView(actionButton("Import QR image") {
             qrImagePickerLauncher.launch("image/*")
         }, matchWrap())
@@ -657,6 +664,50 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun showPageStateDialog() {
+        val nextEnabled = !preservePageStateEnabled
+        val title = if (nextEnabled) "Enable page-state restoration?" else "Disable page-state restoration?"
+        val explanation = if (nextEnabled) {
+            "Android WebView may temporarily serialize page state, including form inputs, into the Android saved-instance-state bundle (maximum 256 KiB) so it can be restored after Activity recreation."
+        } else {
+            "Only the current HTTPS URL and local allowlist will be saved. The page will reload after Activity recreation, and unsaved form inputs may be lost."
+        }
+        AlertDialog.Builder(this)
+            .setTitle(title)
+            .setMessage(
+                "$explanation This data remains in Android's local lifecycle restoration flow and is not sent to an ExambroDX service. " +
+                    "Leave this off if you do not want exam answers or credentials included in temporary page state."
+            )
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton(if (nextEnabled) "Enable" else "Disable") { _, _ ->
+                preservePageStateEnabled = nextEnabled
+                getSharedPreferences(PREFERENCES, MODE_PRIVATE).edit()
+                    .putBoolean(PRESERVE_PAGE_STATE_KEY, nextEnabled)
+                    .apply()
+                updatePageStateButton()
+                statusText.text = if (nextEnabled) {
+                    "Bounded page-state restoration enabled."
+                } else {
+                    "Page-state restoration disabled. Only the current URL will be restored."
+                }
+            }
+            .show()
+    }
+
+    private fun updatePageStateButton() {
+        if (!::pageStateButton.isInitialized) return
+        pageStateButton.text = if (preservePageStateEnabled) {
+            "Page state restore: On"
+        } else {
+            "Page state restore: Off"
+        }
+        pageStateButton.contentDescription = if (preservePageStateEnabled) {
+            "Page-state restoration is on. It may temporarily include form inputs. Activate to disable."
+        } else {
+            "Page-state restoration is off. Only the current URL is restored. Activate to enable."
+        }
+    }
+
     private fun showCaptureProtectionDialog() {
         val nextEnabled = !screenCaptureProtectionEnabled
         val title = if (nextEnabled) "Enable screen capture protection?" else "Disable screen capture protection?"
@@ -1006,8 +1057,9 @@ class MainActivity : ComponentActivity() {
             outState.putString(STATE_EXAM_HOST, examOrigin?.host)
             outState.putInt(STATE_EXAM_PORT, examOrigin?.port ?: 443)
             outState.putString(STATE_ADDRESS_TEXT, addressBar.text.toString())
+            outState.putBoolean(STATE_PAGE_STATE_ENABLED, preservePageStateEnabled)
 
-            if (WebViewFeature.isFeatureSupported(WebViewFeature.SAVE_STATE)) {
+            if (preservePageStateEnabled && WebViewFeature.isFeatureSupported(WebViewFeature.SAVE_STATE)) {
                 try {
                     WebViewCompat.saveState(
                         webView,
@@ -1038,6 +1090,7 @@ class MainActivity : ComponentActivity() {
         if (::webView.isInitialized) webView.onResume()
         updateFocusModeButton()
         updateCaptureProtectionButton()
+        updatePageStateButton()
     }
 
     override fun onDestroy() {
@@ -1060,6 +1113,7 @@ class MainActivity : ComponentActivity() {
         private const val PREFERENCES = "exambrodx_local_preferences"
         private const val ALLOWED_HOSTS_KEY = "allowed_exact_https_hosts"
         private const val SCREEN_CAPTURE_PROTECTION_KEY = "screen_capture_protection_enabled"
+        private const val PRESERVE_PAGE_STATE_KEY = "preserve_webview_page_state"
         private const val STATE_CURRENT_URL = "saved_webview_current_url"
         private const val STATE_ALLOWED_HOSTS = "saved_allowed_hosts"
         private const val STATE_EXAM_HOST = "saved_exam_host"
