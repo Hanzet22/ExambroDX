@@ -926,7 +926,7 @@ class MainActivity : ComponentActivity() {
         }
         val normalizedUrl = parsed.first.toString()
         if (!nativeAllowsInitialUrl(normalizedUrl, parsed.second.host)) {
-            statusText.text = "URL parser disagreement. The address was rejected for security."
+            statusText.text = "URL parser disagreement. Use the ASCII/Punycode hostname form and try again."
             addressBar.error = "Unsupported or ambiguous URL"
             return
         }
