@@ -78,7 +78,7 @@ Implemented in the current development branch: native browser shell, URL input a
 
 ## 5. Security and privacy requirements
 
-- Do not collect, store, or transmit exam credentials through ExambroDX.
+- Do not collect credentials into app-managed storage or transmit them. WebView page-state persistence is off by default; if a user explicitly enables it, Android may temporarily serialize form state in a size-capped lifecycle bundle, as disclosed in the UI and privacy notice.
 - Do not inject scripts to inspect answers, form contents, or page-private data.
 - Do not expose a privileged JavaScript-to-native bridge to arbitrary web content.
 - Block cleartext HTTP by default; any exception must be explicit and narrowly scoped.
