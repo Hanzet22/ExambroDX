@@ -71,7 +71,7 @@ class MainActivity : ComponentActivity() {
             setTextColor(Color.rgb(20, 31, 50))
             contentDescription = "ExambroDX exam browser"
         }
-        root.addView(heading, matchWrap())
+        browserPanel.addView(heading, matchWrap())
 
         addressBar = EditText(this).apply {
             hint = "https://exam.example"
@@ -86,7 +86,7 @@ class MainActivity : ComponentActivity() {
                 } else false
             }
         }
-        root.addView(addressBar, matchWrap())
+        browserPanel.addView(addressBar, matchWrap())
 
         val actions = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -100,18 +100,18 @@ class MainActivity : ComponentActivity() {
             if (webView.canGoForward()) webView.goForward()
         }, weightedButton())
         actions.addView(actionButton("Reload") { webView.reload() }, weightedButton())
-        root.addView(actions, matchWrap())
+        browserPanel.addView(actions, matchWrap())
 
-        root.addView(actionButton("Allowed hosts") { editAllowedHosts() }, matchWrap())
-        root.addView(actionButton("Typography") { chooseTypeface() }, matchWrap())
-        root.addView(actionButton("Clear website data") { confirmClearWebsiteData() }, matchWrap())
+        browserPanel.addView(actionButton("Allowed hosts") { editAllowedHosts() }, matchWrap())
+        browserPanel.addView(actionButton("Typography") { chooseTypeface() }, matchWrap())
+        browserPanel.addView(actionButton("Clear website data") { confirmClearWebsiteData() }, matchWrap())
 
         progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 100
             visibility = View.GONE
             contentDescription = "Page loading progress"
         }
-        root.addView(progressBar, matchWrap())
+        browserPanel.addView(progressBar, matchWrap())
 
         statusText = TextView(this).apply {
             text = "Ready. Enter an HTTPS examination URL."
@@ -121,10 +121,10 @@ class MainActivity : ComponentActivity() {
             contentDescription = "Browser status"
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
-        root.addView(statusText, matchWrap())
+        browserPanel.addView(statusText, matchWrap())
 
         webView = WebView(this)
-        root.addView(webView, LinearLayout.LayoutParams(
+        browserPanel.addView(webView, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
         ))
         setContentView(root)
