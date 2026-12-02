@@ -2,9 +2,9 @@
 
 ## Purpose
 
-The Android CI workflow builds ExambroDX and then boots a headless Android Emulator to exercise the repeated-crash recovery path. The goal is to catch runtime failures that compilation, lint, and local JVM unit tests cannot detect, especially a crash after pressing **Continue**.
+The existing Android CI workflow builds ExambroDX, uploads the debug APK, and then its dependent `emulator-runtime` job downloads that exact APK and boots a headless Android Emulator to exercise the repeated-crash recovery path. The goal is to catch runtime failures that compilation, lint, and local JVM unit tests cannot detect, especially a crash after pressing **Continue**.
 
-Workflow: `.github/workflows/android-emulator-test.yml`
+Workflow job: `.github/workflows/android-ci.yml` → `emulator-runtime`
 
 Test driver: `scripts/ci/android-emulator-crash-recovery.sh`
 
@@ -34,7 +34,7 @@ The emulator runner action creates/boots the AVD and executes the test script af
 
 ## Failure artifacts
 
-The workflow uploads `exambrodx-emulator-diagnostics-<run_id>` for 14 days. Useful files:
+The `emulator-runtime` job uploads `exambrodx-emulator-diagnostics-<run_id>` for 14 days. Useful files:
 
 | Artifact | Purpose |
 | --- | --- |
