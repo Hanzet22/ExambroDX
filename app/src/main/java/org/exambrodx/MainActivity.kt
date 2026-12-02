@@ -1020,8 +1020,13 @@ class MainActivity : ComponentActivity() {
         }
         addressBar.setText(savedInstanceState.getString(STATE_ADDRESS_TEXT).orEmpty())
 
+        val shouldRestorePageState =
+            savedInstanceState.getBoolean(STATE_PAGE_STATE_ENABLED, false) && preservePageStateEnabled
         val restored = try {
-            if (WebViewFeature.isFeatureSupported(WebViewFeature.SAVE_STATE)) {
+            if (
+                shouldRestorePageState &&
+                WebViewFeature.isFeatureSupported(WebViewFeature.SAVE_STATE)
+            ) {
                 webView.restoreState(savedInstanceState)
             } else {
                 null
@@ -1119,6 +1124,7 @@ class MainActivity : ComponentActivity() {
         private const val STATE_EXAM_HOST = "saved_exam_host"
         private const val STATE_EXAM_PORT = "saved_exam_port"
         private const val STATE_ADDRESS_TEXT = "saved_address_text"
+        private const val STATE_PAGE_STATE_ENABLED = "saved_page_state_enabled"
         private const val WEBVIEW_STATE_MAX_BYTES = 256 * 1024
     }
 }
