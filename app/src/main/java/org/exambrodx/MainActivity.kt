@@ -52,6 +52,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         DiagnosticLogStore.install(applicationContext)
+        CrashRecoveryTracker.initializeBaselineIfNeeded(applicationContext)
         DiagnosticLogStore.info(applicationContext, "MainActivity", "Activity created")
         browserBackCallback = object : OnBackPressedCallback(false) {
             override fun handleOnBackPressed() {

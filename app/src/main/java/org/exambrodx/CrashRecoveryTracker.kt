@@ -16,20 +16,28 @@ internal object CrashRecoveryTracker {
     private const val LAST_NOTIFIED_TIMESTAMP = "last_notified_crash_timestamp"
     private const val HISTORY_LIMIT = 32
 
+    fun initializeBaselineIfNeeded(context: Context) {
+        val app = context.applicationContext
+        val preferences = app.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+        if (preferences.contains(BASELINE_TIMESTAMP)) return
+
+        preferences.edit()
+            .putLong(BASELINE_TIMESTAMP, System.currentTimeMillis())
+            .apply()
+        DiagnosticLogStore.info(
+            app,
+            "CrashRecovery",
+            "Crash recovery baseline initialized"
+        )
+    }
+
     fun consumeAndShouldShow(context: Context): Boolean {
         val app = context.applicationContext
         val preferences = app.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
-
-        // Ignore process exits from before this feature was first enabled.
-        if (!preferences.contains(BASELINE_TIMESTAMP)) {
-            preferences.edit()
-                .putLong(BASELINE_TIMESTAMP, System.currentTimeMillis())
-                .apply()
-            DiagnosticLogStore.info(
-                app,
-                "CrashRecovery",
-                "Crash recovery baseline initialized"
-            )
+        val baseline = preferences.getLong(BASELINE_TIMESTAMP, -1L)
+        if (baseline < 0L) {
+            // Fail closed if initialization could not complete during onCreate().
+            initializeBaselineIfNeeded(app)
             return false
         }
 
@@ -51,7 +59,6 @@ internal object CrashRecoveryTracker {
             return false
         }
 
-        val baseline = preferences.getLong(BASELINE_TIMESTAMP, Long.MAX_VALUE)
         val lastNotified = preferences.getLong(LAST_NOTIFIED_TIMESTAMP, -1L)
         val records = exits.map { exit ->
             CrashRecoveryPolicy.ExitRecord(

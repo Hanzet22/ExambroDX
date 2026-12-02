@@ -31,7 +31,7 @@ ExambroDX can display an **in-app recovery dialog on the next launch** after two
 - Only records whose process name matches ExambroDX's current main process are considered.
 - Java/Kotlin unhandled-exception crashes (`REASON_CRASH`) and native crashes (`REASON_CRASH_NATIVE`) count. ANRs and other exit reasons do not.
 - The newest two matching process exits must both be crashes. Any intervening non-crash exit breaks the sequence.
-- A timestamp baseline is saved the first time the feature runs, so older exit history is ignored.
+- A timestamp baseline is saved during the first Activity startup after the feature is installed, before the browser UI is initialized, so older exit history is ignored.
 - The newest crash timestamp is saved when the dialog is queued, preventing the same incident from triggering repeatedly after Activity recreation or another launch.
 - The dialog is scheduled from `onPostResume()` after the Activity window is attached and the Activity is resumed. It offers **View logs**, **Export report**, and **Dismiss**.
 
