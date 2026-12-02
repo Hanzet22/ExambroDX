@@ -44,7 +44,7 @@ The initial release must not require an ExambroDX account, QR-code account bindi
 
 ### P0 — First usable release
 
-Implemented in the current development branch: native browser shell, URL input and strict HTTPS policy, navigation controls including Stop, fullscreen presentation, system light/dark themes, edge-to-edge layout with system/IME insets, orientation continuity, Safe Browsing handling, TLS error cancellation, local allowlist, user-mediated document picker, local website-data clearing, and fail-closed Rust/Kotlin URL-policy integration.
+Implemented in the current development branch: native browser shell, URL input and strict HTTPS policy, navigation controls including Stop, fullscreen presentation, system light/dark themes, edge-to-edge layout with system/IME insets, orientation continuity, bounded WebView state restoration, Safe Browsing handling, TLS error cancellation, local allowlist, user-mediated document picker, local website-data clearing, and fail-closed Rust/Kotlin URL-policy integration.
 
 - Native launch screen and browser screen.
 - URL input and URL validation.
