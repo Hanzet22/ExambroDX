@@ -23,19 +23,19 @@ The Logs tab is **not a system-wide Logcat viewer**. Ordinary Android applicatio
 
 Native process termination signals, abrupt power loss, force-stop, and failures that occur before the handler is installed might not produce a saved crash entry. Use Android Studio Logcat or an Android bug report for those cases.
 
-## Repeated-crash recovery dialog
+## Repeated-crash recovery
 
-ExambroDX can display an **in-app recovery dialog on the next launch** after two consecutive crashes of its main process. Android has already terminated the crashed process, so an Activity dialog cannot be displayed inside that dead process. This is not an attempt to control or reproduce Android's system-owned crash dialog.
+Repeated-crash detection and its popup UI live in the standalone Android library module `:crash-recovery`, not in `MainActivity`.
 
-- The detector reads `ActivityManager.getHistoricalProcessExitReasons()` (Android API 30+; ExambroDX currently targets API 31+).
-- Only records whose process name matches ExambroDX's current main process are considered.
-- Java/Kotlin unhandled-exception crashes (`REASON_CRASH`) and native crashes (`REASON_CRASH_NATIVE`) count. ANRs and other exit reasons do not.
-- The newest two matching process exits must both be crashes. Any intervening non-crash exit breaks the sequence.
-- A timestamp baseline is saved during the first Activity startup after the feature is installed, before the browser UI is initialized, so older exit history is ignored.
-- The newest crash timestamp is saved when the dialog is queued, preventing the same incident from triggering repeatedly after Activity recreation or another launch.
-- The dialog is scheduled from `onPostResume()` after the Activity window is attached and the Activity is resumed. It offers **View logs**, **Export report**, and **Dismiss**.
+- `ExambroDXApplication` installs the library once when the application process starts.
+- The library observes foreground Activity lifecycle events and reads `ActivityManager.getHistoricalProcessExitReasons()` (Android API 30+).
+- It filters to the main process and counts only the newest two consecutive Java/Kotlin or native crashes. ANRs and normal exits do not count.
+- A first-install/update baseline ignores exit history from before the feature was initialized.
+- When the condition is met, the library launches its own non-exported `CrashRecoveryActivity`. The recovery popup is therefore hosted by a separate Activity component and does not live inside `MainActivity`.
+- The incident is marked as notified only after the recovery dialog is shown.
+- The module does not depend on the app's diagnostic-log implementation; its detector, policy, and UI are independently maintained and tested.
 
-Android keeps process-exit history in a bounded ring buffer. The detector reads the latest 32 records and fails closed (no popup) if the platform history cannot be read. A device's Android version and vendor implementation can affect the availability of exit records; physical-device validation is still required.
+Android has already terminated a crashed process, so the app cannot display its own Activity dialog inside that dead process. This is an app-managed recovery popup on the next foreground launch, not Android's system-owned crash dialog.
 
 ## Using the Logs tab
 
