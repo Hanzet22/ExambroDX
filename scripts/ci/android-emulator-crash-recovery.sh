@@ -2,6 +2,8 @@
 set -Eeuo pipefail
 
 PACKAGE="org.exambrodx"
+CRASH_COMPONENT="$PACKAGE/.ci.CrashTestReceiver"
+CRASH_ACTION="org.exambrodx.action.CI_CRASH"
 APK="app/build/outputs/apk/debug/app-debug.apk"
 OUT="artifacts/android-emulator"
 mkdir -p "$OUT"
@@ -13,6 +15,7 @@ capture_diagnostics() {
   adb logcat -d -v threadtime > "$OUT/logcat-${reason}-full.txt" 2>&1 || true
   adb logcat -d -b crash -v threadtime > "$OUT/logcat-${reason}-crash-buffer.txt" 2>&1 || true
   adb shell dumpsys activity activities > "$OUT/activity-${reason}.txt" 2>&1 || true
+  adb shell dumpsys activity exit-info "$PACKAGE" > "$OUT/exit-info-${reason}.txt" 2>&1 || true
   adb exec-out screencap -p > "$OUT/screenshot-${reason}.png" 2>/dev/null || true
   adb shell uiautomator dump /sdcard/window-${reason}.xml >/dev/null 2>&1 || true
   adb pull /sdcard/window-${reason}.xml "$OUT/window-${reason}.xml" >/dev/null 2>&1 || true
@@ -42,10 +45,30 @@ wait_for_app_process() {
   return 1
 }
 
+wait_for_app_exit() {
+  local attempt
+  for attempt in $(seq 1 30); do
+    if ! adb shell pidof "$PACKAGE" 2>/dev/null | tr -d '\r' | grep -q '[0-9]'; then
+      sleep 2
+      return 0
+    fi
+    sleep 1
+  done
+  echo "The intentional crash did not terminate the main app process."
+  return 1
+}
+
 launch_app() {
   adb shell monkey -p "$PACKAGE" -c android.intent.category.LAUNCHER 1
   wait_for_app_process
   sleep 3
+}
+
+trigger_main_process_crash() {
+  # Explicitly target the debug-only receiver in the app's main process.
+  # "adb shell am crash <package>" can hit an isolated WebView renderer instead.
+  adb shell am broadcast -n "$CRASH_COMPONENT" -a "$CRASH_ACTION" || true
+  wait_for_app_exit
 }
 
 echo "Device:"
@@ -58,18 +81,24 @@ echo "Install debug APK"
 adb install -r "$APK"
 adb logcat -c
 
-echo "Crash sequence 1/2"
+echo "Crash sequence 1/2: deterministic uncaught exception in app main process"
 launch_app
-adb shell am crash "$PACKAGE"
-sleep 3
+trigger_main_process_crash
+adb shell dumpsys activity exit-info "$PACKAGE" > "$OUT/exit-info-after-crash-1.txt" 2>&1 || true
 
-echo "Crash sequence 2/2"
+echo "Crash sequence 2/2: deterministic uncaught exception in app main process"
 launch_app
-adb shell am crash "$PACKAGE"
-sleep 3
+trigger_main_process_crash
+adb shell dumpsys activity exit-info "$PACKAGE" > "$OUT/exit-info-after-crash-2.txt" 2>&1 || true
 adb logcat -d -v threadtime > "$OUT/logcat-induced-crashes.txt"
 
-echo "Launch app after two consecutive crashes; recovery dialog should appear"
+CRASH_COUNT=$(grep -c "EXAMBRODX_CI_INTENTIONAL_CRASH" "$OUT/logcat-induced-crashes.txt" || true)
+if [[ "$CRASH_COUNT" -lt 2 ]]; then
+  echo "Expected two intentional app-process crash records; found $CRASH_COUNT."
+  exit 1
+fi
+
+echo "Launch app after two consecutive main-process crashes; recovery dialog should appear"
 launch_app
 sleep 2
 adb shell uiautomator dump /sdcard/window-recovery.xml >/dev/null
@@ -77,7 +106,7 @@ adb pull /sdcard/window-recovery.xml "$OUT/window-recovery.xml" >/dev/null
 adb exec-out screencap -p > "$OUT/screenshot-recovery-dialog.png"
 
 python3 - "$OUT/window-recovery.xml" <<'PY'
-import re, sys
+import sys
 from pathlib import Path
 xml = Path(sys.argv[1]).read_text(errors="replace")
 required = ("Unexpectedly Crash Happened", "View logs", "Continue")
@@ -140,6 +169,7 @@ sleep 12
 adb logcat -d -v threadtime > "$OUT/logcat-after-continue.txt"
 adb exec-out screencap -p > "$OUT/screenshot-after-continue.png"
 adb shell dumpsys activity activities > "$OUT/activity-after-continue.txt"
+adb shell dumpsys activity exit-info "$PACKAGE" > "$OUT/exit-info-after-continue.txt" 2>&1 || true
 adb shell uiautomator dump /sdcard/window-after-continue.xml >/dev/null
 adb pull /sdcard/window-after-continue.xml "$OUT/window-after-continue.xml" >/dev/null
 
@@ -163,4 +193,4 @@ if grep -Eqi 'FATAL EXCEPTION|Fatal signal|Process .* has died' "$OUT/logcat-aft
   exit 1
 fi
 
-echo "PASS: recovery dialog displayed, diagnostic viewer opened, Continue returned to a live app process."
+echo "PASS: two main-process crashes recorded, recovery dialog displayed, diagnostic viewer opened, and Continue returned to a live MainActivity."
