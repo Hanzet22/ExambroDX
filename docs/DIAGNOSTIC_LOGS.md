@@ -23,6 +23,20 @@ The Logs tab is **not a system-wide Logcat viewer**. Ordinary Android applicatio
 
 Native process termination signals, abrupt power loss, force-stop, and failures that occur before the handler is installed might not produce a saved crash entry. Use Android Studio Logcat or an Android bug report for those cases.
 
+## Repeated-crash recovery dialog
+
+On the first launch after this feature is installed, ExambroDX records a baseline timestamp so older Android process-exit history is not counted. After that, it checks Android's historical process exit records on each launch.
+
+- Two consecutive process crashes trigger a recovery dialog on the next launch.
+- Java/Kotlin crashes and native crashes are counted.
+- A non-crash process exit resets the consecutive-crash count; ANRs are not counted as crashes.
+- The dialog offers **View logs**, **Export report**, and **Dismiss**.
+- After the dialog is shown, the crash streak is reset so a later incident can be detected independently.
+
+Android terminates the process when it crashes, so ExambroDX cannot display its own Activity dialog inside the already-terminated process. The recovery dialog appears when the user opens the app again after the second crash. Android may separately show its own system crash notification/dialog.
+
+The detector uses `ActivityManager.getHistoricalProcessExitReasons()` and only processes exit records newer than its saved timestamp. The exit history is limited to the most recent 32 records.
+
 ## Using the Logs tab
 
 1. Launch ExambroDX.
