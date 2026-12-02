@@ -18,8 +18,8 @@ This is intentional: `adb shell am crash <package>` may select an isolated WebVi
 
 1. Installs the freshly built debug APK (`org.exambrodx`).
 2. Launches ExambroDX and triggers two controlled uncaught exceptions in the app's main process.
-3. Waits for the main process to exit after each trigger and saves Android's `dumpsys activity exit-info` output.
-4. Confirms that two intentional crash markers appear in Logcat.
+3. Waits for the main process PID to exit after each trigger and saves Android's `dumpsys activity exit-info` output.
+4. Parses each `ApplicationExitInfo` block and verifies two distinct PIDs with Java/native crash reasons. It does not count Logcat marker occurrences, because one exception can produce multiple matching log lines.
 5. Launches the app again so the launcher router can inspect Android process-exit history.
 6. Dumps the UI hierarchy and verifies the recovery dialog title plus **View logs** and **Continue** actions.
 7. Taps **View logs** and verifies that the diagnostic log viewer appears.
@@ -46,7 +46,7 @@ The `emulator-runtime` job uploads `exambrodx-emulator-diagnostics-<run_id>` for
 | `logcat-failure-crash-buffer.txt` | Android crash buffer, including Java/native crash records |
 | `logcat-induced-crashes.txt` | The two intentional main-process crashes |
 | `logcat-after-continue.txt` | Isolated log output after tapping Continue |
-| `exit-info-after-crash-*.txt` | Android process-exit history after each injected crash |
+| `exit-info-after-crash-*.txt` | Android process-exit history after each injected crash; includes PID, process name and reason used by the distinct-process assertion |
 | `screenshot-recovery-dialog.png` | Recovery popup screenshot |
 | `screenshot-logs-viewer.png` | Diagnostic log viewer screenshot |
 | `screenshot-after-continue.png` | Screen after continuing |

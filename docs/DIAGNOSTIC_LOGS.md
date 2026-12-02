@@ -26,8 +26,8 @@ The recovery library remains independent of the app's diagnostic-log implementat
 
 - The library contributes `CrashRecoveryEntryActivity` as the app's launcher entry point.
 - The entry Activity reads `ActivityManager.getHistoricalProcessExitReasons()` before launching `MainActivity`. This means a crash during MainActivity initialization cannot bypass the next-launch recovery check.
-- The library filters records to the main application process and counts only the two newest unhandled exits after the feature baseline. Both must be Java/Kotlin or native crashes.
-- ANRs, normal exits, exits from other processes, and history predating the feature baseline do not count toward the repeated-crash popup.
+- The library filters records to the main application process and evaluates the two newest unhandled process-exit events after the feature baseline. It carries PID into the policy and reconciles same-PID records that arrive within a 30-second window, retaining a crash classification when one of those records is a Java/native crash. This handles the API 36 emulator artifact where the same PID appeared first as `REASON_CRASH` and shortly afterward as `REASON_EXCESSIVE_RESOURCE_USAGE`.
+- ANRs, normal exits from a different process instance, exits from other processes, and history predating the feature baseline do not count toward the repeated-crash popup. The short same-PID reconciliation window is a compatibility heuristic; PID reuse inside that window remains a limitation to monitor on physical devices.
 - A dedicated, non-exported `CrashRecoveryActivity` hosts the popup. It is a separate Activity component in the same installed app and APK.
 - Android has already terminated a crashed process, so the app cannot display its own Activity dialog inside that dead process. This is an app-managed recovery popup on the next foreground launch, not Android's system-owned crash dialog.
 
