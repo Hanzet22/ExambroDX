@@ -16,7 +16,7 @@ Test driver: `scripts/ci/android-emulator-crash-recovery.sh`
 4. Dumps the UI hierarchy and verifies the recovery dialog title plus **View logs** and **Continue** actions.
 5. Taps **View logs** and verifies that the diagnostic log viewer appears.
 6. Returns to the recovery dialog, clears the intentional-crash Logcat entries, and taps **Continue**.
-7. Checks that the application process remains alive and that the post-Continue Logcat contains no fatal crash signature.
+7. Checks that the application process remains alive, `MainActivity` is present, its **Diagnostic logs** tab is visible, and the post-Continue Logcat contains no fatal crash signature.
 8. Captures Logcat, crash-buffer output, activity state, UI hierarchy, and screenshots. The workflow uploads these as an artifact even when the test fails.
 
 The two deliberately triggered crashes are retained separately in `logcat-induced-crashes.txt`. The logcat captured after pressing Continue is cleared immediately before the tap so intentional test crashes do not create false positives in the Continue check.
@@ -45,6 +45,7 @@ The `emulator-runtime` job uploads `exambrodx-emulator-diagnostics-<run_id>` for
 | `screenshot-recovery-dialog.png` | Recovery popup screenshot |
 | `screenshot-logs-viewer.png` | Diagnostic log viewer screenshot |
 | `screenshot-after-continue.png` | Screen after continuing |
+| `window-after-continue.xml` | Confirms the Logs tab is visible after Continue |
 | `window-*.xml` | UI hierarchy dumps for button/text and layout inspection |
 | `activity-*.txt` | Activity/task state from dumpsys |
 | `adb-devices.txt`, `android-api.txt` | Runner device information |

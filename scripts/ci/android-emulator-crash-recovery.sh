@@ -140,9 +140,21 @@ sleep 12
 adb logcat -d -v threadtime > "$OUT/logcat-after-continue.txt"
 adb exec-out screencap -p > "$OUT/screenshot-after-continue.png"
 adb shell dumpsys activity activities > "$OUT/activity-after-continue.txt"
+adb shell uiautomator dump /sdcard/window-after-continue.xml >/dev/null
+adb pull /sdcard/window-after-continue.xml "$OUT/window-after-continue.xml" >/dev/null
 
 if ! adb shell pidof "$PACKAGE" 2>/dev/null | tr -d '\r' | grep -q '[0-9]'; then
   echo "App process is not alive after pressing Continue."
+  exit 1
+fi
+
+if ! grep -qi "Diagnostic logs" "$OUT/window-after-continue.xml"; then
+  echo "MainActivity did not open its Logs tab after Continue."
+  exit 1
+fi
+
+if ! grep -qi "MainActivity" "$OUT/activity-after-continue.txt"; then
+  echo "MainActivity is not visible in the activity task dump after Continue."
   exit 1
 fi
 
