@@ -4,4 +4,4 @@ dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
 rootProject.name = "ExambroDX"
-include(":app")
+include(":app", ":crash-recovery")
