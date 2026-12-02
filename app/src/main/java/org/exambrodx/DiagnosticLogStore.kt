@@ -18,11 +18,9 @@ internal object DiagnosticLogStore {
     private const val FILE_NAME = "exambrodx-diagnostics.log"
     private const val MAX_BYTES = 256 * 1024
     private val lock = Any()
-    @Volatile private var appContext: Context? = null
 
     fun install(context: Context) {
         val app = context.applicationContext
-        appContext = app
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         if (previous is DiagnosticExceptionHandler) return
         Thread.setDefaultUncaughtExceptionHandler(
@@ -38,7 +36,7 @@ internal object DiagnosticLogStore {
 
     fun error(context: Context, tag: String, message: String, throwable: Throwable? = null) {
         val details = if (throwable == null) message else {
-            message + "\\n" + Log.getStackTraceString(throwable)
+            message + "\n" + Log.getStackTraceString(throwable)
         }
         write(context, "ERROR", tag, details)
     }
@@ -57,14 +55,14 @@ internal object DiagnosticLogStore {
     private fun write(context: Context, level: String, tag: String, message: String) {
         val app = context.applicationContext
         val timestamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US).format(Date())
-        val entry = "$timestamp $level/$tag: $message\\n"
+        val entry = "$timestamp $level/$tag: $message\n"
         synchronized(lock) {
             runCatching {
                 val file = File(app.filesDir, FILE_NAME)
                 file.appendText(entry)
                 if (file.length() > MAX_BYTES) {
                     val tail = file.readText().takeLast(MAX_BYTES)
-                    file.writeText("[older diagnostic entries trimmed]\\n$tail")
+                    file.writeText("[older diagnostic entries trimmed]\n$tail")
                 }
             }
         }
