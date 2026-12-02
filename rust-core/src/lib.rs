@@ -153,6 +153,18 @@ mod tests {
     }
 
     #[test]
+    fn preserves_query_and_fragment_while_normalizing_dot_segments() {
+        let parsed =
+            parse_initial_url("https://EXAM.example:443/a/../paper?attempt=7#section").unwrap();
+        assert_eq!(parsed.origin.host, "exam.example");
+        assert_eq!(parsed.origin.port, 443);
+        assert_eq!(
+            parsed.normalized_url,
+            "https://exam.example/paper?attempt=7#section"
+        );
+    }
+
+    #[test]
     fn rejects_unsafe_or_unsupported_initial_urls() {
         for input in [
             "http://example.com",
