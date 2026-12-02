@@ -35,6 +35,8 @@ import org.exambrodx.platform.WebViewSettingsAdapter
 import org.exambrodx.security.ExamOrigin
 import org.exambrodx.security.ExamUrlPolicy
 
+private const val EXTRA_OPEN_DIAGNOSTIC_LOGS = "org.exambrodx.OPEN_DIAGNOSTIC_LOGS"
+
 class MainActivity : ComponentActivity() {
     private lateinit var addressBar: EditText
     private lateinit var statusText: TextView
@@ -62,6 +64,10 @@ class MainActivity : ComponentActivity() {
         onBackPressedDispatcher.addCallback(this, browserBackCallback)
         buildNativeInterface()
         configureBrowser()
+        if (intent.getBooleanExtra(EXTRA_OPEN_DIAGNOSTIC_LOGS, false)) {
+            DiagnosticLogStore.info(applicationContext, "Recovery", "Opened diagnostic logs after crash recovery")
+            showLogsTab(true)
+        }
     }
 
     private fun buildNativeInterface() {

@@ -26,7 +26,10 @@ class CrashRecoveryActivity : Activity() {
 
         dialog.setOnDismissListener {
             if (!targetActivity.isNullOrBlank()) {
-                startActivity(Intent().setClassName(packageName, targetActivity))
+                startActivity(
+                    Intent().setClassName(packageName, targetActivity)
+                        .putExtra("org.exambrodx.OPEN_DIAGNOSTIC_LOGS", true)
+                )
             } else {
                 Log.e(TAG, "Cannot continue: main Activity metadata is missing")
             }

@@ -1,25 +1,47 @@
 # ExambroDX diagnostic logs
 
-The Logs tab displays locally stored ExambroDX events and crash reports. It is not a system-wide Logcat viewer.
+The Logs tab displays locally stored ExambroDX events, uncaught Java/Kotlin exception stack traces, and Android historical process-exit records. It is not a system-wide Logcat viewer.
+
+## Crash report collection
+
+- \`DiagnosticLogStore\` is installed from \`ExambroDXApplication.onCreate()\`, before the launcher router Activity is created.
+- On Android 11+ (API 30+), the store imports up to 32 historical process-exit records for the app's main process.
+- Each imported record includes timestamp, exit reason, process name, PID, status, importance, sampled PSS/RSS, and Android's human-readable description when supplied.
+- Records are de-duplicated using the persistent \`ApplicationExitInfo.timestamp\` cursor, following the pattern used by FireCrasher and other Android crash reporters.
+- Uncaught Java/Kotlin exceptions are written with their stack traces before the previous default exception handler is invoked.
+- When Android supplies a trace through \`ApplicationExitInfo.getTraceInputStream()\`, ExambroDX saves a bounded copy (up to 1 MiB) in the app-private \`files/crash-traces/\` directory. On Android 12+ this may be a raw native tombstone protobuf; it is not rendered as text in the Logs tab.
+- Android may return no trace stream. Exit metadata is still recorded when that happens.
+- The log file is bounded to 256 KiB. Clearing diagnostic logs also removes locally saved trace files.
+
+## Recovery-to-logs flow
+
+1. The separate \`:crash-recovery\` launcher router detects two consecutive unhandled main-process Java/native crashes.
+2. The dedicated, non-exported \`CrashRecoveryActivity\` displays the recovery popup.
+3. Pressing \`CONTINUE\` opens \`MainActivity\` with the Logs tab selected.
+4. The Logs tab refreshes from the local diagnostic store, where the previous process-exit report was imported during \`Application.onCreate()\`.
+
+The recovery library remains independent of the app's diagnostic-log implementation. The hand-off is a documented intent extra; there is still one installed app and one APK.
 
 ## Repeated-crash recovery
 
-Repeated-crash detection and its popup UI live in the standalone Android library module `:crash-recovery`, not in `MainActivity`.
-
-- The library contributes `CrashRecoveryEntryActivity` as the app's launcher entry point.
-- The entry Activity reads `ActivityManager.getHistoricalProcessExitReasons()` before launching `MainActivity`. This means a crash during MainActivity initialization cannot bypass the next-launch recovery check.
+- The library contributes \`CrashRecoveryEntryActivity\` as the app's launcher entry point.
+- The entry Activity reads \`ActivityManager.getHistoricalProcessExitReasons()\` before launching \`MainActivity\`. This means a crash during MainActivity initialization cannot bypass the next-launch recovery check.
 - The library filters records to the main application process and counts only the two newest unhandled exits after the feature baseline. Both must be Java/Kotlin or native crashes.
-- ANRs, normal exits, exits from other processes, and history predating the feature baseline do not count.
-- The first-use baseline prevents old exit history from a previous app version or earlier testing session from triggering a false recovery notice.
-- A dedicated, non-exported `CrashRecoveryActivity` hosts the popup. It is a separate Activity component in the same installed app and APK.
-- The newest crash timestamp is marked as notified only after the recovery dialog is displayed.
-- The recovery module does not depend on the app's diagnostic-log implementation.
+- ANRs, normal exits, exits from other processes, and history predating the feature baseline do not count toward the repeated-crash popup.
+- A dedicated, non-exported \`CrashRecoveryActivity\` hosts the popup. It is a separate Activity component in the same installed app and APK.
+- Android has already terminated a crashed process, so the app cannot display its own Activity dialog inside that dead process. This is an app-managed recovery popup on the next foreground launch, not Android's system-owned crash dialog.
 
-Android has already terminated a crashed process, so the app cannot display its own Activity dialog inside that dead process. This is an app-managed recovery popup on the next foreground launch, not Android's system-owned crash dialog.
+## Reference implementation notes
+
+- **FlClash:** useful reference for separating app/core log streams, preserving log levels, and ensuring in-app logs remain available to refresh/export.
+- **FireCrasher:** useful reference for reading abnormal previous-process exits, checking timestamps, de-duplicating historical records, and escalating recovery without looping.
+- **Sentry:** useful reference for structured exception events, stack traces, and startup-crash persistence. Its Android tombstone integration demonstrates how Android 12+ native tombstone data can enrich crash reports.
 
 ## References
 
-- [Android Developers: Crashes](https://developer.android.com/topic/performance/issues/crash)
 - [Android Developers: ApplicationExitInfo](https://developer.android.com/reference/android/app/ApplicationExitInfo)
 - [Android Developers: ActivityManager.getHistoricalProcessExitReasons](https://developer.android.com/reference/android/app/ActivityManager#getHistoricalProcessExitReasons(java.lang.String,int,int))
+- [FireCrasher documentation](https://osama-raddad.github.io/FireCrasher)
+- [Sentry Android Native Crash Reporting (Tombstones)](https://docs.sentry.io/platforms/android/configuration/tombstones/)
+- [Sentry SDK: Start-Up Crash Detection](https://develop.sentry.dev/sdk/telemetry/errors)
 - [Android Developers: Analyze a stack trace](https://developer.android.com/studio/debug/stacktraces)
