@@ -96,12 +96,19 @@ from pathlib import Path
 
 text = Path(sys.argv[1]).read_text(errors="replace")
 pids = set()
-for line in text.splitlines():
-    match = re.search(r"pid=(\d+).*?process=([^\s]+).*?reason=(\d+)", line)
-    if match:
-        pid, process_name, reason = match.groups()
-        if process_name == "org.exambrodx" and int(reason) in (4, 5):
-            pids.add(int(pid))
+blocks = re.findall(
+    r"ApplicationExitInfo #\\d+:(.*?)(?=ApplicationExitInfo #\\d+:|\\Z)",
+    text,
+    re.S,
+)
+for block in blocks:
+    pid = re.search(r"\\bpid=(\\d+)", block)
+    process_name = re.search(r"\\bprocess=([^\\s]+)", block)
+    reason = re.search(r"\\breason=(\\d+)", block)
+    if not (pid and process_name and reason):
+        continue
+    if process_name.group(1) == "org.exambrodx" and int(reason.group(1)) in (4, 5):
+        pids.add(int(pid.group(1)))
 print(" ".join(str(pid) for pid in sorted(pids)))
 PY
 }

@@ -34,22 +34,19 @@ internal object CrashRecoveryPolicy {
         val processExits = mutableListOf<ExitRecord>()
         for (record in eligible) {
             val previous = processExits.lastOrNull()
-            val sameRecentProcess = previous != null &&
+            if (
+                previous != null &&
                 previous.pid == record.pid &&
                 record.timestamp - previous.timestamp <= SAME_PID_DUPLICATE_WINDOW_MS
-
-            if (!sameRecentProcess) {
-                processExits += record
+            ) {
+                val mergedReason = when {
+                    isCrash(previous.reason) -> previous.reason
+                    isCrash(record.reason) -> record.reason
+                    else -> record.reason
+                }
+                processExits[processExits.lastIndex] = record.copy(reason = mergedReason)
             } else {
-                val previousIsCrash = isCrash(previous!!.reason)
-                val currentIsCrash = isCrash(record.reason)
-                processExits[processExits.lastIndex] = record.copy(
-                    reason = when {
-                        previousIsCrash -> previous.reason
-                        currentIsCrash -> record.reason
-                        else -> record.reason
-                    }
-                )
+                processExits += record
             }
         }
 
