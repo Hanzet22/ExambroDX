@@ -23,6 +23,20 @@ The Logs tab is **not a system-wide Logcat viewer**. Ordinary Android applicatio
 
 Native process termination signals, abrupt power loss, force-stop, and failures that occur before the handler is installed might not produce a saved crash entry. Use Android Studio Logcat or an Android bug report for those cases.
 
+## Repeated-crash recovery dialog
+
+ExambroDX can display an **in-app recovery dialog on the next launch** after two consecutive crashes of its main process. Android has already terminated the crashed process, so an Activity dialog cannot be displayed inside that dead process. This is not an attempt to control or reproduce Android's system-owned crash dialog.
+
+- The detector reads `ActivityManager.getHistoricalProcessExitReasons()` (Android API 30+; ExambroDX currently targets API 31+).
+- Only records whose process name matches ExambroDX's current main process are considered.
+- Java/Kotlin unhandled-exception crashes (`REASON_CRASH`) and native crashes (`REASON_CRASH_NATIVE`) count. ANRs and other exit reasons do not.
+- The newest two matching process exits must both be crashes. Any intervening non-crash exit breaks the sequence.
+- A timestamp baseline is saved the first time the feature runs, so older exit history is ignored.
+- The newest crash timestamp is saved when the dialog is queued, preventing the same incident from triggering repeatedly after Activity recreation or another launch.
+- The dialog is scheduled from `onPostResume()` after the Activity window is attached and the Activity is resumed. It offers **View logs**, **Export report**, and **Dismiss**.
+
+Android keeps process-exit history in a bounded ring buffer. The detector reads the latest 32 records and fails closed (no popup) if the platform history cannot be read. A device's Android version and vendor implementation can affect the availability of exit records; physical-device validation is still required.
+
 ## Using the Logs tab
 
 1. Launch ExambroDX.
@@ -54,5 +68,7 @@ For crashes that do not leave an entry, reproduce while connected to Android Stu
 ## References
 
 - [Android Developers: Crashes](https://developer.android.com/topic/performance/issues/crash)
+- [Android Developers: ApplicationExitInfo](https://developer.android.com/reference/android/app/ApplicationExitInfo)
+- [Android Developers: ActivityManager.getHistoricalProcessExitReasons](https://developer.android.com/reference/android/app/ActivityManager#getHistoricalProcessExitReasons(java.lang.String,int,int))
 - [Android Studio: View logs with Logcat](https://developer.android.com/studio/debug/logcat)
 - [Android Developers: Analyze a stack trace](https://developer.android.com/studio/debug/stacktraces)

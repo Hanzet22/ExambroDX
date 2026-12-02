@@ -29,6 +29,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.lifecycle.Lifecycle
 import androidx.activity.OnBackPressedCallback
 import org.exambrodx.platform.ObscuredTouchPolicy
 import org.exambrodx.platform.WebViewSettingsAdapter
@@ -46,6 +47,7 @@ class MainActivity : ComponentActivity() {
     private var allowedHosts: Set<String> = emptySet()
     private var pendingFileCallback: ValueCallback<Array<Uri>>? = null
     private lateinit var browserBackCallback: OnBackPressedCallback
+    private var crashRecoveryCheckQueued = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -63,6 +65,42 @@ class MainActivity : ComponentActivity() {
         onBackPressedDispatcher.addCallback(this, browserBackCallback)
         buildNativeInterface()
         configureBrowser()
+    }
+
+    override fun onPostResume() {
+        super.onPostResume()
+        if (crashRecoveryCheckQueued) return
+        crashRecoveryCheckQueued = true
+
+        // Wait until the Activity window is attached and the Activity is RESUMED.
+        window.decorView.post {
+            if (isFinishing || isDestroyed) return@post
+            if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                crashRecoveryCheckQueued = false
+                return@post
+            }
+            showCrashRecoveryIfNeeded()
+        }
+    }
+
+    private fun showCrashRecoveryIfNeeded() {
+        if (!CrashRecoveryTracker.consumeAndShouldShow(applicationContext)) return
+
+        DiagnosticLogStore.warn(
+            applicationContext,
+            "CrashRecovery",
+            "Two consecutive crashes detected for the main process; recovery dialog displayed"
+        )
+        AlertDialog.Builder(this)
+            .setTitle("ExambroDX has stopped unexpectedly")
+            .setMessage(
+                "ExambroDX detected two consecutive application crashes. " +
+                    "You can review or export the local diagnostic report before continuing."
+            )
+            .setPositiveButton("View logs") { _, _ -> showLogsTab(true) }
+            .setNeutralButton("Export report") { _, _ -> exportLogs() }
+            .setNegativeButton("Dismiss", null)
+            .show()
     }
 
     private fun buildNativeInterface() {
