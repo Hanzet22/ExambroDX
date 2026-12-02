@@ -307,6 +307,35 @@ class MainActivity : ComponentActivity() {
                 return true
             }
 
+            override fun onReceivedError(
+                view: WebView,
+                request: WebResourceRequest,
+                error: android.webkit.WebResourceError
+            ) {
+                if (request.isForMainFrame) {
+                    statusText.text = "Page load failed. Check the Logs tab for details."
+                    DiagnosticLogStore.error(
+                        applicationContext,
+                        "WebView",
+                        "Main-frame load failed with code ${error.errorCode}: ${error.description}"
+                    )
+                }
+            }
+
+            override fun onReceivedHttpError(
+                view: WebView,
+                request: WebResourceRequest,
+                errorResponse: android.webkit.WebResourceResponse
+            ) {
+                if (request.isForMainFrame) {
+                    DiagnosticLogStore.warn(
+                        applicationContext,
+                        "WebView",
+                        "Main-frame HTTP response status: ${errorResponse.statusCode}"
+                    )
+                }
+            }
+
             override fun onReceivedSslError(
                 view: WebView,
                 handler: SslErrorHandler,
