@@ -45,16 +45,24 @@ wait_for_app_process() {
   return 1
 }
 
-wait_for_app_exit() {
+get_app_pids() {
+  adb shell pidof "$PACKAGE" 2>/dev/null | tr -d '\r'
+}
+
+wait_for_pid_exit() {
+  local crashed_pid="$1"
+  local current_pids
   local attempt
   for attempt in $(seq 1 30); do
-    if ! adb shell pidof "$PACKAGE" 2>/dev/null | tr -d '\r' | grep -q '[0-9]'; then
+    current_pids="$(get_app_pids)"
+    if [[ " $current_pids " != *" $crashed_pid "* ]]; then
+      echo "Confirmed crashed process PID $crashed_pid has exited; current PID(s): ${current_pids:-none}"
       sleep 2
       return 0
     fi
     sleep 1
   done
-  echo "The intentional crash did not terminate the main app process."
+  echo "Timed out waiting for crashed PID $crashed_pid to exit; current PID(s): ${current_pids:-none}"
   return 1
 }
 
@@ -67,8 +75,15 @@ launch_app() {
 trigger_main_process_crash() {
   # Explicitly target the debug-only receiver in the app's main process.
   # "adb shell am crash <package>" can hit an isolated WebView renderer instead.
-  adb shell am broadcast -n "$CRASH_COMPONENT" -a "$CRASH_ACTION" || true
-  wait_for_app_exit
+  local crashed_pid
+  crashed_pid="$(get_app_pids)"
+  if [[ -z "$crashed_pid" ]]; then
+    echo "Cannot trigger crash: $PACKAGE has no running main process."
+    return 1
+  fi
+  echo "Triggering intentional crash in PID(s): $crashed_pid"
+  adb shell am broadcast -n "$CRASH_COMPONENT" -a "$CRASH_ACTION"
+  wait_for_pid_exit "$crashed_pid"
 }
 
 echo "Device:"
