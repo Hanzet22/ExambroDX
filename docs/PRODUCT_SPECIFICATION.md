@@ -87,9 +87,16 @@ Implemented in the current development branch: native browser shell, URL input a
 - Request no permission until a feature needs it.
 - No location permission, contacts access, SMS access, call-log access, or unrelated device identifiers.
 - Do not describe screenshot blocking or kiosk mode as undefeatable anti-cheat.
+- Do not add face recognition, biometric scoring, continuous audio/video recording, keystroke biometrics, covert screen recording, or continuous behavioral profiling.
+- Do not treat focus loss, screen-capture events, app switching, or lock-state changes as proof of cheating or automatically invalidate/submit an exam.
+- Keep focus/event monitoring absent by default; any future signal must be transparent, proportionate, reviewable, and local-only by default.
 - Preserve an accessible, documented exit and recovery path.
 
-## 6. Browser-engine decision
+## 6. Exam integrity and proportionate controls
+
+ExambroDX is a focused browser, not a remote-proctoring system. Screen pinning, managed Lock Task Mode, and `FLAG_SECURE` are limited platform controls, not guarantees against circumvention. Client-side navigation checks are defense in depth; the external exam provider remains responsible for origin, authentication, and session integrity. See [Exam integrity and privacy principles](EXAM_INTEGRITY_AND_PRIVACY.md) for the evidence base and implementation rules.
+
+## 7. Browser-engine decision
 
 The application shell, navigation controls, settings, dialogs, and lifecycle are native Android UI.
 
@@ -97,7 +104,7 @@ Web-based exam pages require a browser engine. The initial implementation will u
 
 A separately bundled Chromium/Gecko engine is out of scope for the first release because it would materially increase APK size, update responsibility, and security-maintenance burden.
 
-## 7. Language responsibilities
+## 8. Language responsibilities
 
 | Language | Responsibility | Boundary |
 |---|---|---|
@@ -109,7 +116,7 @@ A separately bundled Chromium/Gecko engine is out of scope for the first release
 
 The presence of five languages is a project constraint, not a reason to duplicate responsibilities. Each language must have a defined purpose and tests. Do not add a language runtime to the critical path until the integration is validated.
 
-## 8. Non-goals
+## 9. Non-goals
 
 - Hosting exam content or storing student results.
 - Providing school administration dashboards.

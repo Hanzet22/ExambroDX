@@ -21,7 +21,7 @@ Web content is requested directly by Android System WebView from the selected ex
 
 ExambroDX enables Android WebView Safe Browsing. The WebView provider and its security services may process security-related information under their own terms and privacy practices.
 
-ExambroDX does not proxy, inspect, or upload exam content to an ExambroDX server.
+ExambroDX does not proxy, inspect, or upload exam content to an ExambroDX server. The current app does not collect a hidden focus-loss log, keystroke profile, screen recording, biometric identifier, or continuous audio/video stream. Screen pinning, managed Lock Task Mode, and optional `FLAG_SECURE` are limited platform controls and are not represented as guarantees against cheating or circumvention.
 
 ## 4. Permissions
 

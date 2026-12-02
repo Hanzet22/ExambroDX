@@ -83,7 +83,11 @@ Screenshot protection can use Android window flags, but it is not a complete def
 
 Persist only user preferences and explicitly necessary local state. Do not store exam credentials, answers, or browsing history as an analytics dataset. Provide a clear action to erase local browser data.
 
-## 7. Build targets
+## 7. Exam integrity and privacy
+
+ExambroDX does not implement remote proctoring or hidden behavior monitoring. Focus loss is not proof of cheating; no automated misconduct verdict or exam invalidation may be based on a device signal. Do not add biometric identification, continuous audio/video capture, keystroke biometrics, covert screen recording, or continuous behavioral profiling. Lock Task Mode and `FLAG_SECURE` are limited platform controls, not a security boundary on unmanaged devices. See [Exam integrity and privacy principles](EXAM_INTEGRITY_AND_PRIVACY.md).
+
+## 8. Build targets
 
 - Android minSdk: 31.
 - Native ABI: arm64-v8a.

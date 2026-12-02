@@ -101,6 +101,7 @@ GitHub Actions runs the same unit-test, lint, and debug-APK tasks on pushes to `
 - [Architecture](docs/ARCHITECTURE.md)
 - [Accessibility and WebView security baseline](docs/ACCESSIBILITY_AND_SECURITY.md)
 - [Reference research](docs/REFERENCE_RESEARCH.md)
+- [Exam integrity and privacy principles](docs/EXAM_INTEGRITY_AND_PRIVACY.md)
 - [Research update](docs/RESEARCH_UPDATE_2026-11-30.md)
 - [Browser permission and download policy](docs/BROWSER_PERMISSION_AND_DOWNLOAD_POLICY.md)
 - [Android CI](docs/CI.md)

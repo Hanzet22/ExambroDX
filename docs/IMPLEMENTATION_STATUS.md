@@ -21,7 +21,7 @@ This document tracks the working branch without treating CI completion as produc
 - Download callbacks blocked with a user-visible explanation until redirect-safe handling exists.
 - Local exact-host preferences and confirmation-gated website-data clearing.
 - Offline QR URL import from a user-selected image using ZXing Core; only validated HTTPS URLs are shown for review, never opened automatically.
-- Architecture, product, security, browser-permission, and build documentation.
+- Architecture, product, security, browser-permission, exam-integrity/privacy, and build documentation.
 
 ## Remaining before a first usable release
 
@@ -30,7 +30,7 @@ This document tracks the working branch without treating CI completion as produc
 3. Implement redirect-aware downloads before enabling any download path; downloads remain deliberately disabled.
 4. Keep camera, microphone, and geolocation denied unless a real exam workflow justifies an explicit origin-bound permission flow.
 5. Validate managed Lock Task Mode behavior on a DPC-provisioned device; ExambroDX must not self-provision or bypass administrator policy.
-7. Produce a signed release build only after device validation and dependency/license review.
+6. Produce a signed release build only after device validation and dependency/license review.
 
 ## Intentionally deferred
 
