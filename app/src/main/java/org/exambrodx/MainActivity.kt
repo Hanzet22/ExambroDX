@@ -63,6 +63,7 @@ class MainActivity : ComponentActivity() {
         onBackPressedDispatcher.addCallback(this, browserBackCallback)
         buildNativeInterface()
         configureBrowser()
+        showCrashRecoveryIfNeeded()
     }
 
     private fun buildNativeInterface() {
@@ -243,6 +244,25 @@ class MainActivity : ComponentActivity() {
             putExtra(Intent.EXTRA_TEXT, content)
         }
         startActivity(Intent.createChooser(share, "Export diagnostic logs"))
+    }
+
+    private fun showCrashRecoveryIfNeeded() {
+        if (!CrashRecoveryTracker.consumeAndShouldShow(applicationContext)) return
+        DiagnosticLogStore.warn(
+            applicationContext,
+            "CrashRecovery",
+            "Repeated application crashes detected; recovery dialog displayed"
+        )
+        AlertDialog.Builder(this)
+            .setTitle("Unexpectedly, The App Crashed")
+            .setMessage(
+                "ExambroDX detected that the application has crashed repeatedly. " +
+                    "A diagnostic report is available to help troubleshoot the issue."
+            )
+            .setPositiveButton("View logs") { _, _ -> showLogsTab(true) }
+            .setNeutralButton("Export report") { _, _ -> exportLogs() }
+            .setNegativeButton("Dismiss", null)
+            .show()
     }
 
     private fun chooseTypeface() {
