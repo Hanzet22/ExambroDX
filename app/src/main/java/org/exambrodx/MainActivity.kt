@@ -281,7 +281,20 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun applyNativeTypeface(root: View, fontResource: Int) {
-        val typeface = resources.getFont(fontResource)
+        val typeface = try {
+            resources.getFont(fontResource)
+        } catch (error: android.content.res.Resources.NotFoundException) {
+            val resourceName = runCatching { resources.getResourceName(fontResource) }
+                .getOrDefault("0x" + fontResource.toString(16))
+            DiagnosticLogStore.error(
+                applicationContext,
+                "Typography",
+                "Unable to load native font resource $resourceName; using the system default.",
+                error
+            )
+            android.graphics.Typeface.DEFAULT
+        }
+
         fun apply(view: View) {
             if (view is TextView) view.typeface = typeface
             if (view is ViewGroup) {
