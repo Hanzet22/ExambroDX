@@ -147,3 +147,12 @@ ExambroDX uses AndroidX WebKit 1.18.0. By default it stores only the current URL
 ### IDNA parser differential regression case
 
 The Kotlin fallback uses Java's IDN implementation while Rust's `url` crate follows WHATWG URL/UTS #46 processing. The [WHATWG URL Standard IDNA algorithm](https://url.spec.whatwg.org/#idna) uses [Unicode UTS #46 nontransitional processing](https://www.unicode.org/reports/tr46/), while Java's legacy `java.net.IDN` follows IDNA2003. The sharp-S domain `faß.de` is a useful differential case: Java's legacy IDNA mapping may produce `fass.de`, while WHATWG processing produces the A-label `xn--fa-hia.de`. The initial-load Rust cross-check must reject a mismatch rather than silently broadening the exact-host allowlist. Regression tests now pin this behavior in both policy implementations.
+
+
+## 14. Focus and screenshot-control APIs
+
+- Android `WindowManager.LayoutParams.FLAG_SECURE`: https://developer.android.com/reference/android/view/WindowManager.LayoutParams#FLAG_SECURE
+- Android Lock Task Mode: https://developer.android.com/work/dpc/dedicated-devices/lock-task-mode
+- Android `DevicePolicyManager.isLockTaskPermitted(String)`: https://developer.android.com/reference/android/app/admin/DevicePolicyManager#isLockTaskPermitted(java.lang.String)
+
+The screen-capture control is opt-in and uses `FLAG_SECURE` only as a best-effort platform restriction. Managed Lock Task Mode is used only when the system reports that an administrator has allowlisted the package; otherwise `startLockTask()` requests user-controlled screen pinning.
