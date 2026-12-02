@@ -575,6 +575,8 @@ class MainActivity : ComponentActivity() {
         if (!uri.scheme.equals("content", ignoreCase = true)) return false
         val authority = uri.authority ?: return false
         if (authority == packageName || authority.startsWith("$packageName.")) return false
+        val providerUid = packageManager.resolveContentProvider(authority, 0)?.applicationInfo?.uid
+        if (providerUid == Process.myUid()) return false
         return checkUriPermission(
             uri,
             Process.myPid(),

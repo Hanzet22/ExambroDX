@@ -156,3 +156,12 @@ The Kotlin fallback uses Java's IDN implementation while Rust's `url` crate foll
 - Android `DevicePolicyManager.isLockTaskPermitted(String)`: https://developer.android.com/reference/android/app/admin/DevicePolicyManager#isLockTaskPermitted(java.lang.String)
 
 The screen-capture control is opt-in and uses `FLAG_SECURE` only as a best-effort platform restriction. Managed Lock Task Mode is used only when the system reports that an administrator has allowlisted the package; otherwise `startLockTask()` requests user-controlled screen pinning.
+
+
+## 15. Content URI upload boundary
+
+- Android WebView unsafe file inclusion guidance: https://developer.android.com/privacy-and-security/risks/webview-unsafe-file-inclusion
+- Android `WebChromeClient.onShowFileChooser` API contract: https://developer.android.com/reference/android/webkit/WebChromeClient#onShowFileChooser(android.webkit.WebView,android.webkit.ValueCallback,android.webkit.WebChromeClient.FileChooserParams)
+- Chromium WebView file selection implementation: https://chromium.googlesource.com/chromium/src/+/HEAD/ui/android/java/src/org/chromium/ui/base/SelectFileDialog.java
+
+Android's `setAllowContentAccess(false)` disables direct `content://` URL loading by web content. The file chooser is a separate callback flow: the app receives a user-selected URI and returns it through `ValueCallback`. ExambroDX keeps direct content URL access disabled and validates the callback URI's scheme, read grant, and provider ownership before forwarding it. Device testing is still required to confirm uploads on supported System WebView providers.

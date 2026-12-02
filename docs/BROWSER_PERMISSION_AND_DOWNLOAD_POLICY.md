@@ -30,7 +30,7 @@ Downloads may be enabled only after a redirect-aware implementation:
 
 ## File selection
 
-WebView file selection uses Android's Activity Result API with the system document picker. Only read-only `MODE_OPEN` and `MODE_OPEN_MULTIPLE` requests are supported; folder selection and save/write modes are cancelled. Returned URIs must use the `content://` scheme, must not point to an ExambroDX-owned authority, and must carry a read grant for the app process. The application does not request broad storage permissions or implicitly launch a camera for capture requests.
+WebView file selection uses Android's Activity Result API with the system document picker. Only read-only `MODE_OPEN` and `MODE_OPEN_MULTIPLE` requests are supported; folder selection and save/write modes are cancelled. Returned URIs must use the `content://` scheme, must not point to an ExambroDX-owned authority or provider UID, and must carry a read grant for the app process. The application does not request broad storage permissions or implicitly launch a camera for capture requests.
 
 ## Security posture
 
