@@ -666,6 +666,14 @@ class MainActivity : ComponentActivity() {
 
     private fun showPageStateDialog() {
         val nextEnabled = !preservePageStateEnabled
+        if (nextEnabled && (
+                !::webView.isInitialized ||
+                !WebViewFeature.isFeatureSupported(WebViewFeature.SAVE_STATE)
+            )
+        ) {
+            statusText.text = "This Android System WebView provider does not support bounded page-state restoration. URL-only restoration remains available."
+            return
+        }
         val title = if (nextEnabled) "Enable page-state restoration?" else "Disable page-state restoration?"
         val explanation = if (nextEnabled) {
             "Android WebView may temporarily serialize page state, including form inputs, into the Android saved-instance-state bundle (maximum 256 KiB) so it can be restored after Activity recreation."
@@ -696,6 +704,15 @@ class MainActivity : ComponentActivity() {
 
     private fun updatePageStateButton() {
         if (!::pageStateButton.isInitialized) return
+        if (
+            !::webView.isInitialized ||
+            !WebViewFeature.isFeatureSupported(WebViewFeature.SAVE_STATE)
+        ) {
+            pageStateButton.text = "Page state restore: Unavailable"
+            pageStateButton.contentDescription =
+                "Bounded page-state restoration is unavailable in this Android System WebView provider."
+            return
+        }
         pageStateButton.text = if (preservePageStateEnabled) {
             "Page state restore: On"
         } else {
