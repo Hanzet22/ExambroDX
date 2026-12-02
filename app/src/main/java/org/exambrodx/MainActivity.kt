@@ -48,15 +48,12 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import com.google.zxing.BinaryBitmap
-import com.google.zxing.RGBLuminanceSource
-import com.google.zxing.common.HybridBinarizer
-import com.google.zxing.qrcode.QRCodeReader
 import java.util.concurrent.Executors
 import org.exambrodx.platform.WebViewSettingsAdapter
 import org.exambrodx.security.ExamOrigin
 import org.exambrodx.security.ExamUrlPolicy
 import org.exambrodx.security.NativeExamUrlPolicy
+import org.exambrodx.security.QrCodeDecoder
 
 class MainActivity : ComponentActivity() {
     private lateinit var addressBar: EditText
@@ -651,8 +648,7 @@ class MainActivity : ComponentActivity() {
             }
             val pixels = IntArray(width * height)
             bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
-            val luminance = RGBLuminanceSource(width, height, pixels)
-            return QRCodeReader().decode(BinaryBitmap(HybridBinarizer(luminance))).text
+            return QrCodeDecoder.decodePixels(width, height, pixels)
         } finally {
             bitmap.recycle()
         }
