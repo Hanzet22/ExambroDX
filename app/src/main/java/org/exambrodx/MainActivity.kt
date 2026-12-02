@@ -755,21 +755,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun updateCaptureProtectionButton() {
-        if (!::captureProtectionButton.isInitialized) return
-        captureProtectionButton.text = if (screenCaptureProtectionEnabled) {
-            "Screen capture: On"
-        } else {
-            "Screen capture: Off"
-        }
-        captureProtectionButton.contentDescription =
-            if (screenCaptureProtectionEnabled) {
-                "Screen capture protection is on. Activate to disable."
-            } else {
-                "Screen capture protection is off. Activate to enable."
-            }
-    }
-
     private fun showFocusModeDialog() {
         val manager = getSystemService(ActivityManager::class.java)
         val mode = manager.lockTaskModeState
