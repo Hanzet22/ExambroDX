@@ -22,7 +22,15 @@ internal object CrashRecoveryTracker {
         val manager = app.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
             ?: return false
         val preferences = app.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
-        val lastProcessed = preferences.getLong(LAST_PROCESSED_TIMESTAMP, 0L)
+        val lastProcessed = preferences.getLong(LAST_PROCESSED_TIMESTAMP, -1L)
+        if (lastProcessed < 0L) {
+            // Establish a baseline so pre-feature exit history is not mistaken for new crashes.
+            preferences.edit()
+                .putLong(LAST_PROCESSED_TIMESTAMP, System.currentTimeMillis())
+                .putInt(CRASH_STREAK, 0)
+                .apply()
+            return false
+        }
         var streak = preferences.getInt(CRASH_STREAK, 0)
         val exits = runCatching {
             manager.getHistoricalProcessExitReasons(app.packageName, 0, HISTORY_LIMIT)
