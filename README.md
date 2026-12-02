@@ -52,7 +52,7 @@ ExambroDX is an open-source Android application intended to provide a focused br
 - Physical-device validation on supported Android 12+ arm64 devices, including WebView-provider compatibility and file-upload behavior.
 - Accessibility review with TalkBack, Switch Access, large text, external keyboard/D-pad, and landscape layouts.
 - Redirect-aware downloads only if a concrete exam workflow requires them; keep downloads disabled until every redirect hop can be validated.
-- Managed-device Lock Task Mode only for authorized device-owner / DPC deployments.
+- Validate managed Lock Task Mode behavior on a device provisioned by an authorized device owner / DPC.
 - Dependency/license review and signed release packaging after device validation.
 
 ## Repository layout

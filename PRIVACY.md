@@ -27,7 +27,7 @@ ExambroDX does not proxy, inspect, or upload exam content to an ExambroDX server
 
 The current Android manifest requests internet access for loading external exam websites. ExambroDX does not request camera, microphone, location, contacts, SMS, call-log, or broad storage permissions.
 
-WebView camera and microphone permission requests are denied by default. User-selected attachments are opened through Android's system document picker; only the selected content URI is returned to the requesting page.
+WebView camera, microphone, and geolocation permission requests are denied by default. User-selected attachments are opened through Android's system document picker; only the selected content URI is returned to the requesting page.
 
 Downloads are currently disabled.
 

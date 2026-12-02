@@ -2,7 +2,7 @@
 
 ## Web permissions
 
-ExambroDX denies all WebView-originated device permission requests by default. This includes camera and microphone access. The application does not declare camera, microphone, or location permissions in the Android manifest.
+ExambroDX denies all WebView-originated device permission requests by default. This includes camera, microphone, and geolocation access. The application does not declare camera, microphone, or location permissions in the Android manifest.
 
 A future permission feature must be implemented as an explicit native flow:
 1. Check the exact requesting origin against the locally configured host policy.

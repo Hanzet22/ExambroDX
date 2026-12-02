@@ -17,7 +17,7 @@ This document tracks the working branch without treating CI completion as produc
 - Edge-to-edge system-bar, display-cutout, and IME inset handling; orientation/window-size changes preserve the active WebView instance, and Activity recreation restores the current HTTPS URL by default only when it has no query or fragment; opt-in WebView page-state restoration is capped at 256 KiB when the provider supports it.
 - TLS errors cancelled and Safe Browsing warnings returned to safety.
 - WebView file selection through Android's system document picker and Activity Result API; only read-only single/multiple modes are supported, and returned content URIs require an app read grant.
-- Camera/microphone permission requests denied by default.
+- Camera, microphone, and geolocation permission requests denied by default.
 - Download callbacks blocked with a user-visible explanation until redirect-safe handling exists.
 - Local exact-host preferences and confirmation-gated website-data clearing.
 - Offline QR URL import from a user-selected image using ZXing Core; only validated HTTPS URLs are shown for review, never opened automatically.
@@ -29,8 +29,7 @@ This document tracks the working branch without treating CI completion as produc
 2. Finish native accessibility review with TalkBack, Switch Access, large text, keyboard navigation, and landscape use.
 3. Implement redirect-aware downloads before enabling any download path; downloads remain deliberately disabled.
 4. Keep camera, microphone, and geolocation denied unless a real exam workflow justifies an explicit origin-bound permission flow.
-5. Add managed-device Lock Task Mode only with documented device-owner provisioning and an accessible exit/recovery path; personal-device screen pinning is already available.
-6. Validate managed Lock Task Mode behavior on a DPC-provisioned device.
+5. Validate managed Lock Task Mode behavior on a DPC-provisioned device; ExambroDX must not self-provision or bypass administrator policy.
 7. Produce a signed release build only after device validation and dependency/license review.
 
 ## Intentionally deferred
