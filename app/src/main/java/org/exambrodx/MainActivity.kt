@@ -696,7 +696,7 @@ class MainActivity : ComponentActivity() {
         }
         val title = if (nextEnabled) "Enable page-state restoration?" else "Disable page-state restoration?"
         val explanation = if (nextEnabled) {
-            "Android WebView may temporarily serialize page state, including form inputs, into the Android saved-instance-state bundle (maximum 256 KiB) so it can be restored after Activity recreation."
+            "Android WebView may temporarily serialize page state, including form inputs and URL query/fragment data, into the Android saved-instance-state bundle (maximum 256 KiB) so it can be restored after Activity recreation."
         } else {
             "Only the current HTTPS URL and local allowlist will be saved. The page will reload after Activity recreation, and unsaved form inputs may be lost."
         }
@@ -704,7 +704,7 @@ class MainActivity : ComponentActivity() {
             .setTitle(title)
             .setMessage(
                 "$explanation This data remains in Android's local lifecycle restoration flow and is not sent to an ExambroDX service. " +
-                    "Leave this off if you do not want exam answers or credentials included in temporary page state."
+                    "Leave this off if you do not want exam answers, credentials, or URL tokens included in temporary page state."
             )
             .setNegativeButton("Cancel", null)
             .setPositiveButton(if (nextEnabled) "Enable" else "Disable") { _, _ ->
@@ -1033,8 +1033,14 @@ class MainActivity : ComponentActivity() {
         }
 
         if (restored != null) {
+            addressBar.setText(webView.url.orEmpty())
             browserBackCallback.isEnabled = webView.canGoBack()
             statusText.text = "Previous examination page restored."
+            return
+        }
+
+        if (savedInstanceState.getBoolean(STATE_URL_OMITTED, false)) {
+            statusText.text = "Previous URL was not saved because it contained query or fragment data. Re-enter it to continue."
             return
         }
 
@@ -1052,13 +1058,28 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun isUrlSafeForLifecycleStorage(rawUrl: String?): Boolean {
+        val parsed = rawUrl?.let(ExamUrlPolicy::parseInitialUrl) ?: return false
+        return parsed.first.rawQuery == null && parsed.first.rawFragment == null
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
         if (::webView.isInitialized) {
-            outState.putString(STATE_CURRENT_URL, webView.url)
+            val currentUrl = webView.url
+            val safeCurrentUrl = currentUrl?.takeIf(::isUrlSafeForLifecycleStorage)
+            outState.putString(STATE_CURRENT_URL, safeCurrentUrl)
+            outState.putBoolean(
+                STATE_URL_OMITTED,
+                currentUrl != null && safeCurrentUrl == null
+            )
             outState.putStringArrayList(STATE_ALLOWED_HOSTS, ArrayList(allowedHosts))
             outState.putString(STATE_EXAM_HOST, examOrigin?.host)
             outState.putInt(STATE_EXAM_PORT, examOrigin?.port ?: 443)
-            outState.putString(STATE_ADDRESS_TEXT, addressBar.text.toString())
+            val addressText = addressBar.text.toString()
+            outState.putString(
+                STATE_ADDRESS_TEXT,
+                addressText.takeIf(::isUrlSafeForLifecycleStorage).orEmpty()
+            )
             outState.putBoolean(STATE_PAGE_STATE_ENABLED, preservePageStateEnabled)
 
             if (preservePageStateEnabled && WebViewFeature.isFeatureSupported(WebViewFeature.SAVE_STATE)) {
@@ -1115,6 +1136,7 @@ class MainActivity : ComponentActivity() {
         private const val SCREEN_CAPTURE_PROTECTION_KEY = "screen_capture_protection_enabled"
         private const val PRESERVE_PAGE_STATE_KEY = "preserve_webview_page_state"
         private const val STATE_CURRENT_URL = "saved_webview_current_url"
+        private const val STATE_URL_OMITTED = "saved_webview_url_omitted"
         private const val STATE_ALLOWED_HOSTS = "saved_allowed_hosts"
         private const val STATE_EXAM_HOST = "saved_exam_host"
         private const val STATE_EXAM_PORT = "saved_exam_port"
