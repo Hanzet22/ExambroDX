@@ -4,6 +4,8 @@ import android.app.ActivityManager
 import android.app.AlertDialog
 import android.app.admin.DevicePolicyManager
 import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import java.io.ByteArrayInputStream
@@ -11,6 +13,7 @@ import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Process
 import android.text.InputType
@@ -672,7 +675,8 @@ class MainActivity : ComponentActivity() {
             "Page-state restoration: $pageStateLabel",
             "Import QR image",
             "Manage allowed hosts",
-            "Clear website data"
+            "Clear website data",
+            "Device and WebView diagnostics"
         )
         AlertDialog.Builder(this)
             .setTitle("More tools")
@@ -683,7 +687,62 @@ class MainActivity : ComponentActivity() {
                     2 -> qrImagePickerLauncher.launch("image/*")
                     3 -> editAllowedHosts()
                     4 -> confirmClearWebsiteData()
+                    5 -> showDiagnosticsDialog()
                 }
+            }
+            .show()
+    }
+
+    private fun buildDiagnosticsSummary(): String {
+        val appInfo = try {
+            packageManager.getPackageInfo(packageName, 0)
+        } catch (_: PackageManager.NameNotFoundException) {
+            null
+        }
+        val webViewInfo = try {
+            WebView.getCurrentWebViewPackage()
+        } catch (_: RuntimeException) {
+            null
+        }
+        val safeBrowsingEnabled = try {
+            ::webView.isInitialized && webView.settings.safeBrowsingEnabled
+        } catch (_: RuntimeException) {
+            false
+        }
+        val nativePolicy = if (NativeExamUrlPolicy.isAvailable()) {
+            "Rust JNI library loaded"
+        } else {
+            "Kotlin fallback (Rust JNI library unavailable)"
+        }
+        val webViewProvider = webViewInfo?.let {
+            "${it.packageName} ${it.versionName ?: "version unknown"}"
+        } ?: "Unavailable"
+
+        return buildString {
+            appendLine("ExambroDX: ${appInfo?.versionName ?: "version unknown"} (${appInfo?.longVersionCode ?: 0})")
+            appendLine("Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
+            appendLine("Supported ABIs: ${Build.SUPPORTED_ABIS.joinToString()}")
+            appendLine("WebView provider: $webViewProvider")
+            appendLine("URL policy: $nativePolicy")
+            appendLine("Safe Browsing enabled: $safeBrowsingEnabled")
+            appendLine("Bounded WebView state support: ${isPageStateRestoreAvailable()}")
+            appendLine("WebView file/content URL access: disabled")
+            appendLine("TLS: cancel errors surfaced by WebView; no independent X.509 validator")
+            append("No serial numbers, account identifiers, URLs, allowed hosts, or exam content are included.")
+        }
+    }
+
+    private fun showDiagnosticsDialog() {
+        val details = buildDiagnosticsSummary()
+        AlertDialog.Builder(this)
+            .setTitle("Device and WebView diagnostics")
+            .setMessage(details)
+            .setNegativeButton("Close", null)
+            .setNeutralButton("Copy details") { _, _ ->
+                getSystemService(ClipboardManager::class.java).setPrimaryClip(
+                    ClipData.newPlainText("ExambroDX diagnostics", details)
+                )
+                statusText.text = "Diagnostic details copied. Review them before sharing."
             }
             .show()
     }
