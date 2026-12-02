@@ -97,14 +97,14 @@ from pathlib import Path
 text = Path(sys.argv[1]).read_text(errors="replace")
 pids = set()
 blocks = re.findall(
-    r"ApplicationExitInfo #\\d+:(.*?)(?=ApplicationExitInfo #\\d+:|\\Z)",
+    r"ApplicationExitInfo #\d+:(.*?)(?=ApplicationExitInfo #\d+:|\Z)",
     text,
     re.S,
 )
 for block in blocks:
-    pid = re.search(r"\\bpid=(\\d+)", block)
-    process_name = re.search(r"\\bprocess=([^\\s]+)", block)
-    reason = re.search(r"\\breason=(\\d+)", block)
+    pid = re.search(r"\bpid=(\d+)", block)
+    process_name = re.search(r"\bprocess=([^\s]+)", block)
+    reason = re.search(r"\breason=(\d+)", block)
     if not (pid and process_name and reason):
         continue
     if process_name.group(1) == "org.exambrodx" and int(reason.group(1)) in (4, 5):
