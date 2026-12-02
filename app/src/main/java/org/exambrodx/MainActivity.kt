@@ -554,6 +554,14 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleDocumentPickerResult(resultCode: Int, data: Intent?) {
+        // Activity recreation destroys the original WebView callback. The Android
+        // Activity Result may still be delivered to the replacement Activity, but
+        // there is no live page request to receive the selected URIs anymore.
+        val callback = pendingFileCallback ?: run {
+            statusText.text = "File selection expired because the browser was recreated. Select the attachment again."
+            return
+        }
+
         val selectedUris = if (resultCode == RESULT_OK && data != null) {
             val candidates = buildList {
                 data.clipData?.let { clip ->
@@ -565,8 +573,8 @@ class MainActivity : ComponentActivity() {
                 .toTypedArray()
                 .takeIf { it.isNotEmpty() }
         } else null
-        pendingFileCallback?.onReceiveValue(selectedUris)
         pendingFileCallback = null
+        callback.onReceiveValue(selectedUris)
         statusText.text = if (selectedUris == null) {
             "File selection cancelled or no readable, user-granted attachment was returned."
         } else {
