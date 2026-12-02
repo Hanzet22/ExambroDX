@@ -40,6 +40,7 @@ ExambroDX is an open-source Android application intended to provide a focused br
 - System light/dark themes, edge-to-edge system/IME insets, orientation continuity, and renderer recovery.
 - Native fullscreen presentation plus WebView page-requested fullscreen custom views with Android Back-to-exit.
 - User-confirmed Android screen pinning with managed Lock Task Mode detection when an administrator has allowlisted the app.
+- Offline QR URL import from a user-selected image; the decoded HTTPS URL is validated and displayed for review before opening.
 - Optional, locally persisted Android screen-capture protection (`FLAG_SECURE`) with an explicit warning that it is best-effort.
 - Read-only single/multiple attachment selection through the Android system document picker; returned content URIs require an app read grant.
 - Camera, microphone, and geolocation requests denied by default.
@@ -50,7 +51,6 @@ ExambroDX is an open-source Android application intended to provide a focused br
 
 - Physical-device validation on supported Android 12+ arm64 devices, including WebView-provider compatibility and file-upload behavior.
 - Accessibility review with TalkBack, Switch Access, large text, external keyboard/D-pad, and landscape layouts.
-- Optional local QR-code URL import, without account binding or camera permission unless separately justified.
 - Redirect-aware downloads only if a concrete exam workflow requires them; keep downloads disabled until every redirect hop can be validated.
 - Managed-device Lock Task Mode only for authorized device-owner / DPC deployments.
 - Dependency/license review and signed release packaging after device validation.

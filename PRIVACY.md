@@ -9,7 +9,7 @@ ExambroDX is a standalone Android application that opens examination websites se
 
 ## 2. Data stored locally
 
-ExambroDX stores the user's exact-host allowlist in Android app preferences. It does not intentionally collect or store exam answers, exam credentials, page contents, or browsing history as an analytics dataset.
+ExambroDX stores the user's exact-host allowlist and optional screen-capture protection preference in Android app preferences. QR URL import decodes a user-selected image locally on the device and does not upload the image or decoded URL to an ExambroDX service. It does not intentionally collect or store exam answers, exam credentials, page contents, or browsing history as an analytics dataset.
 
 Android System WebView may store cookies, cache files, form data, SSL preferences, and website storage for external exam websites. These items are controlled by the external site and WebView. The native **Clear website data** action asks for confirmation and clears the WebView data categories described in the app.
 

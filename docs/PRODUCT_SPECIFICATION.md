@@ -65,7 +65,7 @@ Implemented in the current development branch: native browser shell, URL input a
 - Explicit download listener and user-visible download policy; current behavior blocks downloads until every redirect hop can be validated against the exact-host policy.
 - Orientation support.
 - Configurable allowed-host list stored locally.
-- Optional QR code URL import, processed locally.
+- QR code URL import from a user-selected image, decoded locally without camera or network permission; the URL is validated and reviewed before opening.
 - Camera and microphone requests are denied by default; a future grant flow must verify origin, native consent, and Android runtime permission.
 
 ### P2 — Focus and device controls

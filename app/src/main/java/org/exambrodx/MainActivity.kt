@@ -7,6 +7,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import java.io.ByteArrayInputStream
 import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
 import android.os.Process
@@ -45,6 +47,11 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.google.zxing.BinaryBitmap
+import com.google.zxing.RGBLuminanceSource
+import com.google.zxing.common.HybridBinarizer
+import com.google.zxing.qrcode.QRCodeReader
+import java.util.concurrent.Executors
 import org.exambrodx.platform.WebViewSettingsAdapter
 import org.exambrodx.security.ExamOrigin
 import org.exambrodx.security.ExamUrlPolicy
@@ -70,6 +77,8 @@ class MainActivity : ComponentActivity() {
     private var fullscreenEnabled = false
     private var mainFrameLoadError: String? = null
     private lateinit var documentPickerLauncher: ActivityResultLauncher<Intent>
+    private lateinit var qrImagePickerLauncher: ActivityResultLauncher<String>
+    private val qrDecodeExecutor = Executors.newSingleThreadExecutor()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -81,6 +90,11 @@ class MainActivity : ComponentActivity() {
             ActivityResultContracts.StartActivityForResult()
         ) { result ->
             handleDocumentPickerResult(result.resultCode, result.data)
+        }
+        qrImagePickerLauncher = registerForActivityResult(
+            ActivityResultContracts.GetContent()
+        ) { uri ->
+            handleQrImageSelection(uri)
         }
         browserBackCallback = object : OnBackPressedCallback(false) {
             override fun handleOnBackPressed() {
@@ -175,6 +189,9 @@ class MainActivity : ComponentActivity() {
             showCaptureProtectionDialog()
         }
         root.addView(captureProtectionButton, matchWrap())
+        root.addView(actionButton("Import QR image") {
+            qrImagePickerLauncher.launch("image/*")
+        }, matchWrap())
         root.addView(actionButton("Allowed hosts") { editAllowedHosts() }, matchWrap())
         root.addView(actionButton("Clear website data") { confirmClearWebsiteData() }, matchWrap())
 
@@ -460,6 +477,7 @@ class MainActivity : ComponentActivity() {
 
     private fun recoverWebViewRenderer(view: WebView, didCrash: Boolean): Boolean {
         if (customView != null) exitWebFullscreen()
+        qrDecodeExecutor.shutdownNow()
         pendingFileCallback?.onReceiveValue(null)
         pendingFileCallback = null
         val parent = view.parent as? ViewGroup
@@ -565,6 +583,75 @@ class MainActivity : ComponentActivity() {
             Process.myUid(),
             Intent.FLAG_GRANT_READ_URI_PERMISSION
         ) == PackageManager.PERMISSION_GRANTED
+    }
+
+    private fun handleQrImageSelection(uri: Uri?) {
+        if (uri == null) {
+            statusText.text = "QR image selection cancelled."
+            return
+        }
+        statusText.text = "Decoding QR image locally…"
+        qrDecodeExecutor.submit {
+            val decoded = try {
+                decodeQrImage(uri)
+            } catch (_: Exception) {
+                null
+            }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (decoded == null) {
+                    statusText.text = "No readable QR code was found in that image."
+                    return@runOnUiThread
+                }
+                val parsed = ExamUrlPolicy.parseInitialUrl(decoded)
+                if (parsed == null) {
+                    statusText.text = "QR content rejected. Only valid HTTPS exam URLs on port 443 are accepted."
+                    return@runOnUiThread
+                }
+                val normalizedUrl = parsed.first.toString()
+                if (!nativeAllowsInitialUrl(normalizedUrl, parsed.second.host)) {
+                    statusText.text = "QR URL rejected because the Kotlin and Rust URL policies did not agree."
+                    return@runOnUiThread
+                }
+                addressBar.setText(normalizedUrl)
+                addressBar.setSelection(addressBar.text.length)
+                statusText.text = "QR decoded locally. Review the HTTPS address, then press Open."
+            }
+        }
+    }
+
+    private fun decodeQrImage(uri: Uri): String? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        contentResolver.openInputStream(uri)?.use {
+            BitmapFactory.decodeStream(it, null, bounds)
+        } ?: return null
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+
+        var sampleSize = 1
+        while (maxOf(bounds.outWidth / sampleSize, bounds.outHeight / sampleSize) > 2048) {
+            sampleSize *= 2
+        }
+        val options = BitmapFactory.Options().apply {
+            inSampleSize = sampleSize
+            inPreferredConfig = Bitmap.Config.RGB_565
+        }
+        val bitmap = contentResolver.openInputStream(uri)?.use {
+            BitmapFactory.decodeStream(it, null, options)
+        } ?: return null
+
+        try {
+            val width = bitmap.width
+            val height = bitmap.height
+            if (width <= 0 || height <= 0 || width.toLong() * height.toLong() > 4_194_304L) {
+                return null
+            }
+            val pixels = IntArray(width * height)
+            bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
+            val luminance = RGBLuminanceSource(width, height, pixels)
+            return QRCodeReader().decode(BinaryBitmap(HybridBinarizer(luminance))).text
+        } finally {
+            bitmap.recycle()
+        }
     }
 
     private fun showCaptureProtectionDialog() {

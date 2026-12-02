@@ -115,3 +115,12 @@ Android's `java.net.URI` and Rust's WHATWG `url` parser do not share an implemen
 Android exposes read-file, multi-file, folder, and save modes through `FileChooserParams`. ExambroDX currently supports only read-only single/multiple file selection; folder and save/write requests are cancelled. Returned URI values are treated as untrusted: only `content://` URIs with an app read grant are forwarded, and authorities owned by the app are rejected.
 
 HTML fullscreen requests are handled through `onShowCustomView` and `onHideCustomView`. The custom view overlays the native browser controls, Android Back exits it, and the previous system-bar state is restored when it closes.
+
+
+## 11. Local QR URL import
+
+- ZXing Core 3.5.4: https://github.com/zxing/zxing/releases/tag/zxing-3.5.4
+- Maven Central artifact: https://repo1.maven.org/maven2/com/google/zxing/core/3.5.4/
+- ZXing Core is Apache-2.0 licensed; the full license is included under `third_party/licenses/`.
+
+The QR feature decodes a user-selected image locally. It does not request camera permission, start a network service, or upload the image. Decoded content is treated as untrusted input: only HTTPS URLs on the supported default port are accepted, the native Rust policy is cross-checked when available, and the user must review the resulting address and press **Open**.
