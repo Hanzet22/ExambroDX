@@ -477,7 +477,6 @@ class MainActivity : ComponentActivity() {
 
     private fun recoverWebViewRenderer(view: WebView, didCrash: Boolean): Boolean {
         if (customView != null) exitWebFullscreen()
-        qrDecodeExecutor.shutdownNow()
         pendingFileCallback?.onReceiveValue(null)
         pendingFileCallback = null
         val parent = view.parent as? ViewGroup
@@ -974,6 +973,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         if (customView != null) exitWebFullscreen()
+        qrDecodeExecutor.shutdownNow()
         pendingFileCallback?.onReceiveValue(null)
         pendingFileCallback = null
         if (::webView.isInitialized) {

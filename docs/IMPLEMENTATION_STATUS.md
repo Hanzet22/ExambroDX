@@ -20,6 +20,7 @@ This document tracks the working branch without treating CI completion as produc
 - Camera/microphone permission requests denied by default.
 - Download callbacks blocked with a user-visible explanation until redirect-safe handling exists.
 - Local exact-host preferences and confirmation-gated website-data clearing.
+- Offline QR URL import from a user-selected image using ZXing Core; only validated HTTPS URLs are shown for review, never opened automatically.
 - Architecture, product, security, browser-permission, and build documentation.
 
 ## Remaining before a first usable release
@@ -29,14 +30,14 @@ This document tracks the working branch without treating CI completion as produc
 3. Implement redirect-aware downloads before enabling any download path; downloads remain deliberately disabled.
 4. Keep camera, microphone, and geolocation denied unless a real exam workflow justifies an explicit origin-bound permission flow.
 5. Add managed-device Lock Task Mode only with documented device-owner provisioning and an accessible exit/recovery path; personal-device screen pinning is already available.
-6. Decide whether local QR URL import is required for the first release.
+6. Validate managed Lock Task Mode behavior on a DPC-provisioned device.
 7. Produce a signed release build only after device validation and dependency/license review.
 
 ## Intentionally deferred
 
 - C++/NDK is reserved for a distinct low-level requirement. It must not duplicate the Rust URL policy or become a second browser engine.
 - Go is reserved for a local library with a demonstrated standard-library advantage. It must not start an HTTP listener, daemon, or background server.
-- QR import, downloads, and additional device permissions remain disabled until their trust boundaries are designed and implemented.
+- Downloads and additional device permissions remain disabled until their trust boundaries are designed and implemented.
 
 ## Validation boundary
 
