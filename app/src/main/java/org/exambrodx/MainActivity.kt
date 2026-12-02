@@ -6,7 +6,6 @@ import android.app.admin.DevicePolicyManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
-import java.io.ByteArrayInputStream
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -72,8 +71,6 @@ class MainActivity : ComponentActivity() {
     private lateinit var browserBackCallback: OnBackPressedCallback
     private lateinit var fullscreenButton: Button
     private lateinit var focusModeButton: Button
-    private lateinit var captureProtectionButton: Button
-    private lateinit var pageStateButton: Button
     private var screenCaptureProtectionEnabled = false
     private var preservePageStateEnabled = false
     private var fullscreenEnabled = false
@@ -185,23 +182,16 @@ class MainActivity : ComponentActivity() {
         }, weightedButton())
         root.addView(actions, matchWrap())
 
+        val focusActions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
         fullscreenButton = actionButton("Enter fullscreen") { toggleFullscreen() }
-        root.addView(fullscreenButton, matchWrap())
         focusModeButton = actionButton("Focus mode") { showFocusModeDialog() }
-        root.addView(focusModeButton, matchWrap())
-        captureProtectionButton = actionButton("Screen capture: Off") {
-            showCaptureProtectionDialog()
-        }
-        root.addView(captureProtectionButton, matchWrap())
-        pageStateButton = actionButton("Page state restore: Off") {
-            showPageStateDialog()
-        }
-        root.addView(pageStateButton, matchWrap())
-        root.addView(actionButton("Import QR image") {
-            qrImagePickerLauncher.launch("image/*")
-        }, matchWrap())
-        root.addView(actionButton("Allowed hosts") { editAllowedHosts() }, matchWrap())
-        root.addView(actionButton("Clear website data") { confirmClearWebsiteData() }, matchWrap())
+        focusActions.addView(fullscreenButton, weightedButton())
+        focusActions.addView(focusModeButton, weightedButton())
+        root.addView(focusActions, matchWrap())
+        root.addView(actionButton("More tools") { showMoreToolsDialog() }, matchWrap())
 
         progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 100
@@ -664,13 +654,39 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun isPageStateRestoreAvailable(): Boolean =
+        ::webView.isInitialized && WebViewFeature.isFeatureSupported(WebViewFeature.SAVE_STATE)
+
+    private fun showMoreToolsDialog() {
+        val pageStateLabel = when {
+            !isPageStateRestoreAvailable() -> "Unavailable"
+            preservePageStateEnabled -> "On"
+            else -> "Off"
+        }
+        val items = arrayOf(
+            "Screen capture protection: " + if (screenCaptureProtectionEnabled) "On" else "Off",
+            "Page-state restoration: $pageStateLabel",
+            "Import QR image",
+            "Manage allowed hosts",
+            "Clear website data"
+        )
+        AlertDialog.Builder(this)
+            .setTitle("More tools")
+            .setItems(items) { _, which ->
+                when (which) {
+                    0 -> showCaptureProtectionDialog()
+                    1 -> showPageStateDialog()
+                    2 -> qrImagePickerLauncher.launch("image/*")
+                    3 -> editAllowedHosts()
+                    4 -> confirmClearWebsiteData()
+                }
+            }
+            .show()
+    }
+
     private fun showPageStateDialog() {
         val nextEnabled = !preservePageStateEnabled
-        if (nextEnabled && (
-                !::webView.isInitialized ||
-                !WebViewFeature.isFeatureSupported(WebViewFeature.SAVE_STATE)
-            )
-        ) {
+        if (nextEnabled && !isPageStateRestoreAvailable()) {
             statusText.text = "This Android System WebView provider does not support bounded page-state restoration. URL-only restoration remains available."
             return
         }
@@ -692,7 +708,6 @@ class MainActivity : ComponentActivity() {
                 getSharedPreferences(PREFERENCES, MODE_PRIVATE).edit()
                     .putBoolean(PRESERVE_PAGE_STATE_KEY, nextEnabled)
                     .apply()
-                updatePageStateButton()
                 statusText.text = if (nextEnabled) {
                     "Bounded page-state restoration enabled."
                 } else {
@@ -700,29 +715,6 @@ class MainActivity : ComponentActivity() {
                 }
             }
             .show()
-    }
-
-    private fun updatePageStateButton() {
-        if (!::pageStateButton.isInitialized) return
-        if (
-            !::webView.isInitialized ||
-            !WebViewFeature.isFeatureSupported(WebViewFeature.SAVE_STATE)
-        ) {
-            pageStateButton.text = "Page state restore: Unavailable"
-            pageStateButton.contentDescription =
-                "Bounded page-state restoration is unavailable in this Android System WebView provider."
-            return
-        }
-        pageStateButton.text = if (preservePageStateEnabled) {
-            "Page state restore: On"
-        } else {
-            "Page state restore: Off"
-        }
-        pageStateButton.contentDescription = if (preservePageStateEnabled) {
-            "Page-state restoration is on. It may temporarily include form inputs. Activate to disable."
-        } else {
-            "Page-state restoration is off. Only the current URL is restored. Activate to enable."
-        }
     }
 
     private fun showCaptureProtectionDialog() {
@@ -746,7 +738,6 @@ class MainActivity : ComponentActivity() {
                     .putBoolean(SCREEN_CAPTURE_PROTECTION_KEY, nextEnabled)
                     .apply()
                 applyScreenCaptureProtection()
-                updateCaptureProtectionButton()
                 statusText.text = if (nextEnabled) {
                     "Screen capture protection enabled."
                 } else {
@@ -1111,8 +1102,6 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         if (::webView.isInitialized) webView.onResume()
         updateFocusModeButton()
-        updateCaptureProtectionButton()
-        updatePageStateButton()
     }
 
     override fun onDestroy() {
