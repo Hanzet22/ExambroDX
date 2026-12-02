@@ -48,6 +48,8 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import java.util.concurrent.Executors
 import org.exambrodx.platform.WebViewSettingsAdapter
 import org.exambrodx.security.ExamOrigin
@@ -110,6 +112,7 @@ class MainActivity : ComponentActivity() {
         onBackPressedDispatcher.addCallback(this, browserBackCallback)
         buildNativeInterface()
         configureBrowser()
+        restoreBrowserState(savedInstanceState)
     }
 
     private fun buildNativeInterface() {
@@ -956,6 +959,66 @@ class MainActivity : ComponentActivity() {
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()
 
+    private fun restoreBrowserState(savedInstanceState: Bundle?) {
+        if (savedInstanceState == null || !::webView.isInitialized) return
+
+        allowedHosts = savedInstanceState.getStringArrayList(STATE_ALLOWED_HOSTS)?.toSet().orEmpty()
+        val savedHost = savedInstanceState.getString(STATE_EXAM_HOST)
+        examOrigin = savedHost?.let {
+            ExamOrigin(it, savedInstanceState.getInt(STATE_EXAM_PORT, 443))
+        }
+        addressBar.setText(savedInstanceState.getString(STATE_ADDRESS_TEXT).orEmpty())
+
+        val restored = try {
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.SAVE_STATE)) {
+                webView.restoreState(savedInstanceState)
+            } else {
+                null
+            }
+        } catch (_: RuntimeException) {
+            null
+        }
+
+        if (restored != null) {
+            browserBackCallback.isEnabled = webView.canGoBack()
+            statusText.text = "Previous examination page restored."
+            return
+        }
+
+        val savedUrl = savedInstanceState.getString(STATE_CURRENT_URL)
+        val parsed = savedUrl?.let(ExamUrlPolicy::parseInitialUrl)
+        if (
+            parsed != null &&
+            parsed.second.host in allowedHosts &&
+            nativeAllowsInitialUrl(parsed.first.toString(), parsed.second.host)
+        ) {
+            statusText.text = "Restoring the previous exam page. Review any unsaved form entries."
+            webView.loadUrl(parsed.first.toString())
+        } else {
+            statusText.text = "Previous exam page could not be restored safely. Re-enter the HTTPS address."
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        if (::webView.isInitialized) {
+            outState.putString(STATE_CURRENT_URL, webView.url)
+            outState.putStringArrayList(STATE_ALLOWED_HOSTS, ArrayList(allowedHosts))
+            outState.putString(STATE_EXAM_HOST, examOrigin?.host)
+            outState.putInt(STATE_EXAM_PORT, examOrigin?.port ?: 443)
+            outState.putString(STATE_ADDRESS_TEXT, addressBar.text.toString())
+
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.SAVE_STATE)) {
+                WebViewCompat.saveState(
+                    webView,
+                    outState,
+                    WEBVIEW_STATE_MAX_BYTES,
+                    true
+                )
+            }
+        }
+        super.onSaveInstanceState(outState)
+    }
+
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         window.decorView.requestLayout()
@@ -993,5 +1056,11 @@ class MainActivity : ComponentActivity() {
         private const val PREFERENCES = "exambrodx_local_preferences"
         private const val ALLOWED_HOSTS_KEY = "allowed_exact_https_hosts"
         private const val SCREEN_CAPTURE_PROTECTION_KEY = "screen_capture_protection_enabled"
+        private const val STATE_CURRENT_URL = "saved_webview_current_url"
+        private const val STATE_ALLOWED_HOSTS = "saved_allowed_hosts"
+        private const val STATE_EXAM_HOST = "saved_exam_host"
+        private const val STATE_EXAM_PORT = "saved_exam_port"
+        private const val STATE_ADDRESS_TEXT = "saved_address_text"
+        private const val WEBVIEW_STATE_MAX_BYTES = 256 * 1024
     }
 }

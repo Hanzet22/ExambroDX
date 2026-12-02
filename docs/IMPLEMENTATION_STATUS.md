@@ -14,7 +14,7 @@ This document tracks the working branch without treating CI completion as produc
 - User-confirmed Android screen-pinning request with a documented exit path, plus automatic detection of administrator-allowlisted managed Lock Task Mode.
 - Optional, locally persisted Android `FLAG_SECURE` screen-capture protection with explicit confirmation and documented limitations.
 - System light/dark resource themes with matching status/navigation icon contrast.
-- Edge-to-edge system-bar, display-cutout, and IME inset handling; orientation/window-size changes preserve the active WebView instance.
+- Edge-to-edge system-bar, display-cutout, and IME inset handling; orientation/window-size changes preserve the active WebView instance, and Activity recreation restores bounded WebView history when the provider supports it.
 - TLS errors cancelled and Safe Browsing warnings returned to safety.
 - WebView file selection through Android's system document picker and Activity Result API; only read-only single/multiple modes are supported, and returned content URIs require an app read grant.
 - Camera/microphone permission requests denied by default.

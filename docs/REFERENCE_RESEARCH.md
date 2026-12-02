@@ -132,3 +132,13 @@ The QR feature decodes a user-selected image locally. It does not request camera
 - Android Enterprise Lock Task Mode guide: https://developer.android.com/work/dpc/dedicated-devices/lock-task-mode
 
 Allowlist checks belong to `DevicePolicyManager`; `ActivityManager.lockTaskModeState` reports the current state. ExambroDX uses these separate APIs to distinguish managed Lock Task Mode from user-controlled screen pinning.
+
+
+## 13. WebView state preservation
+
+- Android WebView lifecycle and state guide: https://developer.android.com/develop/ui/views/layout/webapps/managing-webview
+- Android WebView state-size guidance: https://developer.android.com/develop/ui/views/layout/webapps/manage-state
+- AndroidX WebViewCompat API: https://developer.android.com/reference/androidx/webkit/WebViewCompat
+- AndroidX WebKit release notes: https://developer.android.com/jetpack/androidx/releases/webkit
+
+ExambroDX uses AndroidX WebKit 1.18.0. When the runtime supports `WebViewFeature.SAVE_STATE`, it serializes navigation state with a 256 KiB cap and includes forward history. If the feature is unavailable or restoration fails, the app validates the saved current URL against the exact-host policy and reloads only that permitted HTTPS URL. The bounded state avoids placing an unbounded WebView history into Android's shared 1 MiB saved-instance-state transaction budget.
