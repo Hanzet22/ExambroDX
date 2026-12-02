@@ -21,6 +21,7 @@ This document tracks the working branch without treating CI completion as produc
 - Download callbacks blocked with a user-visible explanation until redirect-safe handling exists.
 - Local exact-host preferences and confirmation-gated website-data clearing.
 - Offline QR URL import from a user-selected image using ZXing Core; only validated HTTPS URLs are shown for review, never opened automatically.
+- Local-only device/WebView diagnostics with a user-mediated copy action; the report excludes unique device identifiers, URLs, host allowlists, and exam content.
 - Architecture, product, security, browser-permission, exam-integrity/privacy, and build documentation.
 
 ## Remaining before a first usable release

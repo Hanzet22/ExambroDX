@@ -45,6 +45,7 @@ ExambroDX is an open-source Android application intended to provide a focused br
 - Read-only single/multiple attachment selection through the Android system document picker; returned content URIs require an app read grant.
 - Camera, microphone, and geolocation requests denied by default.
 - Downloads visibly blocked until redirect-safe handling is implemented.
+- Local-only device/WebView diagnostics (Android version, ABI, WebView provider, JNI availability, and security-feature status; no unique device identifiers).
 - Privacy notice, terms of use, security policy, and implementation/research documentation.
 
 ## Remaining development work
@@ -108,6 +109,7 @@ GitHub Actions runs the same unit-test, lint, and debug-APK tasks on pushes to `
 - [Contributing](CONTRIBUTING.md)
 - [Security policy](SECURITY.md)
 - [TLS and certificate-validation limitations](docs/TLS_AND_CERTIFICATE_LIMITATIONS.md)
+- [Local diagnostics and privacy](docs/DIAGNOSTICS.md)
 - [Third-party notices](THIRD_PARTY_NOTICES.md)
 
 ## License

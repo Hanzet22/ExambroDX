@@ -92,6 +92,7 @@ Implemented in the current development branch: native browser shell, URL input a
 - Do not treat focus loss, screen-capture events, app switching, or lock-state changes as proof of cheating or automatically invalidate/submit an exam.
 - Keep focus/event monitoring absent by default; any future signal must be transparent, proportionate, reviewable, and local-only by default.
 - Preserve an accessible, documented exit and recovery path.
+- Diagnostic output must be local-only and omit serial numbers, account identifiers, URLs, allowed hosts, and exam content; copying diagnostics requires an explicit user action.
 
 ## 6. Exam integrity and proportionate controls
 
