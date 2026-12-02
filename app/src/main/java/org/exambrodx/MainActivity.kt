@@ -22,8 +22,10 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ProgressBar
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -38,6 +40,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var statusText: TextView
     private lateinit var progressBar: ProgressBar
     private lateinit var webView: WebView
+    private lateinit var logsPanel: LinearLayout
+    private lateinit var logOutput: TextView
     private var examOrigin: ExamOrigin? = null
     private var allowedHosts: Set<String> = emptySet()
     private var pendingFileCallback: ValueCallback<Array<Uri>>? = null
@@ -45,6 +49,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        DiagnosticLogStore.install(applicationContext)
+        DiagnosticLogStore.info(applicationContext, "MainActivity", "Activity created")
         browserBackCallback = object : OnBackPressedCallback(false) {
             override fun handleOnBackPressed() {
                 if (::webView.isInitialized && webView.canGoBack()) {
@@ -65,13 +71,24 @@ class MainActivity : ComponentActivity() {
             setBackgroundColor(Color.rgb(248, 249, 252))
             setPadding(dp(12), dp(10), dp(12), dp(8))
         }
+        val tabBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        tabBar.addView(actionButton("Browser") { showLogsTab(false) }, weightedButton())
+        tabBar.addView(actionButton("Logs") { showLogsTab(true) }, weightedButton())
+
+        val browserPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.rgb(248, 249, 252))
+        }
         val heading = TextView(this).apply {
             text = "ExambroDX"
             textSize = 22f
             setTextColor(Color.rgb(20, 31, 50))
             contentDescription = "ExambroDX exam browser"
         }
-        root.addView(heading, matchWrap())
+        browserPanel.addView(heading, matchWrap())
 
         addressBar = EditText(this).apply {
             hint = "https://exam.example"
@@ -86,7 +103,7 @@ class MainActivity : ComponentActivity() {
                 } else false
             }
         }
-        root.addView(addressBar, matchWrap())
+        browserPanel.addView(addressBar, matchWrap())
 
         val actions = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -100,18 +117,18 @@ class MainActivity : ComponentActivity() {
             if (webView.canGoForward()) webView.goForward()
         }, weightedButton())
         actions.addView(actionButton("Reload") { webView.reload() }, weightedButton())
-        root.addView(actions, matchWrap())
+        browserPanel.addView(actions, matchWrap())
 
-        root.addView(actionButton("Allowed hosts") { editAllowedHosts() }, matchWrap())
-        root.addView(actionButton("Typography") { chooseTypeface() }, matchWrap())
-        root.addView(actionButton("Clear website data") { confirmClearWebsiteData() }, matchWrap())
+        browserPanel.addView(actionButton("Allowed hosts") { editAllowedHosts() }, matchWrap())
+        browserPanel.addView(actionButton("Typography") { chooseTypeface() }, matchWrap())
+        browserPanel.addView(actionButton("Clear website data") { confirmClearWebsiteData() }, matchWrap())
 
         progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 100
             visibility = View.GONE
             contentDescription = "Page loading progress"
         }
-        root.addView(progressBar, matchWrap())
+        browserPanel.addView(progressBar, matchWrap())
 
         statusText = TextView(this).apply {
             text = "Ready. Enter an HTTPS examination URL."
@@ -121,14 +138,111 @@ class MainActivity : ComponentActivity() {
             contentDescription = "Browser status"
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
-        root.addView(statusText, matchWrap())
+        browserPanel.addView(statusText, matchWrap())
 
         webView = WebView(this)
-        root.addView(webView, LinearLayout.LayoutParams(
+        browserPanel.addView(webView, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+        ))
+
+        val content = FrameLayout(this)
+        content.addView(browserPanel, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+        ))
+        logsPanel = buildLogsPanel()
+        logsPanel.visibility = View.GONE
+        content.addView(logsPanel, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+        ))
+        root.addView(tabBar, matchWrap())
+        root.addView(content, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
         ))
         setContentView(root)
         applyNativeTypeface(root, selectedTypefaceResource())
+    }
+
+    private fun showLogsTab(showLogs: Boolean) {
+        if (!::logsPanel.isInitialized) return
+        logsPanel.visibility = if (showLogs) View.VISIBLE else View.GONE
+        val browser = (logsPanel.parent as? ViewGroup)?.getChildAt(0)
+        if (browser != null) browser.visibility = if (showLogs) View.GONE else View.VISIBLE
+        if (showLogs) refreshLogs()
+    }
+
+    private fun buildLogsPanel(): LinearLayout {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            setBackgroundColor(Color.rgb(15, 23, 42))
+        }
+        val heading = TextView(this).apply {
+            text = "Diagnostic logs"
+            textSize = 20f
+            setTextColor(Color.WHITE)
+            contentDescription = "Diagnostic logs tab"
+        }
+        panel.addView(heading, matchWrap())
+        val description = TextView(this).apply {
+            text = "Local ExambroDX events and saved crash reports. This is not the full Android system Logcat."
+            textSize = 12f
+            setTextColor(Color.LTGRAY)
+        }
+        panel.addView(description, matchWrap())
+        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        actions.addView(actionButton("Refresh") { refreshLogs() }, weightedButton())
+        actions.addView(actionButton("Clear") {
+            AlertDialog.Builder(this@MainActivity)
+                .setTitle("Clear diagnostic logs?")
+                .setMessage("This deletes locally saved ExambroDX diagnostic entries.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Clear") { _, _ ->
+                    DiagnosticLogStore.clear(applicationContext)
+                    refreshLogs()
+                }
+                .show()
+        }, weightedButton())
+        actions.addView(actionButton("Export") { exportLogs() }, weightedButton())
+        panel.addView(actions, matchWrap())
+
+        val scroll = ScrollView(this)
+        logOutput = TextView(this).apply {
+            text = "No diagnostic entries yet."
+            textSize = 11f
+            typeface = android.graphics.Typeface.MONOSPACE
+            setTextColor(Color.rgb(226, 232, 240))
+            setTextIsSelectable(true)
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            contentDescription = "Scrollable diagnostic log output"
+        }
+        scroll.addView(logOutput, ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ))
+        panel.addView(scroll, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+        ))
+        return panel
+    }
+
+    private fun refreshLogs() {
+        if (::logOutput.isInitialized) {
+            logOutput.text = DiagnosticLogStore.read(applicationContext)
+                .ifBlank { "No diagnostic entries yet." }
+        }
+    }
+
+    private fun exportLogs() {
+        val content = DiagnosticLogStore.read(applicationContext)
+        if (content.isBlank()) {
+            Toast.makeText(this, "No logs to export.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val share = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, "ExambroDX diagnostic logs")
+            putExtra(Intent.EXTRA_TEXT, content)
+        }
+        startActivity(Intent.createChooser(share, "Export diagnostic logs"))
     }
 
     private fun chooseTypeface() {
@@ -184,12 +298,42 @@ class MainActivity : ComponentActivity() {
                         request.url.toString(), allowedHosts
                     )) return false
                 statusText.text = "Blocked host or insecure top-level navigation."
+                DiagnosticLogStore.warn(applicationContext, "WebView", "Blocked top-level navigation by URL policy")
                 Toast.makeText(
                     this@MainActivity,
                     "Host not allowlisted. Review Allowed hosts to add an exact hostname.",
                     Toast.LENGTH_LONG
                 ).show()
                 return true
+            }
+
+            override fun onReceivedError(
+                view: WebView,
+                request: WebResourceRequest,
+                error: android.webkit.WebResourceError
+            ) {
+                if (request.isForMainFrame) {
+                    statusText.text = "Page load failed. Check the Logs tab for details."
+                    DiagnosticLogStore.error(
+                        applicationContext,
+                        "WebView",
+                        "Main-frame load failed with code ${error.errorCode}: ${error.description}"
+                    )
+                }
+            }
+
+            override fun onReceivedHttpError(
+                view: WebView,
+                request: WebResourceRequest,
+                errorResponse: android.webkit.WebResourceResponse
+            ) {
+                if (request.isForMainFrame) {
+                    DiagnosticLogStore.warn(
+                        applicationContext,
+                        "WebView",
+                        "Main-frame HTTP response status: ${errorResponse.statusCode}"
+                    )
+                }
             }
 
             override fun onReceivedSslError(
@@ -199,10 +343,12 @@ class MainActivity : ComponentActivity() {
             ) {
                 handler.cancel()
                 statusText.text = "Secure connection failed. Navigation was cancelled."
+                DiagnosticLogStore.warn(applicationContext, "WebView", "TLS error; navigation cancelled")
             }
 
             override fun onPageFinished(view: WebView, url: String) {
                 statusText.text = "Page loaded. Exam website is hosted externally."
+                DiagnosticLogStore.info(applicationContext, "WebView", "Main frame finished loading")
                 browserBackCallback.isEnabled = view.canGoBack()
             }
 
@@ -213,6 +359,7 @@ class MainActivity : ComponentActivity() {
                 callback: SafeBrowsingResponse
             ) {
                 callback.backToSafety(true)
+                DiagnosticLogStore.warn(applicationContext, "SafeBrowsing", "Unsafe destination blocked")
                 statusText.text = "Unsafe destination blocked by Safe Browsing."
             }
         }
@@ -327,6 +474,7 @@ class MainActivity : ComponentActivity() {
             .getStringSet(ALLOWED_HOSTS_KEY, emptySet()).orEmpty()
         allowedHosts = saved.toSet() + parsed.second.host
         statusText.text = "Opening " + parsed.second.host
+        DiagnosticLogStore.info(applicationContext, "Navigation", "Opening HTTPS host: " + parsed.second.host)
         webView.loadUrl(parsed.first.toString())
     }
 

@@ -93,6 +93,7 @@ GitHub Actions runs the same unit-test, lint, and debug-APK tasks on pushes to `
 - [Reference research](docs/REFERENCE_RESEARCH.md)
 - [Research update](docs/RESEARCH_UPDATE_2026-11-30.md)
 - [Android CI](docs/CI.md)
+- [Diagnostic logs and crash reports](docs/DIAGNOSTIC_LOGS.md)
 - [Contributing](CONTRIBUTING.md)
 - [Security policy](SECURITY.md)
 
