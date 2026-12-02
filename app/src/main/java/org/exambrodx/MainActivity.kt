@@ -558,7 +558,7 @@ class MainActivity : ComponentActivity() {
                     for (index in 0 until clip.itemCount) add(clip.getItemAt(index).uri)
                 } ?: data.data?.let { add(it) }
             }
-            candidates.filter(::isSafeUploadUri)
+            candidates.filter(::isReadableExternalContentUri)
                 .distinct()
                 .toTypedArray()
                 .takeIf { it.isNotEmpty() }
@@ -572,7 +572,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun isSafeUploadUri(uri: Uri): Boolean {
+    private fun isReadableExternalContentUri(uri: Uri): Boolean {
         if (!uri.scheme.equals("content", ignoreCase = true)) return false
         val authority = uri.authority ?: return false
         if (authority == packageName || authority.startsWith("$packageName.")) return false
@@ -587,6 +587,10 @@ class MainActivity : ComponentActivity() {
     private fun handleQrImageSelection(uri: Uri?) {
         if (uri == null) {
             statusText.text = "QR image selection cancelled."
+            return
+        }
+        if (!isReadableExternalContentUri(uri)) {
+            statusText.text = "QR image rejected because Android did not grant safe read access."
             return
         }
         statusText.text = "Decoding QR image locally…"
