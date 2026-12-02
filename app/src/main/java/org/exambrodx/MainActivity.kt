@@ -215,7 +215,7 @@ class MainActivity : ComponentActivity() {
             setPadding(dp(8), dp(8), dp(8), dp(8))
             contentDescription = "Scrollable diagnostic log output"
         }
-        scroll.addView(logOutput, ScrollView.LayoutParams(
+        scroll.addView(logOutput, ViewGroup.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ))
         panel.addView(scroll, LinearLayout.LayoutParams(
