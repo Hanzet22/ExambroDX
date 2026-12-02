@@ -211,6 +211,21 @@ mod tests {
     }
 
     #[test]
+    fn rejects_idna2003_sharp_s_mapping_when_it_disagrees_with_whatwg() {
+        let kotlin_idna2003_host = vec!["fass.de".to_string()];
+        let whatwg_host = vec!["xn--fa-hia.de".to_string()];
+
+        assert!(!allows_main_frame_navigation(
+            "https://faß.de/",
+            &kotlin_idna2003_host
+        ));
+        assert!(allows_main_frame_navigation(
+            "https://faß.de/",
+            &whatwg_host
+        ));
+    }
+
+    #[test]
     fn exact_host_matching_does_not_trust_subdomains() {
         let allowed = vec!["example.com".to_string()];
         assert!(allows_main_frame_navigation(

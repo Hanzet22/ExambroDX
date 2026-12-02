@@ -142,3 +142,8 @@ Allowlist checks belong to `DevicePolicyManager`; `ActivityManager.lockTaskModeS
 - AndroidX WebKit release notes: https://developer.android.com/jetpack/androidx/releases/webkit
 
 ExambroDX uses AndroidX WebKit 1.18.0. By default it stores only the current URL and reloads it after Activity recreation. Users may explicitly enable `WebViewFeature.SAVE_STATE`; only then does it serialize navigation/page state with a 256 KiB cap and include forward history. If the feature is unavailable or restoration fails, the app validates the saved current URL against the exact-host policy and reloads only that permitted HTTPS URL. The opt-in warning discloses that saved page state can include form inputs. The bounded state avoids placing an unbounded WebView history into Android's shared 1 MiB saved-instance-state transaction budget.
+
+
+### IDNA parser differential regression case
+
+The Kotlin fallback uses Java's IDN implementation while Rust's `url` crate follows WHATWG URL/UTS #46 processing. The sharp-S domain `faß.de` is a useful differential case: Java's legacy IDNA mapping may produce `fass.de`, while WHATWG processing produces the A-label `xn--fa-hia.de`. The initial-load Rust cross-check must reject a mismatch rather than silently broadening the exact-host allowlist. Regression tests now pin this behavior in both policy implementations.

@@ -31,6 +31,12 @@ class ExamUrlPolicyTest {
         assertFalse(ExamUrlPolicy.allowsMainFrameNavigation("https://attacker.test/", allowed))
     }
 
+    @Test fun detectsLegacyIdnaSharpSMappingForNativeCrossCheck() {
+        val parsed = ExamUrlPolicy.parseInitialUrl("https://faß.de/")
+        assertNotNull(parsed)
+        assertEquals("fass.de", parsed?.second?.host)
+    }
+
     @Test fun canonicalizesInternationalizedDomainNames() {
         assertEquals("xn--bcher-kva.example", ExamUrlPolicy.parseAllowedHost("bücher.example"))
         assertEquals(
