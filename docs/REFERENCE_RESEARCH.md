@@ -1,6 +1,6 @@
 # ExambroDX Reference Research
 
-Research snapshot: 2026-12-01.
+Research snapshot: 2026-12-02.
 
 This document records public reference projects and official platform documentation reviewed during initial planning. It is not an endorsement of those projects, and their code must not be copied without checking the applicable license and notices.
 

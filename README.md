@@ -34,7 +34,7 @@ ExambroDX is an open-source Android application intended to provide a focused br
 ## Current implementation
 
 - Native Android Activity with URL entry, Back/Forward/Reload/Stop, loading progress, and readable status messages.
-- Android System WebView configured with HTTPS-only exact-host top-level navigation, Safe Browsing, blocked cleartext traffic, disabled local-file/content access, and no JavaScript-to-native bridge.
+- Android System WebView configured with HTTPS-only exact-host top-level navigation, Safe Browsing, blocked cleartext traffic, disabled local-file/content access, and no JavaScript-to-native bridge. TLS errors surfaced by WebView are cancelled, but the app does not claim independent complete X.509 chain validation.
 - Rust-first navigation policy through JNI, with Kotlin fallback when the native library is unavailable; initial URL loads are cross-checked against the Rust parser when JNI is present.
 - Local exact-host allowlist management and confirmation-gated WebView data clearing.
 - System light/dark themes, edge-to-edge system/IME insets, orientation continuity, URL-only Activity restoration by default (query/fragment data is omitted), with optional bounded WebView page-state restoration (256 KiB saved-state budget), and renderer recovery.
