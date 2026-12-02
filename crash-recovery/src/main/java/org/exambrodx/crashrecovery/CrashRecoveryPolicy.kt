@@ -9,21 +9,21 @@ internal object CrashRecoveryPolicy {
         val timestamp: Long
     )
 
+    /** Two newest unhandled main-process exits must both be Java/native crashes. */
     fun newestConsecutiveCrash(
         records: List<ExitRecord>,
         processName: String,
-        baselineTimestamp: Long,
         lastNotifiedTimestamp: Long
     ): Long? {
-        val latest = records.asSequence()
-            .filter { it.processName == processName && it.timestamp > baselineTimestamp }
+        val latestUnhandled = records.asSequence()
+            .filter { it.processName == processName && it.timestamp > lastNotifiedTimestamp }
             .sortedByDescending { it.timestamp }
             .take(2)
             .toList()
 
-        if (latest.size != 2) return null
-        if (!isCrash(latest[0].reason) || !isCrash(latest[1].reason)) return null
-        return latest[0].timestamp.takeIf { it > lastNotifiedTimestamp }
+        if (latestUnhandled.size != 2) return null
+        if (!isCrash(latestUnhandled[0].reason) || !isCrash(latestUnhandled[1].reason)) return null
+        return latestUnhandled[0].timestamp
     }
 
     private fun isCrash(reason: Int): Boolean =

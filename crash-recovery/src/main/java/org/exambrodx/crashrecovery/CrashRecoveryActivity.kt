@@ -2,35 +2,48 @@ package org.exambrodx.crashrecovery
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.Intent
 import android.os.Bundle
+import android.util.Log
 
-/** Dedicated UI component for crash recovery; it is not hosted by MainActivity. */
+/** Dedicated recovery dialog host, separate from MainActivity. */
 class CrashRecoveryActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val crashTimestamp = intent.getLongExtra(
-            CrashRecoveryManager.EXTRA_CRASH_TIMESTAMP,
-            -1L
-        )
+        val crashTimestamp = intent.getLongExtra(CrashRecoveryManager.EXTRA_CRASH_TIMESTAMP, -1L)
+        val targetActivity = intent.getStringExtra(CrashRecoveryManager.EXTRA_TARGET_ACTIVITY)
+            ?: CrashRecoveryContract.resolveMainActivity(this)
+
         val dialog = AlertDialog.Builder(this)
             .setTitle("ExambroDX has stopped unexpectedly")
             .setMessage(
                 "ExambroDX detected two consecutive application crashes. " +
-                    "You can review the diagnostic logs after dismissing this notice."
+                    "You can review the diagnostic logs after continuing."
             )
-            .setPositiveButton("Continue") { _, _ -> finish() }
-            .setOnCancelListener { finish() }
+            .setPositiveButton("Continue", null)
             .create()
 
-        dialog.setOnDismissListener { finish() }
+        dialog.setOnDismissListener {
+            if (!targetActivity.isNullOrBlank()) {
+                startActivity(Intent().setClassName(packageName, targetActivity))
+            } else {
+                Log.e(TAG, "Cannot continue: main Activity metadata is missing")
+            }
+            finish()
+        }
         dialog.show()
 
+        // Record only after the dedicated recovery UI has been displayed.
         if (crashTimestamp >= 0L) {
-            getSharedPreferences("crash_recovery_state", MODE_PRIVATE)
+            getSharedPreferences(CrashRecoveryManager.PREFERENCES_NAME, MODE_PRIVATE)
                 .edit()
-                .putLong("last_notified_timestamp", crashTimestamp)
+                .putLong(CrashRecoveryManager.LAST_NOTIFIED_KEY, crashTimestamp)
                 .apply()
         }
+    }
+
+    private companion object {
+        const val TAG = "ExambroDX.CrashRecovery"
     }
 }

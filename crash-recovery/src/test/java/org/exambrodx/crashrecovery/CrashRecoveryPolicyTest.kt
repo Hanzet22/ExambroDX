@@ -13,55 +13,63 @@ class CrashRecoveryPolicyTest {
     @Test fun twoConsecutiveCrashesAreDetected() {
         assertEquals(300L, CrashRecoveryPolicy.newestConsecutiveCrash(
             listOf(record(ApplicationExitInfo.REASON_CRASH, 300), record(ApplicationExitInfo.REASON_CRASH, 200)),
-            process, 100, -1
+            process, -1
         ))
     }
 
     @Test fun nativeCrashCounts() {
         assertEquals(300L, CrashRecoveryPolicy.newestConsecutiveCrash(
             listOf(record(ApplicationExitInfo.REASON_CRASH_NATIVE, 300), record(ApplicationExitInfo.REASON_CRASH, 200)),
-            process, 100, -1
+            process, -1
         ))
     }
 
     @Test fun oneCrashIsInsufficient() {
         assertNull(CrashRecoveryPolicy.newestConsecutiveCrash(
-            listOf(record(ApplicationExitInfo.REASON_CRASH, 300)), process, 100, -1
+            listOf(record(ApplicationExitInfo.REASON_CRASH, 300)), process, -1
         ))
     }
 
     @Test fun normalExitBreaksSequence() {
         assertNull(CrashRecoveryPolicy.newestConsecutiveCrash(
-            listOf(record(ApplicationExitInfo.REASON_CRASH, 300), record(ApplicationExitInfo.REASON_EXIT_SELF, 200), record(ApplicationExitInfo.REASON_CRASH, 100)),
-            process, 0, -1
+            listOf(
+                record(ApplicationExitInfo.REASON_CRASH, 300),
+                record(ApplicationExitInfo.REASON_EXIT_SELF, 200),
+                record(ApplicationExitInfo.REASON_CRASH, 100)
+            ), process, -1
         ))
     }
 
     @Test fun otherProcessIsIgnored() {
         assertNull(CrashRecoveryPolicy.newestConsecutiveCrash(
-            listOf(record(ApplicationExitInfo.REASON_CRASH, 300, "$process:worker"), record(ApplicationExitInfo.REASON_CRASH, 200)),
-            process, 100, -1
+            listOf(
+                record(ApplicationExitInfo.REASON_CRASH, 300, "$process:worker"),
+                record(ApplicationExitInfo.REASON_CRASH, 200)
+            ), process, -1
         ))
     }
 
-    @Test fun oldHistoryIsIgnored() {
-        assertNull(CrashRecoveryPolicy.newestConsecutiveCrash(
-            listOf(record(ApplicationExitInfo.REASON_CRASH, 90), record(ApplicationExitInfo.REASON_CRASH, 80)),
-            process, 100, -1
-        ))
-    }
-
-    @Test fun notifiedCrashIsNotRepeated() {
+    @Test fun crashesBeforeLastNotificationAreIgnored() {
         assertNull(CrashRecoveryPolicy.newestConsecutiveCrash(
             listOf(record(ApplicationExitInfo.REASON_CRASH, 300), record(ApplicationExitInfo.REASON_CRASH, 200)),
-            process, 100, 300
+            process, 200
+        ))
+    }
+
+    @Test fun twoNewCrashesAfterNotificationTriggerRecovery() {
+        assertEquals(500L, CrashRecoveryPolicy.newestConsecutiveCrash(
+            listOf(
+                record(ApplicationExitInfo.REASON_CRASH, 500),
+                record(ApplicationExitInfo.REASON_CRASH, 400),
+                record(ApplicationExitInfo.REASON_CRASH, 300)
+            ), process, 300
         ))
     }
 
     @Test fun anrDoesNotCountAsCrash() {
         assertNull(CrashRecoveryPolicy.newestConsecutiveCrash(
             listOf(record(ApplicationExitInfo.REASON_ANR, 300), record(ApplicationExitInfo.REASON_CRASH, 200)),
-            process, 100, -1
+            process, -1
         ))
     }
 }

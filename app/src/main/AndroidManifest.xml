@@ -8,11 +8,9 @@
         android:supportsRtl="true"
         android:theme="@style/AppTheme"
         android:usesCleartextTraffic="false">
-        <activity android:name=".MainActivity" android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
+        <meta-data
+            android:name="org.exambrodx.crashrecovery.MAIN_ACTIVITY"
+            android:value="org.exambrodx.MainActivity" />
+        <activity android:name=".MainActivity" android:exported="false" />
     </application>
 </manifest>
