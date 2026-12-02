@@ -574,6 +574,7 @@ class MainActivity : ComponentActivity() {
     private fun isReadableExternalContentUri(uri: Uri): Boolean {
         if (!uri.scheme.equals("content", ignoreCase = true)) return false
         val authority = uri.authority ?: return false
+        if (!authority.matches(Regex("[A-Za-z0-9._-]{1,255}"))) return false
         if (authority == packageName || authority.startsWith("$packageName.")) return false
         val providerUid = packageManager.resolveContentProvider(authority, 0)?.applicationInfo?.uid
         if (providerUid == Process.myUid()) return false
