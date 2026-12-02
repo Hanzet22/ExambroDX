@@ -12,6 +12,18 @@ class ExamUrlPolicyTest {
         assertNotNull(ExamUrlPolicy.parseInitialUrl("https://exam.example/login"))
     }
 
+    @Test fun preservesQueryAndFragmentWhileNormalizingDotSegments() {
+        val parsed = ExamUrlPolicy.parseInitialUrl(
+            "https://EXAM.example:443/a/../paper?attempt=7#section"
+        )
+        assertNotNull(parsed)
+        assertEquals("exam.example", parsed?.second?.host)
+        assertEquals(443, parsed?.second?.port)
+        assertEquals("/paper", parsed?.first?.rawPath)
+        assertEquals("attempt=7", parsed?.first?.rawQuery)
+        assertEquals("section", parsed?.first?.rawFragment)
+    }
+
     @Test fun rejectsCleartextAndScriptSchemes() {
         assertNull(ExamUrlPolicy.parseInitialUrl("http://exam.example"))
         assertNull(ExamUrlPolicy.parseInitialUrl("javascript:alert(1)"))
