@@ -124,3 +124,11 @@ HTML fullscreen requests are handled through `onShowCustomView` and `onHideCusto
 - ZXing Core is Apache-2.0 licensed; the full license is included under `third_party/licenses/`.
 
 The QR feature decodes a user-selected image locally. It does not request camera permission, start a network service, or upload the image. Decoded content is treated as untrusted input: only HTTPS URLs on the supported default port are accepted, the native Rust policy is cross-checked when available, and the user must review the resulting address and press **Open**.
+
+
+## 12. Managed Lock Task API
+
+- Android `DevicePolicyManager.isLockTaskPermitted(String)`: https://developer.android.com/reference/android/app/admin/DevicePolicyManager#isLockTaskPermitted(java.lang.String)
+- Android Enterprise Lock Task Mode guide: https://developer.android.com/work/dpc/dedicated-devices/lock-task-mode
+
+Allowlist checks belong to `DevicePolicyManager`; `ActivityManager.lockTaskModeState` reports the current state. ExambroDX uses these separate APIs to distinguish managed Lock Task Mode from user-controlled screen pinning.

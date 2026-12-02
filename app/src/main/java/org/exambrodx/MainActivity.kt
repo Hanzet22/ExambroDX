@@ -2,6 +2,7 @@ package org.exambrodx
 
 import android.app.ActivityManager
 import android.app.AlertDialog
+import android.app.admin.DevicePolicyManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -733,7 +734,8 @@ class MainActivity : ComponentActivity() {
             return
         }
 
-        val managedModeAvailable = manager.isLockTaskPermitted(packageName)
+        val managedModeAvailable = getSystemService(DevicePolicyManager::class.java)
+            .isLockTaskPermitted(packageName)
         val title = if (managedModeAvailable) "Start managed focus mode?" else "Start screen pinning?"
         val explanation = if (managedModeAvailable) {
             "This device's administrator has allowlisted ExambroDX for managed Lock Task Mode. Android will apply the administrator-configured restrictions."
