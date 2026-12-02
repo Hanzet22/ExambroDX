@@ -16,7 +16,7 @@ class CrashRecoveryActivity : Activity() {
             ?: CrashRecoveryContract.resolveMainActivity(this)
 
         val dialog = AlertDialog.Builder(this)
-            .setTitle("ExambroDX has stopped unexpectedly")
+            .setTitle("Unexpectedly Crash Happened")
             .setMessage(
                 "ExambroDX detected two consecutive application crashes. " +
                     "You can review the diagnostic logs after continuing."
