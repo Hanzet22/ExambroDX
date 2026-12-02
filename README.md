@@ -107,6 +107,7 @@ GitHub Actions runs the same unit-test, lint, and debug-APK tasks on pushes to `
 - [Android CI](docs/CI.md)
 - [Contributing](CONTRIBUTING.md)
 - [Security policy](SECURITY.md)
+- [TLS and certificate-validation limitations](docs/TLS_AND_CERTIFICATE_LIMITATIONS.md)
 - [Third-party notices](THIRD_PARTY_NOTICES.md)
 
 ## License

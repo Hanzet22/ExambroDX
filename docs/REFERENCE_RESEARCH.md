@@ -181,3 +181,13 @@ The app explicitly disables `allowFileAccess`, `allowContentAccess`, `allowFileA
 The public API documentation does not establish that the `allowContentAccess` navigation setting necessarily blocks the separate file-upload callback path in every System WebView provider version. Do not assume either compatibility or failure from the API description alone. Keep broad content access disabled by default; physically validate HTML file upload on supported Android 12+ WebView providers using the current app picker and URI-grant checks. If a real exam site fails, investigate a narrower, temporary, provider-tested design rather than globally enabling arbitrary `content://` page/resource loading.
 
 Chromium's current WebView security guidance also warns against treating individual navigation/request callbacks as a complete security boundary. This reinforces the documented limitation that ExambroDX URL checks are defense in depth and the exam provider must enforce origin and session integrity.
+
+
+## 9. Android WebView certificate-validation research (2026-12-02)
+
+- Lee, Hur & Kwon, *Deep Dive into In-app Browsers: Uncovering Hidden Pitfalls in Certificate Validation*, ACM CCS 2025: https://doi.org/10.1145/3719027.3765215
+- ACM Digital Library record: https://dl.acm.org/doi/10.1145/3719027.3765215
+
+The study tested 115 certificate chains, including 87 non-compliant cases, against 20 popular Android/iOS apps and desktop/mobile browsers. The tested Android WebView apps accepted 67/87 (77.0%) non-compliant cases and all 17 tested non-compliant intermediate-CA chain-validation cases. The authors identify reliance on Android's system-level certificate validation path and report a cached intermediate-certificate issue disclosed to Google.
+
+Design consequence: ExambroDX correctly cancels errors that reach `onReceivedSslError()`, but must not claim that this callback guarantees complete X.509 path validation. Keep the Android System WebView current, document the platform dependency, and validate on physical devices. Do not add certificate pinning without a separately reviewed rotation and recovery design.

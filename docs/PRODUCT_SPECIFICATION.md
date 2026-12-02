@@ -84,6 +84,7 @@ Implemented in the current development branch: native browser shell, URL input a
 - Block cleartext HTTP by default; any exception must be explicit and narrowly scoped.
 - Validate URL schemes and host changes.
 - Handle file uploads and downloads through explicit user-facing Android flows.
+- Cancel TLS errors reported by Android WebView, but do not claim independent complete X.509 certificate-chain validation; document and validate the platform dependency.
 - Request no permission until a feature needs it.
 - No location permission, contacts access, SMS access, call-log access, or unrelated device identifiers.
 - Do not describe screenshot blocking or kiosk mode as undefeatable anti-cheat.

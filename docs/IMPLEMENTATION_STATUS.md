@@ -15,7 +15,7 @@ This document tracks the working branch without treating CI completion as produc
 - Optional, locally persisted Android `FLAG_SECURE` screen-capture protection with explicit confirmation and documented limitations.
 - System light/dark resource themes with matching status/navigation icon contrast.
 - Edge-to-edge system-bar, display-cutout, and IME inset handling; orientation/window-size changes preserve the active WebView instance, and Activity recreation restores the current HTTPS URL by default only when it has no query or fragment; opt-in WebView page-state restoration is capped at 256 KiB when the provider supports it.
-- TLS errors cancelled and Safe Browsing warnings returned to safety.
+- TLS errors surfaced by WebView are cancelled and Safe Browsing warnings returned to safety; this does not provide independent X.509 chain validation (see `TLS_AND_CERTIFICATE_LIMITATIONS.md`).
 - WebView file selection through Android's system document picker and Activity Result API; only read-only single/multiple modes are supported, and returned content URIs require an app read grant.
 - Camera, microphone, and geolocation permission requests denied by default.
 - Download callbacks blocked with a user-visible explanation until redirect-safe handling exists.
@@ -25,7 +25,7 @@ This document tracks the working branch without treating CI completion as produc
 
 ## Remaining before a first usable release
 
-1. Validate the JNI shared library, WebView navigation behavior, file-upload callback with `allowContentAccess=false`, and APK on a physical Android 12+ arm64 device.
+1. Validate the JNI shared library, WebView navigation behavior, TLS certificate-error behavior, file-upload callback with `allowContentAccess=false`, and APK on a physical Android 12+ arm64 device.
 2. Finish native accessibility review with TalkBack, Switch Access, large text, keyboard navigation, and landscape use.
 3. Implement redirect-aware downloads before enabling any download path; downloads remain deliberately disabled.
 4. Keep camera, microphone, and geolocation denied unless a real exam workflow justifies an explicit origin-bound permission flow.
