@@ -1008,12 +1008,16 @@ class MainActivity : ComponentActivity() {
             outState.putString(STATE_ADDRESS_TEXT, addressBar.text.toString())
 
             if (WebViewFeature.isFeatureSupported(WebViewFeature.SAVE_STATE)) {
-                WebViewCompat.saveState(
-                    webView,
-                    outState,
-                    WEBVIEW_STATE_MAX_BYTES,
-                    true
-                )
+                try {
+                    WebViewCompat.saveState(
+                        webView,
+                        outState,
+                        WEBVIEW_STATE_MAX_BYTES,
+                        true
+                    )
+                } catch (_: RuntimeException) {
+                    // The saved current URL remains available for a policy-checked reload.
+                }
             }
         }
         super.onSaveInstanceState(outState)
