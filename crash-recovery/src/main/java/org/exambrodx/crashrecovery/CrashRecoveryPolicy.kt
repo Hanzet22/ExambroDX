@@ -13,10 +13,15 @@ internal object CrashRecoveryPolicy {
     fun newestConsecutiveCrash(
         records: List<ExitRecord>,
         processName: String,
+        baselineTimestamp: Long,
         lastNotifiedTimestamp: Long
     ): Long? {
         val latestUnhandled = records.asSequence()
-            .filter { it.processName == processName && it.timestamp > lastNotifiedTimestamp }
+            .filter {
+                it.processName == processName &&
+                    it.timestamp > baselineTimestamp &&
+                    it.timestamp > lastNotifiedTimestamp
+            }
             .sortedByDescending { it.timestamp }
             .take(2)
             .toList()

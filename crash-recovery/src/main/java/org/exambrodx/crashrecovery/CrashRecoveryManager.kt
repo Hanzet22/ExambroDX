@@ -8,6 +8,7 @@ import android.util.Log
 internal object CrashRecoveryManager {
     private const val TAG = "ExambroDX.CrashRecovery"
     private const val PREFERENCES = "crash_recovery_state"
+    private const val BASELINE_TIMESTAMP = "baseline_timestamp"
     private const val LAST_NOTIFIED_TIMESTAMP = "last_notified_timestamp"
     private const val HISTORY_LIMIT = 32
 
@@ -25,18 +26,24 @@ internal object CrashRecoveryManager {
             return null
         }
 
+        val preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+        if (!preferences.contains(BASELINE_TIMESTAMP)) {
+            preferences.edit().putLong(BASELINE_TIMESTAMP, System.currentTimeMillis()).apply()
+        }
+        val baseline = preferences.getLong(BASELINE_TIMESTAMP, -1L)
+        val lastNotified = preferences.getLong(LAST_NOTIFIED_TIMESTAMP, -1L)
         val records = exits.map { exit ->
             CrashRecoveryPolicy.ExitRecord(exit.processName, exit.reason, exit.timestamp)
         }
-        val lastNotified = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
-            .getLong(LAST_NOTIFIED_TIMESTAMP, -1L)
         val crashTimestamp = CrashRecoveryPolicy.newestConsecutiveCrash(
             records = records,
             processName = context.packageName,
+            baselineTimestamp = baseline,
             lastNotifiedTimestamp = lastNotified
         )
         Log.i(TAG, "Recovery check: history=" + records.size +
-            ", lastNotified=" + lastNotified + ", recoveryRequired=" + (crashTimestamp != null))
+            ", baseline=" + baseline + ", lastNotified=" + lastNotified +
+            ", recoveryRequired=" + (crashTimestamp != null))
         return crashTimestamp
     }
 
