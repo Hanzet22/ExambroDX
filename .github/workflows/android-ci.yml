@@ -12,7 +12,7 @@ permissions:
 
 concurrency:
   group: android-ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   android:
@@ -36,17 +36,38 @@ jobs:
           packages: platform-tools
 
       - name: Install Android platform and build tools
-        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018"
 
       - name: Set up Gradle 8.13
         uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: '8.13'
 
+      - name: Install Rust toolchain for Android
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Configure Android NDK
+        run: |
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --version 4.1.2 --locked
+
+      - name: Build Rust JNI library for arm64-v8a
+        working-directory: rust-core
+        env:
+          CARGO_NDK_PLATFORM: '31'
+        run: cargo ndk -t arm64-v8a -o ../app/src/main/jniLibs build --release
+
       - name: Show toolchain
         run: |
           java --version
           gradle --version
+          rustc --version
+          cargo ndk --version
           sdkmanager --list_installed
 
       - name: Run unit tests, Android lint and assemble debug APK

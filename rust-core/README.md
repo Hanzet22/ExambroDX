@@ -1,27 +1,31 @@
 # Rust core
 
-This directory will contain the Rust library for platform-independent logic.
+Platform-independent policy library for ExambroDX. This crate currently owns deterministic URL parsing and exact-host navigation decisions; Kotlin remains the active Android runtime implementation until native integration is built and validated.
 
-Initial candidates:
-- URL normalization and validation.
-- Local allowlist / navigation policy.
-- Configuration parsing and validation.
+## URL policy
 
-Target: Android aarch64 (arm64-v8a), exposed through a narrow JNI or C ABI.
+The first module uses the standards-aware Rust `url` parser rather than string splitting or substring matching.
 
-No Rust HTTP server is planned.
+- Parse an initial HTTPS URL and return its canonical URL, normalized ASCII hostname, and effective port.
+- Accept only the HTTPS default port (443).
+- Reject userinfo, whitespace/control ambiguity, backslashes, unsupported schemes, non-default ports, IP literals, and malformed domain labels.
+- Validate hostname-only allowlist entries; reject schemes, paths, ports, wildcards, userinfo, query strings, fragments, and trailing-dot aliases.
+- Match top-level navigation by exact hostname. Allowing `example.com` does not allow `login.example.com`.
 
+Internationalized domain names are canonicalized to ASCII IDNA form by the URL parser. Allowlist values should be stored in that canonical form by the platform adapter.
 
-## First module: URL policy
+## Build and test
 
-The Rust core is the intended owner of deterministic, platform-independent policy logic shared by Android integration tests and native callers.
+From the repository root:
 
-Planned API:
-- Parse an HTTPS URL into a normalized host and effective port.
-- Validate a hostname-only allowlist entry.
-- Decide whether top-level navigation is allowed by exact host match.
-- Reject userinfo, unsupported schemes, non-default ports, and malformed hostnames.
+```sh
+cargo test --manifest-path rust-core/Cargo.toml
+cargo clippy --manifest-path rust-core/Cargo.toml --all-targets -- -D warnings
+cargo fmt --manifest-path rust-core/Cargo.toml -- --check
+```
 
-Use a standards-aware URL parser. Do not implement URL parsing with string splitting or substring matching. Do not accept credentials, answer data, page text, cookies, or file contents as inputs.
+## Android boundary
 
-Target triple: \`aarch64-linux-android\` (\`arm64-v8a\`). JNI integration will follow only after a reproducible NDK build and Kotlin fallback behavior are validated. Kotlin's tested policy remains the active runtime implementation until then.
+Target triple: `aarch64-linux-android` (`arm64-v8a`). The Android adapter exposes only the URL and hostname list through a narrow JNI method. Kotlin remains the fail-closed fallback if the shared library is missing or the JNI call fails. Build the arm64 library from the repository root with `cd rust-core && CARGO_NDK_PLATFORM=31 cargo ndk -t arm64-v8a -o ../app/src/main/jniLibs build --release`. The Android CI cross-compiles this library before assembling the APK; runtime behavior still requires physical-device testing.
+
+The Rust module must not receive credentials, exam answers, cookies, page text, or file contents. No HTTP server or background service is part of this crate.

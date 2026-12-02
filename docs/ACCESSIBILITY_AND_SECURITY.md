@@ -17,10 +17,12 @@ ExambroDX must not claim that an accessible native shell makes every loaded exam
 
 ## 2. Native UI requirements
 
+The current native shell provides system light/dark resource variants, contrast-aware system-bar icons, edge-to-edge inset handling (including the on-screen keyboard and display cutouts), native fullscreen presentation, and WebView page-requested custom fullscreen views. Android Back exits a custom view and the prior system-bar state is restored. Orientation and window-size changes are handled without recreating the active WebView session. Status messages retain their visible text for TalkBack, while the visual progress bar updates without announcing every percentage point. Fullscreen retains transient system-bar recovery; screen pinning is a separate user-confirmed Android feature with an explicit explanation of its limitations.
+
 ### Visual access
 - Use scalable Android text units (`sp`) and honor system font/display scaling.
 - Do not clip, overlap, or hide essential controls at enlarged text sizes.
-- Target WCAG 2.2 AA contrast: at least 4.5:1 for ordinary text and 3:1 for large text.
+- Target WCAG 2.2 AA contrast: at least 4.5:1 for ordinary text and 3:1 for large text. The current primary/muted text palette exceeds 9:1 against its matching light/dark surface colors.
 - Never communicate status or errors through color alone; pair color with text, icon semantics, or shape.
 - Keep essential controls visible in light and dark themes and at narrow viewport widths.
 - Provide descriptive labels for icons and controls; mark decorative graphics as decorative.
@@ -141,3 +143,8 @@ These papers inform design priorities; they do not establish medical claims or p
 ## 9. Release gate
 
 A release candidate must not be called accessibility-tested until the manual test matrix has been executed and results recorded for both the native shell and representative WebView exam pages. A release candidate must not be called kiosk-secure unless it has been tested on a device provisioned for managed Lock Task Mode. No security or accessibility claim may exceed the actual tested scope.
+
+
+## Navigation-policy limitation
+
+The exact-host checks are defense in depth, not a complete network isolation boundary. Android documents that `shouldOverrideUrlLoading` is not called for POST requests, and `shouldInterceptRequest` sees only the initial URL of a redirect chain. Service-worker requests also require separate handling. ExambroDX therefore does not promise to prevent every possible cross-origin request or redirect. The examination provider must enforce authentication, origin checks, session rules, and submission integrity on its own server.

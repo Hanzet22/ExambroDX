@@ -12,6 +12,18 @@ class ExamUrlPolicyTest {
         assertNotNull(ExamUrlPolicy.parseInitialUrl("https://exam.example/login"))
     }
 
+    @Test fun preservesQueryAndFragmentWhileNormalizingDotSegments() {
+        val parsed = ExamUrlPolicy.parseInitialUrl(
+            "https://EXAM.example:443/a/../paper?attempt=7#section"
+        )
+        assertNotNull(parsed)
+        assertEquals("exam.example", parsed?.second?.host)
+        assertEquals(443, parsed?.second?.port)
+        assertEquals("/paper", parsed?.first?.rawPath)
+        assertEquals("attempt=7", parsed?.first?.rawQuery)
+        assertEquals("section", parsed?.first?.rawFragment)
+    }
+
     @Test fun rejectsCleartextAndScriptSchemes() {
         assertNull(ExamUrlPolicy.parseInitialUrl("http://exam.example"))
         assertNull(ExamUrlPolicy.parseInitialUrl("javascript:alert(1)"))
@@ -29,6 +41,36 @@ class ExamUrlPolicyTest {
         assertFalse(ExamUrlPolicy.allowsMainFrameNavigation("https://exam.example.attacker.test/", allowed))
         assertFalse(ExamUrlPolicy.allowsMainFrameNavigation("http://exam.example/", allowed))
         assertFalse(ExamUrlPolicy.allowsMainFrameNavigation("https://attacker.test/", allowed))
+    }
+
+    @Test fun detectsLegacyIdnaSharpSMappingForNativeCrossCheck() {
+        val parsed = ExamUrlPolicy.parseInitialUrl("https://faß.de/")
+        assertNotNull(parsed)
+        assertEquals("fass.de", parsed?.second?.host)
+    }
+
+    @Test fun canonicalizesInternationalizedDomainNames() {
+        assertEquals("xn--bcher-kva.example", ExamUrlPolicy.parseAllowedHost("bücher.example"))
+        assertEquals(
+            "xn--bcher-kva.example",
+            ExamUrlPolicy.parseInitialUrl("https://bücher.example/exam")?.second?.host
+        )
+    }
+
+    @Test fun rejectsBackslashesAndMalformedAuthorities() {
+        assertNull(ExamUrlPolicy.parseInitialUrl("https://exam.example\\\\@attacker.test/"))
+        assertNull(ExamUrlPolicy.parseInitialUrl("https://user@exam.example/"))
+        assertNull(ExamUrlPolicy.parseInitialUrl("https://exam.example:444/"))
+        assertNull(ExamUrlPolicy.parseInitialUrl("https://%65xample.example/"))
+        assertNull(ExamUrlPolicy.parseAllowedHost("exam..example"))
+        assertNull(ExamUrlPolicy.parseAllowedHost("exam.example."))
+        assertNull(ExamUrlPolicy.parseAllowedHost("exam_example.test"))
+        assertNull(ExamUrlPolicy.parseAllowedHost("%65xample.test"))
+        assertNull(ExamUrlPolicy.parseAllowedHost("127.0.0.1"))
+        assertNull(ExamUrlPolicy.parseAllowedHost("2130706433"))
+        assertNull(ExamUrlPolicy.parseAllowedHost("0x7f000001"))
+        assertNull(ExamUrlPolicy.parseAllowedHost("0x"))
+        assertNull(ExamUrlPolicy.parseAllowedHost("example.123"))
     }
 
     @Test fun allowedHostInputMustBeAnExactHostname() {
