@@ -53,6 +53,7 @@ import org.exambrodx.security.NativeExamUrlPolicy
 
 class MainActivity : ComponentActivity() {
     private lateinit var webView: WebView
+    private fun ui(key: String): String = AppLanguage.fromTag(appLanguageValue).text(key)
     private var addressValue by androidx.compose.runtime.mutableStateOf("")
     private var statusValue by androidx.compose.runtime.mutableStateOf("Ready. Enter an HTTPS examination URL.")
     private var progressValue by androidx.compose.runtime.mutableStateOf(0)
@@ -375,34 +376,34 @@ class MainActivity : ComponentActivity() {
 
     private fun promptCreateEdx() {
         val title = EditText(this).apply {
-            hint = "Exam title"
+            hint = ui("native.exam_title")
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
         }
         val description = EditText(this).apply {
-            hint = "Description (optional)"
+            hint = ui("native.description_optional")
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
             minLines = 2
         }
         val instructions = EditText(this).apply {
-            hint = "Exam instructions (optional)"
+            hint = ui("native.instructions_optional")
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
             minLines = 2
         }
         val durationMinutes = EditText(this).apply {
-            hint = "Time limit in minutes (optional, 1–1440)"
+            hint = ui("native.time_limit")
             inputType = InputType.TYPE_CLASS_NUMBER
         }
         val password = EditText(this).apply {
-            hint = "Package password (12+ characters)"
+            hint = ui("native.password_12")
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
         }
         val confirmPassword = EditText(this).apply {
-            hint = "Confirm package password"
+            hint = ui("native.confirm_password")
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
         }
         val questions = mutableListOf<EdxQuestion>()
         val addQuestionButton = Button(this).apply {
-            text = "Add question (required)"
+            text = ui("native.add_question")
             setOnClickListener {
                 promptQuestionEditor { question ->
                     questions.add(question)
@@ -422,10 +423,10 @@ class MainActivity : ComponentActivity() {
             addView(confirmPassword, matchWrap())
         }
         AlertDialog.Builder(this)
-            .setTitle("Create encrypted .edx")
-            .setMessage("Add one or more questions. Single-choice, multiple-choice, true/false, and short-answer types are supported. AES-256-GCM protects the complete package. The password is never saved.")
+            .setTitle(ui("native.create_title"))
+            .setMessage(ui("native.create_help"))
             .setView(ScrollView(this).apply { addView(container) })
-            .setNegativeButton("Cancel") { _, _ ->
+            .setNegativeButton(ui("native.cancel")) { _, _ ->
                 password.text.clear()
                 confirmPassword.text.clear()
             }
@@ -433,20 +434,20 @@ class MainActivity : ComponentActivity() {
                 password.text.clear()
                 confirmPassword.text.clear()
             }
-            .setPositiveButton("Create") { _, _ ->
+            .setPositiveButton(ui("native.create_button")) { _, _ ->
                 val passwordChars = password.text.toString().toCharArray()
                 val confirmationChars = confirmPassword.text.toString().toCharArray()
                 password.text.clear()
                 confirmPassword.text.clear()
                 if (!passwordChars.contentEquals(confirmationChars)) {
-                    statusValue = "Password confirmation does not match."
+                    statusValue = ui("native.password_mismatch")
                     passwordChars.fill('\u0000')
                     confirmationChars.fill('\u0000')
                     return@setPositiveButton
                 }
                 confirmationChars.fill('\u0000')
                 if (passwordChars.size < 12) {
-                    statusValue = "Use a package password with at least 12 characters."
+                    statusValue = ui("native.password_min")
                     passwordChars.fill('\u0000')
                     return@setPositiveButton
                 }
@@ -457,7 +458,7 @@ class MainActivity : ComponentActivity() {
                     durationText.toIntOrNull()?.takeIf { it in 1..1_440 }?.times(60)
                 }
                 if (durationText.isNotBlank() && durationSeconds == null) {
-                    statusValue = "Time limit must be a whole number from 1 to 1,440 minutes."
+                    statusValue = ui("native.duration_error")
                     passwordChars.fill('\u0000')
                     return@setPositiveButton
                 }
@@ -470,11 +471,11 @@ class MainActivity : ComponentActivity() {
                 )
                 val validation = runCatching { exam.validate(allowDraft = false) }
                 if (validation.isFailure) {
-                    statusValue = validation.exceptionOrNull()?.message ?: "Add a valid question before creating the package."
+                    statusValue = validation.exceptionOrNull()?.message ?: ui("native.question_needed")
                     passwordChars.fill('\u0000')
                     return@setPositiveButton
                 }
-                statusValue = "Building encrypted .edx package…"
+                statusValue = ui("native.building")
                 Thread {
                     val result = runCatching { EdxPackageCodec.create(exam, passwordChars) }
                     passwordChars.fill('\u0000')
@@ -497,10 +498,10 @@ class MainActivity : ComponentActivity() {
 
     private fun promptQuestionEditor(onSave: (EdxQuestion) -> Unit) {
         val types = arrayOf(
-            "Single choice",
-            "Multiple choice",
-            "True / False",
-            "Short answer"
+            ui("native.single"),
+            ui("native.multiple"),
+            ui("native.true_false"),
+            ui("native.short")
         )
         val questionTypes = arrayOf(
             EdxQuestionType.SINGLE_CHOICE,
@@ -509,34 +510,34 @@ class MainActivity : ComponentActivity() {
             EdxQuestionType.SHORT_ANSWER
         )
         AlertDialog.Builder(this)
-            .setTitle("Choose question type")
+            .setTitle(ui("native.choose_type"))
             .setItems(types) { _, selected ->
                 showQuestionEditor(questionTypes[selected], onSave)
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(ui("native.cancel"), null)
             .show()
     }
 
     private fun showQuestionEditor(type: EdxQuestionType, onSave: (EdxQuestion) -> Unit) {
         val prompt = EditText(this).apply {
-            hint = "Question prompt"
+            hint = ui("native.prompt")
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or
                 InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
             minLines = 2
         }
         val options = EditText(this).apply {
-            hint = "One option per line (2–10)"
+            hint = ui("native.options")
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
             minLines = 4
             setText("Option A\nOption B")
         }
         val points = EditText(this).apply {
-            hint = "Points (1–100)"
+            hint = ui("native.points")
             inputType = InputType.TYPE_CLASS_NUMBER
             setText("1")
         }
         val required = CheckBox(this).apply {
-            text = "Required question"
+            text = ui("native.required")
             isChecked = true
         }
         val container = LinearLayout(this).apply {
@@ -550,16 +551,16 @@ class MainActivity : ComponentActivity() {
             addView(required, matchWrap())
         }
         val title = when (type) {
-            EdxQuestionType.SINGLE_CHOICE -> "Add single-choice question"
-            EdxQuestionType.MULTIPLE_CHOICE -> "Add multiple-choice question"
-            EdxQuestionType.TRUE_FALSE -> "Add true / false question"
-            EdxQuestionType.SHORT_ANSWER -> "Add short-answer question"
+            EdxQuestionType.SINGLE_CHOICE -> ui("native.add_single")
+            EdxQuestionType.MULTIPLE_CHOICE -> ui("native.add_multiple")
+            EdxQuestionType.TRUE_FALSE -> ui("native.add_true_false")
+            EdxQuestionType.SHORT_ANSWER -> ui("native.add_short")
         }
         AlertDialog.Builder(this)
             .setTitle(title)
             .setView(ScrollView(this).apply { addView(container) })
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton("Add") { _, _ ->
+            .setNegativeButton(ui("native.cancel"), null)
+            .setPositiveButton(ui("native.add")) { _, _ ->
                 val optionTexts = when (type) {
                     EdxQuestionType.SHORT_ANSWER -> emptyList()
                     EdxQuestionType.TRUE_FALSE -> listOf("True", "False")
@@ -573,15 +574,15 @@ class MainActivity : ComponentActivity() {
                 }
                 if (prompt.text.isNullOrBlank() || !validOptionCount) {
                     statusValue = if (type == EdxQuestionType.SHORT_ANSWER) {
-                        "A short-answer question needs a prompt."
+                        ui("native.short_error")
                     } else {
-                        "A choice question needs a prompt and 2–10 non-empty options."
+                        ui("native.choice_error")
                     }
                     return@setPositiveButton
                 }
                 val pointValue = points.text.toString().toIntOrNull()?.takeIf { it in 1..100 }
                 if (pointValue == null) {
-                    statusValue = "Question points must be a whole number from 1 to 100."
+                    statusValue = ui("native.points_error")
                     return@setPositiveButton
                 }
                 onSave(
@@ -608,12 +609,12 @@ class MainActivity : ComponentActivity() {
     private fun startImportedExam() {
         val exam = importedExam
         if (exam == null) {
-            statusValue = "Import or create an .edx package first."
+            statusValue = ui("native.import_first")
             return
         }
         val validation = runCatching { exam.validate(allowDraft = false) }
         if (validation.isFailure) {
-            statusValue = validation.exceptionOrNull()?.message ?: "This package has no startable questions."
+            statusValue = validation.exceptionOrNull()?.message ?: ui("native.no_questions")
             return
         }
         startActivity(
@@ -630,12 +631,12 @@ class MainActivity : ComponentActivity() {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
         }
         AlertDialog.Builder(this)
-            .setTitle("Unlock .edx package")
-            .setMessage("The password is used locally to authenticate and decrypt this package. It is not saved.")
+            .setTitle(ui("native.unlock"))
+            .setMessage(ui("native.unlock_help"))
             .setView(password)
-            .setNegativeButton("Cancel") { _, _ -> password.text.clear() }
+            .setNegativeButton(ui("native.cancel")) { _, _ -> password.text.clear() }
             .setOnCancelListener { password.text.clear() }
-            .setPositiveButton("Unlock") { _, _ ->
+            .setPositiveButton(ui("native.unlock_action")) { _, _ ->
                 val passwordChars = password.text.toString().toCharArray()
                 password.text.clear()
                 statusValue = "Authenticating and validating .edx package…"
@@ -684,13 +685,12 @@ class MainActivity : ComponentActivity() {
 
     private fun confirmClearWebsiteData() {
         AlertDialog.Builder(this)
-            .setTitle("Clear website data?")
+            .setTitle(ui("native.clear_title"))
             .setMessage(
-                "This removes WebView cookies, cached files, form data, site storage, and session history. " +
-                    "You may be signed out of exam websites. Your locally saved allowed-host list will remain."
+                ui("native.clear_help")
             )
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton("Clear data") { _, _ -> clearWebsiteData() }
+            .setNegativeButton(ui("native.cancel"), null)
+            .setPositiveButton(ui("native.clear")) { _, _ -> clearWebsiteData() }
             .show()
     }
 
@@ -761,15 +761,15 @@ class MainActivity : ComponentActivity() {
             inputType = InputType.TYPE_CLASS_TEXT or
                 InputType.TYPE_TEXT_FLAG_MULTI_LINE or
                 InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-            hint = "login.example.com\nexam-cdn.example.com"
+            hint = ui("native.host_hint")
             setText(saved.sorted().joinToString("\n"))
-            contentDescription = "Exact HTTPS hostnames, one per line"
+            contentDescription = ui("native.host_desc")
         }
         AlertDialog.Builder(this)
-            .setTitle("Allowed HTTPS hosts")
-            .setMessage("Add exact hostnames only, one per line. Wildcards, URL paths, ports, and HTTP are not accepted. Only add hosts you trust for this exam.")
+            .setTitle(ui("native.allowed"))
+            .setMessage(ui("native.allowed_help"))
             .setView(editor)
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(ui("native.cancel"), null)
             .setPositiveButton("Save") { _, _ ->
                 val parsedHosts = editor.text.toString()
                     .lineSequence()
