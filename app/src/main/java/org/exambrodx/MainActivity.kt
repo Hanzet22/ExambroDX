@@ -32,6 +32,9 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import java.io.ByteArrayOutputStream
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import org.exambrodx.security.EdxPackageCodec
 import org.exambrodx.security.EdxExamDocument
 import org.exambrodx.security.EdxOption
@@ -208,6 +211,7 @@ class MainActivity : ComponentActivity() {
                 },
                 importedFileName = importedFileNameValue,
                 onImportFile = { importExamDocument.launch(arrayOf("*/*")) },
+                onScanQr = { scanExamQr() },
                 onCreateEdx = { promptCreateEdx() },
                 importedExamTitle = importedExamTitleValue,
                 importedQuestionCount = importedExam?.questions?.size ?: 0,
@@ -705,17 +709,50 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun scanExamQr() {
+        val options = GmsBarcodeScannerOptions.Builder()
+            .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+            .enableAutoZoom()
+            .build()
+        statusValue = if (appLanguageValue == "id") "Membuka pemindai QR..." else "Opening QR scanner..."
+        GmsBarcodeScanning.getClient(this, options)
+            .startScan()
+            .addOnSuccessListener { barcode ->
+                val scannedValue = barcode.rawValue?.trim()
+                if (scannedValue.isNullOrEmpty()) {
+                    statusValue = if (appLanguageValue == "id") {
+                        "Kode QR tidak berisi teks yang dapat dibaca."
+                    } else {
+                        "The QR code did not contain readable text."
+                    }
+                } else {
+                    addressValue = scannedValue
+                    openAddress(scannedValue)
+                }
+            }
+            .addOnCanceledListener {
+                statusValue = if (appLanguageValue == "id") "Pemindaian QR dibatalkan." else "QR scan cancelled."
+            }
+            .addOnFailureListener {
+                statusValue = if (appLanguageValue == "id") {
+                    "Pemindai QR tidak tersedia. Periksa Google Play services atau masukkan tautan HTTPS secara manual."
+                } else {
+                    "QR scanner unavailable. Check Google Play services or enter the HTTPS link manually."
+                }
+            }
+    }
+
     private fun openAddress(rawAddress: String) {
         val parsed = ExamUrlPolicy.parseInitialUrl(rawAddress)
         if (parsed == null) {
-            statusValue = "Invalid address. Use a valid HTTPS URL on the default port."
+            statusValue = if (appLanguageValue == "id") "Alamat tidak valid. Gunakan URL HTTPS pada port standar." else "Invalid address. Use a valid HTTPS URL on the default port."
             return
         }
         examOrigin = parsed.second
         val saved = getSharedPreferences(PREFERENCES, MODE_PRIVATE)
             .getStringSet(ALLOWED_HOSTS_KEY, emptySet()).orEmpty()
         allowedHosts = saved.toSet() + parsed.second.host
-        statusValue = "Opening " + parsed.second.host
+        statusValue = if (appLanguageValue == "id") "Membuka " + parsed.second.host else "Opening " + parsed.second.host
         progressValue = 0
         isLoadingValue = true
         webView.loadUrl(parsed.first.toString())

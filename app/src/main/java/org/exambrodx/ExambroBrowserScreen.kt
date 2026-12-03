@@ -70,6 +70,7 @@ internal fun ExambroBrowserScreen(
     importedExamTitle: String,
     importedQuestionCount: Int,
     onImportFile: () -> Unit,
+    onScanQr: () -> Unit,
     onCreateEdx: () -> Unit,
     onStartExam: () -> Unit,
     onCreateShortcut: () -> Unit,
@@ -115,7 +116,7 @@ internal fun ExambroBrowserScreen(
                 when (selectedTab) {
                     ExamTab.Home -> HomePage(
                         address, onAddressChange, status, progress, canGoBack, canGoForward, isLoading, webView,
-                        onOpen, onBack, onForward, onReload, onStop, onImportFile,
+                        onOpen, onBack, onForward, onReload, onStop, onImportFile, onScanQr,
                         onShowRequirements = { onTabSelected(ExamTab.Requirements) }, language = language
                     )
                     ExamTab.Setting -> SettingsPage(
@@ -150,6 +151,7 @@ private fun HomePage(
     onReload: () -> Unit,
     onStop: () -> Unit,
     onImportFile: () -> Unit,
+    onScanQr: () -> Unit,
     onShowRequirements: () -> Unit,
     language: String
 ) {
@@ -204,13 +206,16 @@ private fun HomePage(
             label = { Text(if (isId) "Tautan ujian HTTPS" else "HTTPS exam link") },
             placeholder = { Text("https://exam.example") }
         )
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Button(onClick = onImportFile, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
-                Text("Input File")
+                Text(if (isId) "Berkas" else "Input File", maxLines = 1)
             }
             Button(onClick = onOpen, enabled = linkDraft.startsWith("https://", ignoreCase = true),
                 modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
-                Text("Input Link")
+                Text(if (isId) "Tautan" else "Input Link", maxLines = 1)
+            }
+            Button(onClick = onScanQr, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
+                Text(if (isId) "Pindai QR" else "Scan QR", maxLines = 1)
             }
         }
         Button(onClick = { onAddressChange(linkDraft); onShowRequirements() },

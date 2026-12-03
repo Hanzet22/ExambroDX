@@ -5,7 +5,7 @@ The application is a focused exam browser, not a promotional landing page. Keep 
 
 ## Primary navigation
 The native bottom navigation contains five destinations:
-1. **Home** — HTTPS address entry, browser viewport, loading state, and Back/Forward/Reload.
+1. **Home** — HTTPS address entry, QR scanning, browser viewport, loading state, and Back/Forward/Reload.
 2. **Setting** — exact-host allowlist and website-data cleanup. The Flutter diagnostics entry point is shown only in the optional tools flavor.
 3. **UA** — restore the Android System WebView default User-Agent or apply a user-supplied custom User-Agent string.
 4. **Cr/Ip (Create / Import)** — choose an examination file through Android's system document picker, or save the current valid HTTPS address as a local shortcut.
@@ -43,6 +43,7 @@ The bottom bar remains visible across destinations. The WebView is hosted only o
 5. Session cleanup: confirm destructive website-data removal and explain that the local host list remains.
 6. File import: use Android's document picker; do not request broad storage permissions.
 7. User-Agent: default is the system WebView value; custom values apply to subsequent requests and may require a reload.
+8. QR scanning: use the Google Code Scanner API through Google Play services. The app does not request camera permission; the scanner processes images on-device and returns decoded barcode data. If Google Play services or its scanner module is unavailable, show an actionable message and retain manual HTTPS entry as the fallback.
 
 ## Theme behavior
 The native theme selector exposes eight independent profiles: IPS Black, AMOLED Black, Super AMOLED Black, Light, High Contrast, Black Normal, Dynamic Color System, and Follow App Default. Their color schemes are defined in `AppearanceTheme.kt` and the selection is persisted locally. Dynamic Color falls back to the app's stable light/dark palettes when unavailable.
@@ -65,6 +66,7 @@ These are app visual profiles, not claims about the physical display panel. Lang
 - Tab switching: WebView retains its current URL and history.
 - UA: default restoration and custom value application are tested against representative exam pages.
 - Import: cancellation, persistable URI grants, display name, and unsupported file handling are tested.
+- QR: valid HTTPS payloads open through the existing URL policy; non-HTTPS/invalid payloads are rejected; cancellation and unavailable Google Play services leave manual entry available.
 
 ## Native .edx create / import
 
