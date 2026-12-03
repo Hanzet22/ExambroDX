@@ -48,7 +48,8 @@ internal enum class ExamTab(val title: String, val glyph: String) {
     Setting("Setting", "⚙"),
     UA("UA", "UA"),
     CreateImport("Cr/Ip", "⇧"),
-    About("About", "ⓘ")
+    About("About", "ⓘ"),
+    Requirements("Requirements", "✓")
 }
 
 @Composable
@@ -82,7 +83,9 @@ internal fun ExambroBrowserScreen(
     showFlutterTools: Boolean,
     onOpenFlutterTools: () -> Unit,
     appearanceProfile: AppearanceProfile,
-    onAppearanceProfileChange: (AppearanceProfile) -> Unit
+    onAppearanceProfileChange: (AppearanceProfile) -> Unit,
+    language: String,
+    onLanguageChange: (String) -> Unit
 ) {
     ExambroDxTheme(profile = appearanceProfile) {
         Scaffold(
@@ -90,7 +93,7 @@ internal fun ExambroBrowserScreen(
             contentWindowInsets = WindowInsets.safeDrawing,
             bottomBar = {
                 NavigationBar {
-                    ExamTab.entries.forEach { tab ->
+                    ExamTab.entries.filter { it != ExamTab.Requirements }.forEach { tab ->
                         NavigationBarItem(
                             selected = selectedTab == tab,
                             onClick = { onTabSelected(tab) },
@@ -116,9 +119,10 @@ internal fun ExambroBrowserScreen(
                     )
                     ExamTab.Setting -> SettingsPage(
                         status, onAllowedHosts, onClearWebsiteData, showFlutterTools, onOpenFlutterTools,
-                        appearanceProfile, onAppearanceProfileChange
+                        appearanceProfile, onAppearanceProfileChange, language, onLanguageChange
                     )
-                    ExamTab.UA -> UserAgentPage(userAgent, onUserAgentApply)
+                    ExamTab.UA -> UserAgentPage(userAgent, onUserAgentApply, language)
+                    ExamTab.Requirements -> RequirementsPage(language)
                     ExamTab.CreateImport -> CreateImportPage(
                         importedFileName, importedExamTitle, importedQuestionCount, address, onImportFile, onCreateEdx, onStartExam, onCreateShortcut
                     )
@@ -218,14 +222,28 @@ private fun SettingsPage(
     showFlutterTools: Boolean,
     onOpenFlutterTools: () -> Unit,
     appearanceProfile: AppearanceProfile,
-    onAppearanceProfileChange: (AppearanceProfile) -> Unit
+    onAppearanceProfileChange: (AppearanceProfile) -> Unit,
+    language: String,
+    onLanguageChange: (String) -> Unit
 ) {
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Text("Settings", style = MaterialTheme.typography.headlineMedium)
-        Text("Local application controls. No ExambroDX account or cloud sync is used.")
+        Text(if (language == "id") "Pengaturan" else "Settings", style = MaterialTheme.typography.headlineMedium)
+        Text(if (language == "id") "Kontrol aplikasi lokal. Tidak ada akun ExambroDX atau sinkronisasi cloud." else "Local application controls. No ExambroDX account or cloud sync is used.")
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(if (language == "id") "Bahasa" else "Language", style = MaterialTheme.typography.titleMedium)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = language == "en", onClick = { onLanguageChange("en") })
+                    Text("English")
+                    Spacer(Modifier.weight(1f))
+                    RadioButton(selected = language == "id", onClick = { onLanguageChange("id") })
+                    Text("Bahasa Indonesia")
+                }
+            }
+        }
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Appearance", style = MaterialTheme.typography.titleMedium)
