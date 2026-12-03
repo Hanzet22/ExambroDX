@@ -13,18 +13,21 @@ App locale tags and translation-provider language codes are different systems. D
 
 ## Dictionary and terminology authorities
 
-1. **Bahasa Melayu (Malaysia):** Dewan Bahasa dan Pustaka (DBP), *Kamus Dewan Perdana*, Kamus DBP, and PRPM for definitions, spelling, and terminology.
-   - https://kamus.dbp.gov.my/kandungan/pengenalan
-   - https://prpm.dbp.gov.my/
-2. **Bahasa Indonesia:** *Kamus Besar Bahasa Indonesia* (KBBI Daring), Badan Pengembangan dan Pembinaan Bahasa.
-   - https://kbbi.kemdikbud.go.id/
-3. **English:** Cambridge Dictionary and Oxford English dictionaries for lexical meaning and usage; official Android/Google documentation for Android-specific technical terms.
-   - https://dictionary.cambridge.org/
-   - https://www.oed.com/
-   - https://www.oxfordlearnersdictionaries.com/
+1. **Bahasa Melayu (Malaysia):** Dewan Bahasa dan Pustaka (DBP), *Kamus Dewan Perdana* melalui Portal Kamus DBP serta Pusat Rujukan Persuratan Melayu (PRPM).
+   - Portal rasmi Kamus DBP: https://kamus.dbp.gov.my/
+   - Pengenalan dan status Kamus Dewan Perdana: https://kamus.dbp.gov.my/kandungan/pengenalan
+   - PRPM rasmi DBP: https://prpm.dbp.gov.my/
+   - Contoh istilah UI: PRPM "antara muka" dan "laman web".
+2. **Bahasa Indonesia:** *Kamus Besar Bahasa Indonesia* (KBBI VI Daring), laman resmi Badan Pengembangan dan Pembinaan Bahasa, Kementerian Pendidikan Dasar dan Menengah.
+   - https://kbbi.kemendikdasmen.go.id/
+   - Tentang KBBI: https://kbbi.kemendikdasmen.go.id/Beranda/TentangKami
+   - Contoh entri resmi: https://kbbi.kemendikdasmen.go.id/entri/paket dan https://kbbi.kemendikdasmen.go.id/entri/berkas
+3. **English:** Merriam-Webster for US English; Oxford and Cambridge dictionaries for UK English and cross-checking usage; official Android/Google documentation for Android-specific technical terms.
+   - US English: https://www.merriam-webster.com/
+   - UK English: https://www.oxfordlearnersdictionaries.com/ and https://dictionary.cambridge.org/
 4. **Regional English:** maintain separate US and UK style checks. Do not mix regional spelling or vocabulary in one locale.
 
-DBP's official Kamus DBP portal describes *Kamus Dewan Perdana* as a comprehensive contemporary Malay reference. KBBI is the Indonesian lexical authority for Indonesian wording. Machine translation is a draft, not a dictionary authority.
+DBP's official Portal Kamus DBP describes *Kamus Dewan Perdana* as a comprehensive Malay reference with more than 120,000 entries and subentries. KBBI VI Daring identifies itself as the official KBBI search site maintained by Badan Pengembangan dan Pembinaan Bahasa. PRPM entries are used to validate context-specific Malay UI terminology (for example, "antara muka" and "laman web"). Machine translation is a draft, not a dictionary authority.
 
 ## Localization rules
 
@@ -69,7 +72,7 @@ The connected DeepL account supports text translation, but glossary management a
 
 ## Evidence and review notes
 
-- Microsoft localization style guides identify DBP/Kamus Dewan and KBBI as normative references for Malay and Indonesian localization, and recommend clear, concise, context-aware UI language rather than literal translation.
+- Official lexical references: KBBI VI Daring (Badan Bahasa) and DBP's Kamus Dewan Perdana / PRPM. English regional review uses Merriam-Webster for US English and Oxford/Cambridge for UK English. Dictionary evidence should be checked per term and meaning; an entry's existence alone does not establish the best UI label.
 - Research on machine-translated Android UI and multilingual app usability indicates that translation quality and terminology choices can affect user experience. Automated output should be treated as a draft and validated with target users.
 - A Malay adaptation/validation study of the mHealth App Usability Questionnaire used independent forward translation, harmonization, expert review, target-user face validation, and reliability testing. Its healthcare instrument is not directly transferable to an exam browser, but the review process is a useful model.
 
