@@ -2,7 +2,18 @@
 
 **Date:** 2026-12-01  
 **Target:** `feature/ux-ui`  
-**Status:** Jetpack Compose browser shell and Flutter Add-to-App diagnostics surface are implemented on `feature/ux-ui`. The raw MethodChannel has been replaced in source with a versioned Pigeon platform-channel contract. Pigeon generation, Android compilation, broader lifecycle testing, and physical-device validation remain unverified.
+**Status:** Jetpack Compose browser shell and Flutter Add-to-App diagnostics source are present. Eight appearance profiles are implemented and persisted. A Rust HTTPS/allowlist core and C ABI are implemented; a C++ JNI bridge routes Android navigation policy through Rust with Kotlin fallback. Native NDK/CMake packaging and the full Android/Flutter build remain CI-gated. EN/ID localization, CVD support controls, full five-tab redesign, and physical-device accessibility checks remain pending.
+
+## 0. Implementation update — 2026-12-03
+
+- Added `AppearanceTheme.kt`: IPS Black, AMOLED Black, Super AMOLED Black, Light, High Contrast, Black Normal, Dynamic Color System, and Follow App Default.
+- Added the appearance selector to Setting and persisted the selected profile in local preferences.
+- Added JVM tests for the eight-profile catalog and preference enum round-trip.
+- Added `rust-core` with HTTPS parsing, exact-host allowlist validation, a C ABI, and Rust unit tests.
+- Added `NativeExamUrlPolicy` plus the C++ JNI bridge. Kotlin falls back to `ExamUrlPolicy` if native libraries fail to load or the bridge call fails.
+- Added Android NDK 27.2.12479018, CMake 3.22.1, cargo-ndk, and Rust cross-build wiring to Gradle/CI.
+- Rust formatting, Clippy, and host tests passed in CI. The first Android attempt failed because cargo-ndk was launched from the repository root instead of the crate directory; the Gradle task now runs from `rust-core/`. Latest native verification run is being checked; do not treat the native path as device-verified yet.
+- PR #2 remains open against `main`. The branch is divergent from `main`; no merge or automatic rebase has been performed.
 
 ## 1. Repository baseline verified
 
@@ -113,11 +124,11 @@ Automated accessibility checks are a useful gate, not a substitute for manual as
 
 Keep the current Android CI green and add stages only when the corresponding toolchain exists in the repository.
 
-1. Existing Android unit tests, lint, and debug APK build remain mandatory.
-2. Add Compose unit/widget tests and Compose accessibility checks after Compose dependencies and UI code are committed.
-3. Add Flutter analysis and widget tests after the Flutter module and pinned Flutter SDK are committed.
-4. Add Android instrumentation tests on an emulator for Compose/View/WebView integration.
-5. Add Playwright for web exam-page E2E in a separate test package; it does not directly control the embedded Android WebView.
+1. Rust formatting, Clippy, host tests, and arm64 Android cross-compilation are mandatory.
+2. CMake must build the C++ JNI bridge and link the Rust shared library.
+3. Android unit tests, lint, standard debug/release APK and AAB builds remain mandatory.
+4. Verify the standard flavor excludes Flutter and the optional tools flavor builds separately.
+5. Add Android instrumentation tests on an emulator for Compose/View/WebView integration.
 6. Keep manual TalkBack/Switch Access validation as a release checklist; do not pretend it is covered by headless CI.
 
 ## 8. Implementation sequence
