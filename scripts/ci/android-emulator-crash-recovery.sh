@@ -70,28 +70,10 @@ wait_for_pid_exit() {
 tap_ui_text() {
   local label="$1"
   local output="$2"
+  local tap_x
+  local tap_y
   adb shell uiautomator dump /sdcard/window-font-smoke.xml >/dev/null
   adb pull /sdcard/window-font-smoke.xml "$output" >/dev/null
-  python3 - "$output" "$label" <<'PY'
-import html
-import re
-import sys
-from pathlib import Path
-
-xml = Path(sys.argv[1]).read_text(errors="replace")
-label = sys.argv[2]
-for node in re.findall(r'<node[^>]*>', xml):
-    match = re.search(r'\btext="([^"]*)"', node)
-    if not match or html.unescape(match.group(1)) != label:
-        continue
-    bounds = re.search(r'\bbounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
-    if bounds:
-        x1, y1, x2, y2 = map(int, bounds.groups())
-        print((x1 + x2) // 2, (y1 + y2) // 2)
-        break
-else:
-    raise SystemExit("UI text not found: " + label)
-PY
   read -r tap_x tap_y < <(python3 - "$output" "$label" <<'PY'
 import html
 import re
