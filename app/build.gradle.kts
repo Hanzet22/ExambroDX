@@ -59,10 +59,10 @@ android {
 
 val rustJniLibsDir = layout.buildDirectory.dir("generated/rustJniLibs")
 val buildRustPolicy by tasks.registering(Exec::class) {
-    val rustManifest = rootProject.file("rust-core/Cargo.toml")
+    val rustProjectDir = rootProject.file("rust-core")
     inputs.files(rootProject.fileTree("rust-core"))
     outputs.dir(rustJniLibsDir)
-    workingDir(rootProject.projectDir)
+    workingDir(rustProjectDir)
     environment(
         "ANDROID_NDK_HOME",
         System.getenv("ANDROID_NDK_HOME")
@@ -70,7 +70,7 @@ val buildRustPolicy by tasks.registering(Exec::class) {
     )
     commandLine(
         "cargo", "ndk", "-t", "arm64-v8a", "-o", rustJniLibsDir.get().asFile.absolutePath,
-        "build", "--manifest-path", rustManifest.absolutePath, "--release"
+        "build", "--release"
     )
 }
 
