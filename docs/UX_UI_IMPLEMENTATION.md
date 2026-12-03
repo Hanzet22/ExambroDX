@@ -48,7 +48,7 @@ The bottom bar remains visible across destinations. The WebView is hosted only o
 ## Theme behavior
 The native theme selector exposes eight independent profiles: IPS Black, AMOLED Black, Super AMOLED Black, Light, High Contrast, Black Normal, Dynamic Color System, and Follow App Default. Their color schemes are defined in `AppearanceTheme.kt` and the selection is persisted locally. Dynamic Color falls back to the app's stable light/dark palettes when unavailable.
 
-These are app visual profiles, not claims about the physical display panel. Language and accessibility support preferences remain independent from appearance. Theme changes must not reload or clear the active WebView session.
+These are app visual profiles, not claims about the physical display panel. Language and accessibility support preferences remain independent from appearance. Supported app locales are en-US, en-GB, id-ID, and ms-MY; see docs/LOCALIZATION_AND_TERMINOLOGY.md for dictionary authorities and terminology rules. Theme changes must not reload or clear the active WebView session.
 
 - Respect Android system font scaling and high-contrast preferences where available.
 - Keep a consistent focus indicator and semantic state across every palette.
