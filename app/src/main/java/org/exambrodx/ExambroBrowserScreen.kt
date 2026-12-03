@@ -115,7 +115,8 @@ internal fun ExambroBrowserScreen(
                         onOpen, onBack, onForward, onReload, onStop
                     )
                     ExamTab.Setting -> SettingsPage(
-                        status, onAllowedHosts, onClearWebsiteData, showFlutterTools, onOpenFlutterTools
+                        status, onAllowedHosts, onClearWebsiteData, showFlutterTools, onOpenFlutterTools,
+                        appearanceProfile, onAppearanceProfileChange
                     )
                     ExamTab.UA -> UserAgentPage(userAgent, onUserAgentApply)
                     ExamTab.CreateImport -> CreateImportPage(
