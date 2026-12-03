@@ -167,7 +167,7 @@ internal enum class AppLanguage(val tag: String, val label: String) {
             "native.allowed_help" to listOf("Add exact hostnames only, one per line. Wildcards, URL paths, ports, and HTTP are not accepted. Only add hosts you trust for this exam.", "Add exact hostnames only, one per line. Wildcards, URL paths, ports, and HTTP are not accepted. Only add hosts you trust for this exam.", "Tambahkan hanya nama host yang tepat, satu per baris. Wildcard, jalur URL, port, dan HTTP tidak diterima. Tambahkan hanya host yang Anda percayai untuk ujian ini.", "Tambah nama hos tepat sahaja, satu setiap baris. Kad bebas, laluan URL, port dan HTTP tidak diterima. Tambah hanya hos yang anda percayai untuk peperiksaan ini."),
             "native.host_hint" to listOf("login.example.com\nexam-cdn.example.com", "login.example.com\nexam-cdn.example.com", "login.example.com\nexam-cdn.example.com", "login.example.com\nexam-cdn.example.com"),
             "native.host_desc" to listOf("Exact HTTPS hostnames, one per line", "Exact HTTPS hostnames, one per line", "Nama host HTTPS yang tepat, satu per baris", "Nama hos HTTPS tepat, satu setiap baris"),
-            "native.save" to listOf("Save", "Save", "Simpan", "Simpan")
+            "native.save" to listOf("Save", "Save", "Simpan", "Simpan"),
             "session.title" to listOf("ExambroDX Exam Session", "ExambroDX Exam Session", "Sesi Ujian ExambroDX", "Sesi Peperiksaan ExambroDX"),
             "session.time_expired" to listOf("Time expired · session submitted", "Time expired · session submitted", "Waktu habis · sesi dikirim", "Masa tamat · sesi dihantar"),
             "session.submitted" to listOf("Session submitted", "Session submitted", "Sesi dikirim", "Sesi dihantar"),
