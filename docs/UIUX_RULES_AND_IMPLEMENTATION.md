@@ -1,0 +1,184 @@
+# ExambroDX UIUX Rules and Implementation Matrix
+
+**Target branch:** `feature/ux-ui`  
+**Product:** Student Version  
+**Approach:** Rules-driven UIUX Development  
+**Status:** Foundation implementation in progress; this document is not a conformance report.
+
+## 1. Mission and product boundaries
+
+ExambroDX is a focused Android examination browser. Its native shell must remain predictable, low-distraction, privacy-preserving, and usable with Android accessibility services. The existing five destinations remain stable:
+
+1. Home
+2. Setting
+3. UA
+4. Cr/Ip (Create / Import)
+5. About
+
+Android System WebView remains the browser renderer. Kotlin owns Android lifecycle, platform APIs, browser security, permissions, and app state. Jetpack Compose owns the primary native UI. Flutter remains an isolated optional diagnostics surface, not a second owner of the five primary tabs. Rust is reserved for deterministic, platform-independent core logic behind a narrow JNI/C ABI. C++ is reserved for a separately justified NDK requirement; it must not duplicate Rust or enter the runtime merely to satisfy a language checklist. Go is out of scope for the Student Version.
+
+Manim, intro/outro animation work, and the icon redesign are intentionally deferred to a later stage.
+
+## 2. Standards and source hierarchy
+
+Use the following sources as engineering rules, while recording scope and applicability per feature:
+
+- **WCAG 2.2:** the success criteria reference for accessibility outcomes.
+- **WCAG2ICT (W3C Group Note, 11 December 2025):** informative guidance for interpreting WCAG 2 requirements for non-web software and non-web documents. It is guidance, not a separate normative conformance standard.
+- **EN 301 549 V4.1.1 (September 2026):** use applicable requirements for ICT products and services. Clause 11 addresses non-web software, including mobile applications. The standard's clause 11 notes specifically address software using embedded WebViews; apply the relevant non-web-software requirements to the app's embedded view rather than mechanically treating it as an independent web page.
+- **Android Accessibility guidance and Jetpack Compose documentation:** implementation guidance for platform semantics, touch targets, TalkBack, Switch Access, keyboard/D-pad navigation, text scaling, focus, and testing.
+
+Primary references:
+- https://www.w3.org/TR/WCAG22/
+- https://www.w3.org/TR/wcag2ict/
+- https://www.etsi.org/deliver/etsi_en/301500_301599/301549/04.01.01_60/en_301549v040101p.pdf
+- https://portal.etsi.org/webapp/workProgram/Report_WorkItem.asp?wki_id=64282
+- https://developer.android.com/design/ui/mobile/guides/foundations/accessibility
+- https://developer.android.com/guide/topics/ui/accessibility/principles
+- https://developer.android.com/guide/topics/ui/accessibility/testing
+- https://developer.android.com/develop/ui/compose/accessibility/semantics
+- https://developer.android.com/develop/ui/compose/accessibility/api-defaults
+- https://developer.android.com/develop/ui/compose/designsystems/material3
+
+This project is not pursuing an external verification badge. It must still test its implementation and fix violations. Do not describe the app as certified, conformant, or fully compliant unless a separate, properly scoped assessment supports that statement. Do not infer legal applicability from a standard's publication alone.
+
+## 3. Independent user preferences
+
+The following preferences are independent dimensions and must not overwrite each other:
+
+- Appearance profile
+- Language
+- Accessibility support preferences
+- Browser/security preferences
+
+A user must be able to combine any supported theme with either language and with any optional visual-support preference. Changing a preference must not clear the WebView session, allowed-host configuration, or local exam package state.
+
+### Appearance profiles
+
+The initial native theme implementation provides eight selectable profiles:
+
+| Profile | Intended visual definition |
+|---|---|
+| IPS Black | Deep charcoal canvas and surfaces; restrained blue accent |
+| AMOLED Black | Pure-black canvas with distinct elevated surfaces |
+| Super AMOLED Black | Pure-black canvas, brighter accents, stronger surface separation |
+| Light | Bright neutral surfaces |
+| High Contrast | Strong foreground/background and control separation |
+| Black Normal | Conventional near-black dark theme |
+| Dynamic Color System | Android wallpaper-derived Material color scheme when available, with a stable fallback |
+| Follow App Default | Follow Android's current app/system appearance |
+
+These are ExambroDX visual profiles, not claims about a display panel's physical capabilities. Theme names must correspond to different, testable color tokens. Dynamic Color must have a fallback on unsupported platforms. Theme changes must not force a WebView reload.
+
+### Language
+
+Supported language targets: English (EN) and Indonesian (ID). All user-facing strings must eventually move to localized resources, including navigation labels, settings, dialogs, errors, accessibility descriptions, and status messages. Language changes must not mutate unrelated app state. The default language and fallback policy remain an explicit product decision until finalized; do not silently assume one.
+
+## 4. Accessibility rules by user need
+
+### Color vision deficiency (CVD)
+
+Account for:
+- Protanomaly and protanopia (L-cone / red-green axis)
+- Deuteranomaly and deuteranopia (M-cone / red-green axis)
+- Tritanomaly and tritanopia (S-cone / blue-yellow axis)
+- Monochromacy / achromatopsia and substantially reduced color discrimination
+- Acquired dyschromatopsia, which can be asymmetric, variable, or time-dependent
+
+Clinical labels are not user-interface presets and do not predict identical preferences. Do not diagnose users or infer a CVD type from an in-app quiz. Any visual support must be optional, reversible, easy to switch off, and described as a display preference—not treatment or correction. Do not apply one global recoloring filter by default.
+
+Required design rules:
+- Never communicate success, failure, warning, selection, or status by color alone.
+- Pair color with text, iconography, shape, position, pattern, or another redundant cue.
+- Preserve familiar semantic colors where possible; do not recolor user content without an explicit opt-in.
+- Provide a standard view and user-controlled visual-support options; allow users to compare and revert.
+- Test color meaning in context, including status chips, charts, progress, validation, and disabled states.
+- Simulation tools may help locate risks but cannot establish usability or replace testing with people who have CVD.
+
+### Low vision
+
+- Use scalable text and honor Android font/display scaling.
+- Support magnification and do not block platform zoom/accessibility behavior unnecessarily.
+- Avoid clipped labels, truncated essential instructions, and fixed-height text containers.
+- Maintain visible focus and sufficient contrast across all themes.
+- Allow content to reflow on narrow screens and enlarged text.
+
+### Hearing
+
+- Do not make an audio cue the only indication of a state or error.
+- Provide equivalent visible status for any sound or spoken notification.
+- If future in-app audio/video media is added, define captions/transcripts and accessible controls before release.
+
+### Motor and interaction access
+
+- Target at least 48 × 48 dp for interactive touch targets unless a documented platform exception applies.
+- Provide alternatives to swipe-only or complex gesture actions.
+- Keep keyboard, D-pad, and Switch Access navigation logical and complete.
+- Avoid time-critical gestures and controls that require precise dragging.
+
+### Cognitive and learning access
+
+- Keep navigation and terminology consistent across all five tabs.
+- Use plain, specific instructions and actionable error messages.
+- Group related controls and disclose destructive effects before confirmation.
+- Avoid unnecessary animation, surprise transitions, dense settings, and ambiguous icon-only actions.
+
+### Motion and sensory access
+
+- Respect reduced-motion preferences and avoid non-essential movement.
+- Never use flashing patterns that could create risk.
+- Provide a way to reduce or disable decorative motion when motion is introduced.
+- Do not make a theme or visual effect the only carrier of meaning.
+
+### Typography and localization
+
+- Test EN and ID for wrapping, long labels, punctuation, and dynamic text.
+- Support Unicode and font fallback.
+- Do not bake UI labels into images.
+- Verify text scaling, focus order, and screen-reader names after localization.
+
+## 5. Implementation ownership
+
+| Layer | Owner | Responsibility |
+|---|---|---|
+| Android host and lifecycle | Kotlin | Activity, permissions, intents, state, browser security |
+| Primary native UI | Jetpack Compose | Five tabs, reusable components, semantics, themes |
+| Optional diagnostics surface | Flutter | Isolated diagnostics only; no authority over exam/security state |
+| Portable deterministic logic | Rust | Candidate URL/config policy after tests and reproducible Android build |
+| Native low-level extension | C++ / NDK | Only a concrete measured requirement; avoid duplicate Rust logic |
+| Browser rendering | Android System WebView | External exam pages; not a separate bundled engine |
+
+No language should be introduced into the critical runtime path solely to demonstrate that the stack exists. Keep Kotlin fallback behavior until native integration is reproducible and tested.
+
+## 6. Requirements and verification matrix
+
+| Requirement | Design/implementation rule | Verification |
+|---|---|---|
+| Semantic names and roles | Compose semantics for controls and meaningful descriptions for informative graphics | TalkBack traversal and Compose semantics tests |
+| Touch target | At least 48 dp for primary controls | Layout inspection and accessibility checks |
+| Text scaling | No clipping at 200% font scaling; allow scrolling/reflow | Emulator and physical-device checks |
+| Focus | Visible, logical focus order | TalkBack, keyboard and D-pad |
+| Switch access | All primary actions reachable without complex gestures | Switch Access manual pass |
+| Color independence | Status is never color-only | Grayscale/CVD simulation review plus human review |
+| Themes | All eight profiles cover every native surface and state | Theme regression matrix |
+| Dynamic color | Supported Android versions use dynamic scheme; unsupported versions use fallback | API-level test |
+| Language | EN/ID covers every user-facing and accessibility string | Locale regression and screen-reader review |
+| Reduced motion | No essential information depends on animation | System reduced-motion testing |
+| WebView | Preserve host policy and expose available page semantics | Representative page tests with TalkBack and keyboard |
+| Privacy | Local settings remain local; no hidden telemetry | Manifest, code and network review |
+
+Automated checks are necessary but insufficient. Record test device, Android version, WebView provider version, assistive technology, scenario, result, and unresolved issue. Test the native shell separately from external exam pages: ExambroDX cannot guarantee that third-party exam content is accessible.
+
+## 7. Delivery sequence
+
+1. Foundation: theme profiles, shared typography/spacing/components, preference persistence.
+2. Localization: EN/ID resources and locale switching.
+3. Accessibility primitives: semantics, touch targets, focus, reduced motion, scalable layout.
+4. Visual support: optional CVD support and non-color status encoding.
+5. Redesign the five tabs without changing their functional/security ownership.
+6. Rust integration only after a deterministic API and Android build/test plan exist.
+7. C++ integration only if a measured requirement justifies it.
+8. Flutter diagnostics integration verification, isolated from the standard Student Version package.
+9. CI, regression testing, and physical-device testing.
+
+Do not start Manim/intro animation or icon redesign until the foundation and five-tab UI are stable.
