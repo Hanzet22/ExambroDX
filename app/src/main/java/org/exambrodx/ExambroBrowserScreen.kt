@@ -315,8 +315,8 @@ private fun SettingsPage(
                             onClick = { onAppearanceProfileChange(profile) }
                         )
                         Column(modifier = Modifier.weight(1f).padding(vertical = 6.dp)) {
-                            Text(profile.title, style = MaterialTheme.typography.bodyLarge)
-                            Text(profile.description, style = MaterialTheme.typography.bodySmall,
+                            Text(AppLanguage.fromTag(language).text("appearance.${profile.name.lowercase()}.title"), style = MaterialTheme.typography.bodyLarge)
+                            Text(AppLanguage.fromTag(language).text("appearance.${profile.name.lowercase()}.description"), style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
@@ -480,10 +480,10 @@ private fun CreateImportPage(
 private fun RequirementsPage(language: String) {
     val locale = AppLanguage.fromTag(language)
     val rows = listOf(
-        "DND" to "requirements.dnd", "Keyboard" to "requirements.keyboard",
-        "Bluetooth" to "requirements.bluetooth", "Sound mode" to "requirements.sound",
-        "App integrity" to "requirements.integrity", "Environment" to "requirements.environment",
-        "Hardware" to "requirements.hardware"
+        "requirements.dnd.title" to "requirements.dnd", "requirements.keyboard.title" to "requirements.keyboard",
+        "requirements.bluetooth.title" to "requirements.bluetooth", "requirements.sound.title" to "requirements.sound",
+        "requirements.integrity.title" to "requirements.integrity", "requirements.environment.title" to "requirements.environment",
+        "requirements.hardware.title" to "requirements.hardware"
     )
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -493,7 +493,7 @@ private fun RequirementsPage(language: String) {
         rows.forEach { (name, descriptionKey) ->
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(name, style = MaterialTheme.typography.titleMedium)
+                    Text(locale.text(name), style = MaterialTheme.typography.titleMedium)
                     Text(locale.text(descriptionKey), style = MaterialTheme.typography.bodySmall)
                     Text(locale.text("requirements.not_checked"),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
