@@ -301,7 +301,7 @@ private fun SettingsPage(
 }
 
 @Composable
-private fun UserAgentPage(current: String, onApply: (String) -> Unit) {
+private fun UserAgentPage(current: String, onApply: (String) -> Unit, language: String) {
     var draft by remember(current) { mutableStateOf(current) }
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
@@ -316,6 +316,31 @@ private fun UserAgentPage(current: String, onApply: (String) -> Unit) {
                     Column {
                         Text("System default", style = MaterialTheme.typography.titleSmall)
                         Text("Use the Android System WebView default string.")
+                    }
+                }
+                Divider()
+                Text(if (language == "id") "10 Template User-Agent" else "10 User-Agent templates",
+                    style = MaterialTheme.typography.titleMedium)
+                val presets = listOf(
+                    "System WebView default" to "",
+                    "Android Chrome Mobile" to "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",
+                    "Android Chrome Tablet" to "Mozilla/5.0 (Linux; Android 14; Tablet) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+                    "Android Firefox Mobile" to "Mozilla/5.0 (Android 14; Mobile; rv:133.0) Gecko/133.0 Firefox/133.0",
+                    "Android Edge Mobile" to "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36 EdgA/131.0.0.0",
+                    "Desktop Chrome Linux" to "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+                    "Desktop Firefox Linux" to "Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0",
+                    "Desktop Edge Windows" to "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0",
+                    "Safari iPadOS" to "Mozilla/5.0 (iPad; CPU OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1",
+                    "Safari iPhone" to "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1"
+                )
+                presets.forEachIndexed { index, preset ->
+                    TextButton(onClick = { draft = preset.second }, modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.fillMaxWidth()) {
+                            Text("${index + 1}. ${preset.first}", style = MaterialTheme.typography.titleSmall)
+                            Text(if (preset.second.isBlank()) "Android System WebView default" else preset.second.take(88) + "…",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
                 Divider()
@@ -392,6 +417,38 @@ private fun CreateImportPage(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+    }
+}
+
+@Composable
+private fun RequirementsPage(language: String) {
+    val rows = listOf(
+        "DND" to "Notification interruption status",
+        "Keyboard" to "Default IME and physical input devices",
+        "Bluetooth" to "Bluetooth adapter state",
+        "Sound mode" to "Ringer and vibration state",
+        "App integrity" to "Installer source and signing certificate",
+        "Environment" to "Clone, virtual and root indicators",
+        "Hardware" to "Physical device or emulator indicators"
+    )
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(if (language == "id") "Persyaratan Perangkat" else "Device Requirements",
+            style = MaterialTheme.typography.headlineMedium)
+        Text(if (language == "id")
+            "Pemeriksaan native belum terhubung. Status tidak akan dinyatakan lulus sebelum pemeriksaan tersedia."
+            else "Native device checks are not connected yet. No requirement will be marked passed until checks are available.")
+        rows.forEach { (name, description) ->
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(name, style = MaterialTheme.typography.titleMedium)
+                    Text(description, style = MaterialTheme.typography.bodySmall)
+                    Text(if (language == "id") "Belum diperiksa" else "Not checked",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelMedium)
+                }
+            }
+        }
     }
 }
 
