@@ -22,7 +22,7 @@ pub fn parse_https_url(raw: &str) -> Option<Url> {
         .trim()
         .split_once("://")?
         .1
-        .split(|character| matches!(character, '/' | '?' | '#'))
+        .split(['/', '?', '#'])
         .next()?;
     if !raw_authority.is_ascii() || raw_authority.contains('@') {
         return None;
