@@ -6,7 +6,7 @@
 ┌─────────────────────────────────────────────────────┐
 │                 Native Android App                  │
 │                                                     │
-│  Kotlin UI / App State                              │
+│  Kotlin App State + Jetpack Compose UI                              │
 │       │                                             │
 │       ├── Java Android Framework Adapters           │
 │       │                                             │
@@ -19,7 +19,7 @@
 │       └── Native Interop Facade                    │
 │               ├── Rust Core (JNI/C ABI)            │
 │               ├── C++ NDK Module (JNI/C ABI)       │
-│               └── Go Local Module (gomobile/ABI)   │
+│               └── Flutter Diagnostics (optional)   │
 └─────────────────────────────────────────────────────┘
                          │
                          ▼
@@ -31,7 +31,7 @@
 
 ### Android application
 
-Owns UI, activity lifecycle, user preferences, Android permissions, intents, document picker, fullscreen presentation, and browser-host lifecycle.
+Kotlin owns lifecycle, user preferences, Android permissions, intents, document picker, fullscreen presentation, and browser-host lifecycle. Jetpack Compose owns the five-tab native UI. Flutter is limited to an isolated optional diagnostics surface and cannot control exam/security state.
 
 ### Browser host
 
@@ -45,15 +45,11 @@ Candidate responsibilities: URL normalization, allowlist matching, configuration
 
 Reserved for a measured native requirement such as a platform-independent parser or performance-critical routine. Do not create a second browser engine or duplicate Rust logic merely to use C++.
 
-### Go module
-
-A local package only. It must not open a listening network service. Use gomobile/bind only if the supported API surface and build process are proven compatible with the Android toolchain.
 
 ## 3. Native boundaries
 
 - Kotlin/Java to Rust: JNI or generated bindings; prefer a narrow, versioned interface.
 - Kotlin/Java to C++: Android NDK + JNI, with CMake.
-- Kotlin/Java to Go: validate gomobile/bind output and supported exported types before adopting it.
 - Avoid frequent tiny cross-language calls; batch data at boundaries.
 - Never pass passwords, exam answers, or full page contents into native modules unless a documented product requirement exists.
 
@@ -88,4 +84,5 @@ Persist only user preferences and explicitly necessary local state. Do not store
 - Native ABI: arm64-v8a.
 - C++: Android NDK / CMake.
 - Rust: Android aarch64 target, built as a shared library for the app.
-- Go: optional integration; no Go daemon or local HTTP server.
+- Flutter: optional diagnostics flavor only; excluded from the standard Student Version runtime.
+- Go: excluded from the Student Version and reserved for a future Proctor Version.
