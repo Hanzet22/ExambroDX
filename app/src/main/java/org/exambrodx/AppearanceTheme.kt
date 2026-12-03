@@ -2,12 +2,16 @@ package org.exambrodx
 
 import android.os.Build
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.isSystemInDarkTheme
 
@@ -44,8 +48,30 @@ internal fun ExambroDxTheme(
         } else if (systemDark) BlackNormalScheme else LightScheme
         AppearanceProfile.FOLLOW_APP_DEFAULT -> if (systemDark) BlackNormalScheme else LightScheme
     }
-    MaterialTheme(colorScheme = colors, content = content)
+    MaterialTheme(
+        colorScheme = colors,
+        typography = ExambroTypography,
+        shapes = ExambroShapes,
+        content = content
+    )
 }
+
+internal object ExambroSpacing {
+    val xSmall = 4.dp
+    val small = 8.dp
+    val medium = 12.dp
+    val large = 16.dp
+    val xLarge = 24.dp
+    val xxLarge = 32.dp
+}
+
+private val ExambroTypography = Typography()
+
+private val ExambroShapes = Shapes(
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(20.dp)
+)
 
 private val LightScheme = lightColorScheme(
     primary = Color(0xFF2457C5),
