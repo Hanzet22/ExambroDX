@@ -99,7 +99,9 @@ A separately bundled Chromium/Gecko engine is out of scope for the first release
 
 | Language | Responsibility | Boundary |
 |---|---|---|
-| Kotlin | Android lifecycle, platform APIs, state, app orchestration | Primary Android host layer |\n| Jetpack Compose | Five-tab native UI, design system, semantics and theme | Primary UI toolkit |\n| Flutter | Optional diagnostics surface in tools flavor only | Must not own exam/security state or replace the five primary tabs |
+| Kotlin | Android lifecycle, platform APIs, state, app orchestration | Primary Android host layer |
+| Jetpack Compose | Five-tab native UI, design system, semantics and theme | Primary UI toolkit |
+| Flutter | Optional diagnostics surface in tools flavor only | Must not own exam/security state or replace the five primary tabs |
 | Java | Android framework adapters and compatibility integration where needed | Called from Kotlin |
 | Rust | Portable core logic, URL policy, deterministic parsers | Narrow JNI/C ABI |
 | C++ | NDK-native component only for a concrete low-level requirement | C ABI / JNI boundary |
