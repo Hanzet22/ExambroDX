@@ -115,7 +115,8 @@ internal fun ExambroBrowserScreen(
                 when (selectedTab) {
                     ExamTab.Home -> HomePage(
                         address, onAddressChange, status, progress, canGoBack, canGoForward, isLoading, webView,
-                        onOpen, onBack, onForward, onReload, onStop
+                        onOpen, onBack, onForward, onReload, onStop, onImportFile,
+                        onShowRequirements = { onTabSelected(ExamTab.Requirements) }, language
                     )
                     ExamTab.Setting -> SettingsPage(
                         status, onAllowedHosts, onClearWebsiteData, showFlutterTools, onOpenFlutterTools,
@@ -147,70 +148,110 @@ private fun HomePage(
     onBack: () -> Unit,
     onForward: () -> Unit,
     onReload: () -> Unit,
-    onStop: () -> Unit
+    onStop: () -> Unit,
+    onImportFile: () -> Unit,
+    onShowRequirements: () -> Unit,
+    language: String
 ) {
+    var introVisible by remember { mutableStateOf(true) }
+    var linkDraft by remember(address) { mutableStateOf(address) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(2200)
+        introVisible = false
+    }
+    val isId = language == "id"
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Column {
-            Text("ExambroDX", style = MaterialTheme.typography.headlineSmall)
-            Text(
-                "NATIVE EXAM BROWSER",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("EXAMINATION ADDRESS", style = MaterialTheme.typography.labelMedium)
-                OutlinedTextField(
-                    value = address,
-                    onValueChange = onAddressChange,
-                    modifier = Modifier.fillMaxWidth().testTag("exam-address"),
-                    singleLine = true,
-                    label = { Text("HTTPS address") },
-                    placeholder = { Text("https://exam.example") }
-                )
-                Button(onClick = onOpen, modifier = Modifier.fillMaxWidth().height(48.dp)) {
-                    Text("Open examination page")
-                }
-            }
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        androidx.compose.animation.AnimatedVisibility(
+            visible = introVisible,
+            enter = androidx.compose.animation.fadeIn() +
+                androidx.compose.animation.scaleIn(initialScale = 0.94f),
+            exit = androidx.compose.animation.fadeOut()
         ) {
-            Button(onClick = onBack, enabled = canGoBack, modifier = Modifier.weight(1f)) { Text("Back") }
-            Button(onClick = onForward, enabled = canGoForward, modifier = Modifier.weight(1f)) { Text("Forward") }
-            Button(onClick = if (isLoading) onStop else onReload, modifier = Modifier.weight(1f)) {
-                Text(if (isLoading) "Stop" else "Reload")
-            }
-        }
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(10.dp)) {
-                if (progress in 1..99) {
-                    LinearProgressIndicator(
-                        progress = { progress / 100f },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().padding(18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("✓", style = MaterialTheme.typography.displayMedium,
+                        color = MaterialTheme.colorScheme.primary)
+                    Text("ExambroDX", style = MaterialTheme.typography.headlineMedium)
+                    Text("Focused examination browser", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Text(
-                    status,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
         }
-        AndroidView(
-            factory = { webView },
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            update = { it.contentDescription = "Examination website" }
+        Text("Welcome to ExambroDX", style = MaterialTheme.typography.headlineSmall)
+        Text("No Paper, No Cheating", style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.primary)
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Last Session History", style = MaterialTheme.typography.titleMedium)
+                Text(if (isId) "Belum ada riwayat sesi." else "No previous exam session.",
+                    style = MaterialTheme.typography.bodyMedium)
+                Text(status, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            }
+        }
+        OutlinedTextField(
+            value = linkDraft,
+            onValueChange = { linkDraft = it; onAddressChange(it) },
+            modifier = Modifier.fillMaxWidth().testTag("home-exam-link"),
+            singleLine = true,
+            label = { Text(if (isId) "Tautan ujian HTTPS" else "HTTPS exam link") },
+            placeholder = { Text("https://exam.example") }
         )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = onImportFile, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
+                Text("Input File")
+            }
+            Button(onClick = onOpen, enabled = linkDraft.startsWith("https://", ignoreCase = true),
+                modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
+                Text("Input Link")
+            }
+        }
+        Button(onClick = { onAddressChange(linkDraft); onShowRequirements() },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+            Text(if (isId) "Persyaratan Perangkat" else "Device Requirements")
+        }
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Needs Requirements", style = MaterialTheme.typography.titleMedium)
+                Text(if (isId) "Pemeriksaan perangkat belum dijalankan." else "Device checks have not run yet.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Button(onClick = onShowRequirements, modifier = Modifier.fillMaxWidth()) {
+                    Text("Restore Setting")
+                }
+            }
+        }
+        if (!webView.url.isNullOrBlank()) {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (progress in 1..99) {
+                        LinearProgressIndicator(progress = { progress / 100f },
+                            modifier = Modifier.fillMaxWidth())
+                    }
+                    Text(status, style = MaterialTheme.typography.bodySmall)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = onBack, enabled = canGoBack,
+                            modifier = Modifier.weight(1f)) { Text("Back") }
+                        Button(onClick = onForward, enabled = canGoForward,
+                            modifier = Modifier.weight(1f)) { Text("Forward") }
+                        Button(onClick = if (isLoading) onStop else onReload,
+                            modifier = Modifier.weight(1f)) {
+                            Text(if (isLoading) "Stop" else "Reload")
+                        }
+                    }
+                }
+            }
+            AndroidView(factory = { webView },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 360.dp),
+                update = { it.contentDescription = "Examination website" })
+        }
     }
 }
 
