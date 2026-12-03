@@ -19,7 +19,23 @@ Android System WebView remains the browser renderer. Kotlin owns Android lifecyc
 
 Manim, intro/outro animation work, and the icon redesign are intentionally deferred to a later stage.
 
-## 2. Standards and source hierarchy
+## 2. Current implementation state
+
+| Area | State |
+|---|---|
+| Eight appearance profiles | Implemented in Compose; selection is persisted locally |
+| Appearance selector | Added to Setting tab |
+| Appearance catalog tests | Added JVM unit tests |
+| Rules matrix and research notes | Added to this document |
+| Rust URL policy core | Implemented as a standalone crate with unit tests; Kotlin remains runtime authority until Android integration is verified |
+| Flutter diagnostics | Existing optional tools flavor; full build verification remains CI-gated |
+| C++ / NDK | Reserved for a concrete JNI/native boundary; no empty runtime module will be added merely to tick a language box |
+| EN/ID localization | Not yet implemented |
+| CVD visual-support controls | Research and design rules documented; user-facing modes not yet implemented |
+| Low vision, hearing, motor, cognitive, motion | Requirements documented; feature-by-feature implementation and manual tests remain |
+| Manim and icon redesign | Deferred by scope |
+
+## 3. Standards and source hierarchy
 
 Use the following sources as engineering rules, while recording scope and applicability per feature:
 
@@ -42,7 +58,7 @@ Primary references:
 
 This project is not pursuing an external verification badge. It must still test its implementation and fix violations. Do not describe the app as certified, conformant, or fully compliant unless a separate, properly scoped assessment supports that statement. Do not infer legal applicability from a standard's publication alone.
 
-## 3. Independent user preferences
+## 4. Independent user preferences
 
 The following preferences are independent dimensions and must not overwrite each other:
 
@@ -74,7 +90,7 @@ These are ExambroDX visual profiles, not claims about a display panel's physical
 
 Supported language targets: English (EN) and Indonesian (ID). All user-facing strings must eventually move to localized resources, including navigation labels, settings, dialogs, errors, accessibility descriptions, and status messages. Language changes must not mutate unrelated app state. The default language and fallback policy remain an explicit product decision until finalized; do not silently assume one.
 
-## 4. Accessibility rules by user need
+## 5. Accessibility rules by user need
 
 ### Color vision deficiency (CVD)
 
@@ -137,7 +153,7 @@ Required design rules:
 - Do not bake UI labels into images.
 - Verify text scaling, focus order, and screen-reader names after localization.
 
-## 5. Implementation ownership
+## 6. Implementation ownership
 
 | Layer | Owner | Responsibility |
 |---|---|---|
@@ -150,7 +166,7 @@ Required design rules:
 
 No language should be introduced into the critical runtime path solely to demonstrate that the stack exists. Keep Kotlin fallback behavior until native integration is reproducible and tested.
 
-## 6. Requirements and verification matrix
+## 7. Requirements and verification matrix
 
 | Requirement | Design/implementation rule | Verification |
 |---|---|---|
@@ -169,7 +185,7 @@ No language should be introduced into the critical runtime path solely to demons
 
 Automated checks are necessary but insufficient. Record test device, Android version, WebView provider version, assistive technology, scenario, result, and unresolved issue. Test the native shell separately from external exam pages: ExambroDX cannot guarantee that third-party exam content is accessible.
 
-## 7. Evidence base
+## 8. Evidence base
 
 The following literature informs design decisions; it does not replace normative standards or direct user testing:
 
@@ -179,7 +195,7 @@ The following literature informs design decisions; it does not replace normative
 - CVD design resources: [Ged25]. The scoping review highlights the need for redundant encoding and stronger practical design support, while warning that simulation tools are not substitutes for evaluation with people who have CVD.
 - Mobile accessibility evaluation: [Per24], [Alo22], [Kri24]. Use automated tools to catch some defects, but retain manual assistive-technology and user testing, including motor-access scenarios.
 
-## 8. Delivery sequence
+## 9. Delivery sequence
 
 1. Foundation: theme profiles, shared typography/spacing/components, preference persistence.
 2. Localization: EN/ID resources and locale switching.
