@@ -27,9 +27,9 @@ Manim, intro/outro animation work, and the icon redesign are intentionally defer
 | Appearance selector | Added to Setting tab |
 | Appearance catalog tests | Added JVM unit tests |
 | Rules matrix and research notes | Added to this document |
-| Rust URL policy core | Implemented as a standalone crate with unit tests; Kotlin remains runtime authority until Android integration is verified |
+| Rust URL policy core | Implemented with unit tests and a C ABI; Android shared-library build is CI-gated |
+| C++ / NDK | JNI bridge to Rust policy core is implemented; NDK build and device verification are pending |
 | Flutter diagnostics | Existing optional tools flavor; full build verification remains CI-gated |
-| C++ / NDK | Reserved for a concrete JNI/native boundary; no empty runtime module will be added merely to tick a language box |
 | EN/ID localization | Not yet implemented |
 | CVD visual-support controls | Research and design rules documented; user-facing modes not yet implemented |
 | Low vision, hearing, motor, cognitive, motion | Requirements documented; feature-by-feature implementation and manual tests remain |
