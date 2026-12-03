@@ -56,6 +56,7 @@ class MainActivity : ComponentActivity() {
     private var canGoForwardValue by androidx.compose.runtime.mutableStateOf(false)
     private var isLoadingValue by androidx.compose.runtime.mutableStateOf(false)
     private var selectedTabValue by androidx.compose.runtime.mutableStateOf(ExamTab.Home)
+    private var appearanceProfileValue by androidx.compose.runtime.mutableStateOf(AppearanceProfile.FOLLOW_APP_DEFAULT)
     private var userAgentValue by androidx.compose.runtime.mutableStateOf("")
     private var importedFileNameValue by androidx.compose.runtime.mutableStateOf("No file selected")
     private var importedExamTitleValue by androidx.compose.runtime.mutableStateOf("No .edx package imported")
@@ -138,6 +139,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        appearanceProfileValue = getSharedPreferences(PREFERENCES, MODE_PRIVATE)
+            .getString(APPEARANCE_PROFILE_KEY, AppearanceProfile.FOLLOW_APP_DEFAULT.name)
+            ?.let { stored -> runCatching { AppearanceProfile.valueOf(stored) }.getOrNull() }
+            ?: AppearanceProfile.FOLLOW_APP_DEFAULT
         browserBackCallback = object : OnBackPressedCallback(false) {
             override fun handleOnBackPressed() {
                 if (::webView.isInitialized && webView.canGoBack()) {
@@ -233,6 +238,13 @@ class MainActivity : ComponentActivity() {
                     } else {
                         statusValue = "Flutter diagnostics are excluded from the lightweight debug build."
                     }
+                },
+                appearanceProfile = appearanceProfileValue,
+                onAppearanceProfileChange = { profile ->
+                    appearanceProfileValue = profile
+                    getSharedPreferences(PREFERENCES, MODE_PRIVATE).edit()
+                        .putString(APPEARANCE_PROFILE_KEY, profile.name)
+                        .apply()
                 }
             )
         }
@@ -793,6 +805,7 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         private const val PREFERENCES = "exambrodx_local_preferences"
+        private const val APPEARANCE_PROFILE_KEY = "appearance_profile"
         private const val ALLOWED_HOSTS_KEY = "allowed_exact_https_hosts"
         private const val EXAM_SHORTCUTS_KEY = "local_exam_shortcuts"
         private const val MAX_EDX_PACKAGE_BYTES = 64 * 1024 * 1024
