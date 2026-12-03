@@ -66,6 +66,68 @@ wait_for_pid_exit() {
   return 1
 }
 
+
+tap_ui_text() {
+  local label="$1"
+  local output="$2"
+  local tap_x
+  local tap_y
+  adb shell uiautomator dump /sdcard/window-font-smoke.xml >/dev/null
+  adb pull /sdcard/window-font-smoke.xml "$output" >/dev/null
+  read -r tap_x tap_y < <(python3 - "$output" "$label" <<'PY'
+import html
+import re
+import sys
+from pathlib import Path
+
+xml = Path(sys.argv[1]).read_text(errors="replace")
+label = sys.argv[2]
+for node in re.findall(r'<node[^>]*>', xml):
+    text_match = re.search(r'\btext="([^"]*)"', node)
+    desc_match = re.search(r'\bcontent-desc="([^"]*)"', node)
+    values = [
+        html.unescape(match.group(1)).strip()
+        for match in (text_match, desc_match)
+        if match
+    ]
+    if not any(value.casefold() == label.casefold() for value in values):
+        continue
+    bounds = re.search(r'\bbounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+    if bounds:
+        x1, y1, x2, y2 = map(int, bounds.groups())
+        print((x1 + x2) // 2, (y1 + y2) // 2)
+        break
+else:
+    raise SystemExit("UI text/content description not found: " + label)
+PY
+)
+  adb shell input tap "$tap_x" "$tap_y"
+  sleep 1
+}
+
+smoke_test_native_fonts() {
+  local fonts=("SimpleX Sans" "Amarna" "Paperlogy" "Old Newspaper" "Orbix" "Toronto" "HS Luna Obscura")
+  local index=0
+  echo "Smoke-test all native font choices"
+  launch_app
+  adb logcat -c
+  tap_ui_text "Typography" "$OUT/window-font-menu.xml"
+  for font in "${fonts[@]}"; do
+    if [[ "$index" -gt 0 ]]; then
+      tap_ui_text "Typography" "$OUT/window-font-menu.xml"
+    fi
+    echo "Selecting native font: $font"
+    tap_ui_text "$font" "$OUT/window-font-choice-$index.xml"
+    index=$((index + 1))
+  done
+  adb logcat -d -v threadtime > "$OUT/logcat-font-smoke.txt"
+  if grep -Eqi 'ERROR/Typography|Unable to load native font resource|Resources\$NotFoundException' "$OUT/logcat-font-smoke.txt"; then
+    echo "Typography font loading error detected during the seven-font smoke test."
+    exit 1
+  fi
+  echo "PASS: all seven native font choices applied without resource-loading errors."
+}
+
 launch_app() {
   adb shell monkey -p "$PACKAGE" -c android.intent.category.LAUNCHER 1
   wait_for_app_process
@@ -122,6 +184,8 @@ adb shell input keyevent 82 || true
 echo "Install debug APK"
 adb install -r "$APK"
 adb logcat -c
+
+smoke_test_native_fonts
 
 echo "Crash sequence 1/2: deterministic uncaught exception in app main process"
 launch_app
