@@ -104,7 +104,7 @@ A separately bundled Chromium/Gecko engine is out of scope for the first release
 | Flutter | Optional diagnostics surface in tools flavor only | Must not own exam/security state or replace the five primary tabs |
 | Java | Android framework adapters and compatibility integration where needed | Called from Kotlin |
 | Rust | Portable core logic, URL policy, deterministic parsers | Narrow JNI/C ABI |
-| C++ | NDK-native component only for a concrete low-level requirement | C ABI / JNI boundary |
+| C++ | Narrow JNI bridge from Kotlin to the Rust policy C ABI; no duplicated URL-policy logic | Android NDK / CMake |
 
 
 The presence of multiple technologies is not a reason to duplicate responsibilities. Kotlin and Jetpack Compose are the Student Version's primary Android stack. Flutter is isolated to optional diagnostics. Rust and C++ are adopted only behind narrow native interfaces when their concrete requirements, tests, and reproducible Android builds are ready. Golang is excluded from the Student Version and reserved for a future Proctor Version; no Go runtime or service belongs in the Student Version.
