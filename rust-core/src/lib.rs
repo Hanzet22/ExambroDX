@@ -76,6 +76,48 @@ pub fn parse_allowed_host(raw: &str) -> Option<String> {
     Some(host)
 }
 
+/// C ABI entry point used by the Android JNI bridge.
+///
+/// # Safety
+/// `raw_url` must be null or point to a valid NUL-terminated UTF-8 C string.
+/// When `host_count` is non-zero, `allowed_hosts` must point to an array of
+/// `host_count` pointers, each null or a valid NUL-terminated UTF-8 C string.
+#[no_mangle]
+pub unsafe extern "C" fn edx_allows_main_frame_navigation(
+    raw_url: *const std::ffi::c_char,
+    allowed_hosts: *const *const std::ffi::c_char,
+    host_count: usize,
+) -> bool {
+    if raw_url.is_null() || (host_count > 0 && allowed_hosts.is_null()) {
+        return false;
+    }
+
+    let raw = match unsafe { std::ffi::CStr::from_ptr(raw_url) }.to_str() {
+        Ok(value) => value,
+        Err(_) => return false,
+    };
+
+    let host_pointers = if host_count == 0 {
+        &[][..]
+    } else {
+        unsafe { std::slice::from_raw_parts(allowed_hosts, host_count) }
+    };
+
+    let mut normalized_hosts = HashSet::with_capacity(host_count);
+    for pointer in host_pointers {
+        if pointer.is_null() {
+            continue;
+        }
+        if let Ok(host) = unsafe { std::ffi::CStr::from_ptr(*pointer) }.to_str() {
+            if let Some(normalized) = parse_allowed_host(host) {
+                normalized_hosts.insert(normalized);
+            }
+        }
+    }
+
+    allows_main_frame_navigation(raw, &normalized_hosts)
+}
+
 /// Permit only HTTPS navigation to an exact hostname in the local allowlist.
 pub fn allows_main_frame_navigation(raw: &str, allowed_hosts: &HashSet<String>) -> bool {
     let Some(url) = parse_https_url(raw) else {
