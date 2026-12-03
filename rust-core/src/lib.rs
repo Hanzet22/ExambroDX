@@ -18,9 +18,7 @@ pub fn parse_https_url(raw: &str) -> Option<Url> {
     if !parsed.username().is_empty() || parsed.password().is_some() {
         return None;
     }
-    if parsed.host_str().filter(|host| !host.is_empty()).is_none() {
-        return None;
-    }
+    let _host = parsed.host_str().filter(|host| !host.is_empty())?;
     if parsed.port_or_known_default() != Some(443) {
         return None;
     }
