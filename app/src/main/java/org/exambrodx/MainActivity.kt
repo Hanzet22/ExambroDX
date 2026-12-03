@@ -46,6 +46,7 @@ import androidx.activity.OnBackPressedCallback
 import org.exambrodx.platform.WebViewSettingsAdapter
 import org.exambrodx.security.ExamOrigin
 import org.exambrodx.security.ExamUrlPolicy
+import org.exambrodx.security.NativeExamUrlPolicy
 
 class MainActivity : ComponentActivity() {
     private lateinit var webView: WebView
@@ -259,7 +260,7 @@ class MainActivity : ComponentActivity() {
                 request: WebResourceRequest
             ): Boolean {
                 if (!request.isForMainFrame) return false
-                if (ExamUrlPolicy.allowsMainFrameNavigation(
+                if (NativeExamUrlPolicy.allowsMainFrameNavigation(
                         request.url.toString(), allowedHosts
                     )) return false
                 statusValue = "Blocked host or insecure top-level navigation."
