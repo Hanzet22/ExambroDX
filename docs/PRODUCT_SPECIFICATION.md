@@ -18,9 +18,9 @@ It is not an examination content platform, learning-management system, proctorin
 | Distribution | Standalone APK target |
 | Minimum Android version | API 31 / Android 12 |
 | Native ABI | arm64-v8a |
-| UI technology | Native Android UI: Kotlin + Java |
+| UI technology | Kotlin + Jetpack Compose; Java only for Android framework adapters where needed |
 | Web rendering | Embedded Android System WebView component |
-| Native modules | Rust + C++/NDK + Go integration only where justified |
+| Native modules | Rust core; C++/NDK only for a concrete justified requirement; Flutter remains an optional isolated diagnostics module |
 | ExambroDX backend | None |
 | ExambroDX accounts | None |
 | ExambroDX authentication | None |
@@ -99,13 +99,13 @@ A separately bundled Chromium/Gecko engine is out of scope for the first release
 
 | Language | Responsibility | Boundary |
 |---|---|---|
-| Kotlin | Main native UI, lifecycle, state, app orchestration | Primary Android app layer |
+| Kotlin | Android lifecycle, platform APIs, state, app orchestration | Primary Android host layer |\n| Jetpack Compose | Five-tab native UI, design system, semantics and theme | Primary UI toolkit |\n| Flutter | Optional diagnostics surface in tools flavor only | Must not own exam/security state or replace the five primary tabs |
 | Java | Android framework adapters and compatibility integration where needed | Called from Kotlin |
 | Rust | Portable core logic, URL policy, deterministic parsers | Narrow JNI/C ABI |
 | C++ | NDK-native component only for a concrete low-level requirement | C ABI / JNI boundary |
-| Go | Small local library or utility where its standard library provides a clear benefit | gomobile or narrow native boundary; never a network server |
 
-The presence of five languages is a project constraint, not a reason to duplicate responsibilities. Each language must have a defined purpose and tests. Do not add a language runtime to the critical path until the integration is validated.
+
+The presence of multiple technologies is not a reason to duplicate responsibilities. Kotlin and Jetpack Compose are the Student Version's primary Android stack. Flutter is isolated to optional diagnostics. Rust and C++ are adopted only behind narrow native interfaces when their concrete requirements, tests, and reproducible Android builds are ready. Golang is excluded from the Student Version and reserved for a future Proctor Version; no Go runtime or service belongs in the Student Version.
 
 ## 8. Non-goals
 
