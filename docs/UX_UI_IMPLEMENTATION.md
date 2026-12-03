@@ -45,8 +45,13 @@ The bottom bar remains visible across destinations. The WebView is hosted only o
 7. User-Agent: default is the system WebView value; custom values apply to subsequent requests and may require a reload.
 
 ## Theme behavior
+The native theme selector exposes eight independent profiles: IPS Black, AMOLED Black, Super AMOLED Black, Light, High Contrast, Black Normal, Dynamic Color System, and Follow App Default. Their color schemes are defined in `AppearanceTheme.kt` and the selection is persisted locally. Dynamic Color falls back to the app's stable light/dark palettes when unavailable.
+
+These are app visual profiles, not claims about the physical display panel. Language and accessibility support preferences remain independent from appearance. Theme changes must not reload or clear the active WebView session.
+
 - Respect Android system font scaling and high-contrast preferences where available.
-- Keep a consistent focus indicator and semantic state across light/dark surfaces.
+- Keep a consistent focus indicator and semantic state across every palette.
+- Validate contrast for every text, component, state, and surface pairing; Dynamic Color must also be checked.
 - Do not automatically switch theme while an active exam page is being used.
 - Avoid forced animation and flashing.
 
