@@ -5,6 +5,14 @@ on:
     branches:
       - main
       - feature/ux-ui
+    paths:
+      - '.github/workflows/android-ci.yml'
+      - 'app/**'
+      - 'flutter_module_source/**'
+      - 'scripts/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle.properties'
   pull_request:
   workflow_dispatch:
 
@@ -13,7 +21,7 @@ permissions:
 
 concurrency:
   group: android-ci-v2-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   android:
