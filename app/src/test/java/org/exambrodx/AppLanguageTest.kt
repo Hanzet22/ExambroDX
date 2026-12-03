@@ -31,4 +31,14 @@ class AppLanguageTest {
         assertEquals("Beranda", AppLanguage.ID_ID.text("nav.home"))
         assertEquals("Laman Utama", AppLanguage.MS_MY.text("nav.home"))
     }
+
+    @Test
+    fun localizesSessionAndCreateImportSurfacesAcrossAllLocales() {
+        assertEquals("Sesi Ujian ExambroDX", AppLanguage.ID_ID.text("session.title"))
+        assertEquals("Sesi Peperiksaan ExambroDX", AppLanguage.MS_MY.text("session.title"))
+        assertEquals("Create / Import", AppLanguage.EN_GB.text("create.title"))
+        assertEquals("Buat / Impor", AppLanguage.ID_ID.text("create.title"))
+        assertEquals("Cipta / Import", AppLanguage.MS_MY.text("create.title"))
+        assertEquals("Perihal ExambroDX", AppLanguage.MS_MY.text("about.title"))
+    }
 }

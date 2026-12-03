@@ -9,21 +9,25 @@ import org.exambrodx.security.EdxExamDocument
 class ExamSessionActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val language = AppLanguage.fromTag(intent.getStringExtra(EXTRA_LANGUAGE))
+        val profile = runCatching { AppearanceProfile.valueOf(intent.getStringExtra(EXTRA_APPEARANCE_PROFILE) ?: "") }.getOrDefault(AppearanceProfile.FOLLOW_APP_DEFAULT)
         val examJson = intent.getStringExtra(EXTRA_EXAM_JSON)
         val exam = runCatching {
-            requireNotNull(examJson) { "Exam package data is missing." }
+            requireNotNull(examJson) { language.text("activity.package_missing") }
             EdxExamDocument.fromJson(examJson).also { it.validate(allowDraft = false) }
         }.getOrElse {
-            Toast.makeText(this, "Unable to open this exam package.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, language.text("activity.package_open_error"), Toast.LENGTH_LONG).show()
             finish()
             return
         }
         setContent {
-            ExamSessionScreen(exam = exam, onExit = { finish() })
+            ExamSessionScreen(exam = exam, language = language.tag, appearanceProfile = profile, onExit = { finish() })
         }
     }
 
     companion object {
         const val EXTRA_EXAM_JSON = "org.exambrodx.extra.EXAM_JSON"
+        const val EXTRA_LANGUAGE = "org.exambrodx.extra.LANGUAGE"
+        const val EXTRA_APPEARANCE_PROFILE = "org.exambrodx.extra.APPEARANCE_PROFILE"
     }
 }

@@ -40,6 +40,8 @@ import org.exambrodx.security.EdxQuestionType
 @Composable
 internal fun ExamSessionScreen(
     exam: EdxExamDocument,
+    language: String,
+    appearanceProfile: AppearanceProfile,
     onExit: () -> Unit
 ) {
     var answers by rememberSaveable { mutableStateOf(emptyMap<String, String>()) }
@@ -50,6 +52,7 @@ internal fun ExamSessionScreen(
     var deadlineElapsedRealtime by rememberSaveable {
         mutableLongStateOf(exam.durationSeconds?.let { SystemClock.elapsedRealtime() + it * 1_000L } ?: -1L)
     }
+    val locale = AppLanguage.fromTag(language)
     val answeredCount = answers.count { (_, value) -> value.isNotBlank() }
     val requiredUnanswered = exam.questions.count { question ->
         question.required && answers[question.id].isNullOrBlank()
@@ -69,13 +72,13 @@ internal fun ExamSessionScreen(
         }
     }
 
-    MaterialTheme {
+    ExambroDxTheme(profile = appearanceProfile) {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(
                 modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text("ExambroDX Exam Session", style = MaterialTheme.typography.headlineSmall)
+                Text(locale.text("session.title"), style = MaterialTheme.typography.headlineSmall)
                 Text(exam.title, style = MaterialTheme.typography.titleLarge)
                 if (exam.description.isNotBlank()) Text(exam.description)
                 if (exam.instructions.isNotBlank()) {
@@ -85,14 +88,14 @@ internal fun ExamSessionScreen(
                 }
                 Text(
                     if (submitted) {
-                        if (timedOut) "Time expired · session submitted" else "Session submitted"
-                    } else "In progress · $answeredCount / ${exam.questions.size} answered",
+                        if (timedOut) locale.text("session.time_expired") else locale.text("session.submitted")
+                    } else locale.text("session.in_progress").replace("{answered}", answeredCount.toString()).replace("{total}", exam.questions.size.toString()),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary
                 )
                 if (remainingSeconds >= 0 && !submitted) {
                     val timeLabel = String.format(Locale.ROOT, "%02d:%02d", remainingSeconds / 60, remainingSeconds % 60)
-                    Text("Time remaining: $timeLabel", style = MaterialTheme.typography.titleMedium)
+                    Text(locale.text("session.time_remaining").replace("{value}", timeLabel), style = MaterialTheme.typography.titleMedium)
                 }
                 exam.questions.forEachIndexed { index, question ->
                     Card(Modifier.fillMaxWidth()) {
@@ -100,7 +103,7 @@ internal fun ExamSessionScreen(
                             Modifier.padding(14.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text("Question ${index + 1} · ${question.points} point(s)", style = MaterialTheme.typography.labelMedium)
+                            Text(locale.text("session.question").replace("{number}", (index + 1).toString()).replace("{points}", question.points.toString()), style = MaterialTheme.typography.labelMedium)
                             Text(question.prompt, style = MaterialTheme.typography.titleMedium)
                             when (question.type) {
                                 EdxQuestionType.SINGLE_CHOICE, EdxQuestionType.TRUE_FALSE -> {
@@ -138,7 +141,7 @@ internal fun ExamSessionScreen(
                                         enabled = !submitted,
                                         modifier = Modifier.fillMaxWidth(),
                                         minLines = 2,
-                                        label = { Text("Your answer") }
+                                        label = { Text(locale.text("session.your_answer")) }
                                     )
                                 }
                             }
@@ -148,19 +151,19 @@ internal fun ExamSessionScreen(
                 if (submitted) {
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("Submission recorded locally", style = MaterialTheme.typography.titleMedium)
-                            Text("$answeredCount of ${exam.questions.size} questions have an answer.")
-                            Text("This package does not contain an answer key, so ExambroDX does not calculate a score.")
+                            Text(locale.text("session.recorded"), style = MaterialTheme.typography.titleMedium)
+                            Text(locale.text("session.answer_count").replace("{answered}", answeredCount.toString()).replace("{total}", exam.questions.size.toString()))
+                            Text(locale.text("session.no_key"))
                         }
                     }
-                    Button(onClick = onExit, modifier = Modifier.fillMaxWidth()) { Text("Close session") }
+                    Button(onClick = onExit, modifier = Modifier.fillMaxWidth()) { Text(locale.text("session.close")) }
                 } else {
                     Button(
                         onClick = { showSubmitConfirmation = true },
                         enabled = exam.questions.isNotEmpty() && requiredUnanswered == 0,
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text(if (requiredUnanswered == 0) "Submit exam" else "Answer required questions ($requiredUnanswered left)") }
-                    TextButton(onClick = onExit, modifier = Modifier.fillMaxWidth()) { Text("Exit session") }
+                    ) { Text(if (requiredUnanswered == 0) locale.text("session.submit") else locale.text("session.required").replace("{value}", requiredUnanswered.toString())) }
+                    TextButton(onClick = onExit, modifier = Modifier.fillMaxWidth()) { Text(locale.text("session.exit")) }
                 }
                 Spacer(Modifier.height(12.dp))
             }
@@ -170,16 +173,16 @@ internal fun ExamSessionScreen(
     if (showSubmitConfirmation) {
         AlertDialog(
             onDismissRequest = { showSubmitConfirmation = false },
-            title = { Text("Submit examination?") },
-            text = { Text("After submission, answers in this session become read-only.") },
+            title = { Text(locale.text("session.confirm_title")) },
+            text = { Text(locale.text("session.confirm_text")) },
             confirmButton = {
                 TextButton(onClick = {
                     submitted = true
                     showSubmitConfirmation = false
-                }) { Text("Submit") }
+                }) { Text(locale.text("session.submit_short")) }
             },
             dismissButton = {
-                TextButton(onClick = { showSubmitConfirmation = false }) { Text("Continue exam") }
+                TextButton(onClick = { showSubmitConfirmation = false }) { Text(locale.text("session.continue")) }
             }
         )
     }

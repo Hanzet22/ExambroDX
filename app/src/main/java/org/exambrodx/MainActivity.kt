@@ -619,6 +619,8 @@ class MainActivity : ComponentActivity() {
         startActivity(
             Intent(this, ExamSessionActivity::class.java)
                 .putExtra(ExamSessionActivity.EXTRA_EXAM_JSON, exam.toJson())
+                .putExtra(ExamSessionActivity.EXTRA_LANGUAGE, appLanguageValue)
+                .putExtra(ExamSessionActivity.EXTRA_APPEARANCE_PROFILE, appearanceProfileValue.name)
         )
     }
 

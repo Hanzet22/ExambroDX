@@ -72,3 +72,18 @@ The connected DeepL account supports text translation, but glossary management a
 - Microsoft localization style guides identify DBP/Kamus Dewan and KBBI as normative references for Malay and Indonesian localization, and recommend clear, concise, context-aware UI language rather than literal translation.
 - Research on machine-translated Android UI and multilingual app usability indicates that translation quality and terminology choices can affect user experience. Automated output should be treated as a draft and validated with target users.
 - A Malay adaptation/validation study of the mHealth App Usability Questionnaire used independent forward translation, harmonization, expert review, target-user face validation, and reliability testing. Its healthcare instrument is not directly transferable to an exam browser, but the review process is a useful model.
+
+
+## Evidence and validation requirements
+
+The UI implementation uses four independently selectable locales: `en-US`, `en-GB`, `id-ID`, and `ms-MY`. DeepL target codes are `EN-US`, `EN-GB`, `ID`, and `MS`; `MY` is not the Malay target code. Machine translation is a drafting aid only. Every app-owned string must be reviewed in context by a fluent reviewer before release.
+
+Research informing this policy:
+
+- Qin et al., *How Does Machine Translated User Interface Affect User Experience? A Study on Android Apps* (2017), DOI: [10.1109/ESEM.2017.58](https://doi.org/10.1109/ESEM.2017.58). The study reports misleading labels and flawed task sequences in some machine-translated Android interfaces.
+- Guerberof-Arenas, Moorkens & O'Brien, *The impact of translation modality on user experience* (2021), DOI: [10.1007/s10590-021-09267-z](https://doi.org/10.1007/s10590-021-09267-z). Released translations outperformed unedited machine translations for efficiency and satisfaction in a desktop word-processing study; the population and product differ from ExambroDX.
+- Marzuki et al., *Translation, Cross-Cultural Adaptation, and Validation of the Malay Version of the System Usability Scale Questionnaire for the Assessment of Mobile Apps* (2018), DOI: [10.2196/10308](https://doi.org/10.2196/10308). The Malay adaptation used forward/back translation, reconciliation, expert review, user face validation and reliability testing.
+- Mustafa et al., *Malay Version of the mHealth App Usability Questionnaire (M-MAUQ): Translation, Adaptation, and Validation Study* (2021), DOI: [10.2196/24457](https://doi.org/10.2196/24457). This health-app instrument study is not a direct exam-browser evaluation; its translation-validation method is useful as a process reference.
+- Android Developers, [Localize your app](https://developer.android.com/guide/topics/resources/localization) and [Test your app's accessibility](https://developer.android.com/tools/testing/testing_accessibility.html). Locale correctness and accessibility require both automated checks and device/user testing.
+
+Exam-authored questions, options, instructions, diagrams, and stimuli remain unchanged by app localization. Only ExambroDX-owned chrome, controls, status text, and explanatory copy are localized.

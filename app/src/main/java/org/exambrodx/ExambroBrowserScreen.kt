@@ -126,9 +126,9 @@ internal fun ExambroBrowserScreen(
                     ExamTab.UA -> UserAgentPage(userAgent, onUserAgentApply, language)
                     ExamTab.Requirements -> RequirementsPage(language)
                     ExamTab.CreateImport -> CreateImportPage(
-                        importedFileName, importedExamTitle, importedQuestionCount, address, onImportFile, onCreateEdx, onStartExam, onCreateShortcut
+                        importedFileName, importedExamTitle, importedQuestionCount, address, onImportFile, onCreateEdx, onStartExam, onCreateShortcut, language
                     )
-                    ExamTab.About -> AboutPage()
+                    ExamTab.About -> AboutPage(language)
                 }
             }
         }
@@ -182,7 +182,7 @@ private fun HomePage(
                     Text("✓", style = MaterialTheme.typography.displayMedium,
                         color = MaterialTheme.colorScheme.primary)
                     Text("ExambroDX", style = MaterialTheme.typography.headlineMedium)
-                    Text("Focused examination browser", style = MaterialTheme.typography.bodySmall,
+                    Text(locale.text("intro.tagline"), style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -326,7 +326,7 @@ private fun SettingsPage(
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(AppLanguage.fromTag(language).text("settings.browser_security"), style = MaterialTheme.typography.titleMedium)
-                Text("Manage exact HTTPS hostnames permitted for top-level exam navigation.")
+                Text(AppLanguage.fromTag(language).text("settings.security_help"))
                 Button(onClick = onAllowedHosts, modifier = Modifier.fillMaxWidth()) {
                     Text(AppLanguage.fromTag(language).text("settings.allowed_hosts"))
                 }
@@ -335,7 +335,7 @@ private fun SettingsPage(
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(AppLanguage.fromTag(language).text("settings.website_data"), style = MaterialTheme.typography.titleMedium)
-                Text("Clear WebView cookies, cache, form data, site storage and history. This may sign you out.")
+                Text(AppLanguage.fromTag(language).text("settings.data_help"))
                 Button(onClick = onClearWebsiteData, modifier = Modifier.fillMaxWidth()) {
                     Text(AppLanguage.fromTag(language).text("settings.clear_data"))
                 }
@@ -345,7 +345,7 @@ private fun SettingsPage(
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(AppLanguage.fromTag(language).text("settings.diagnostics"), style = MaterialTheme.typography.titleMedium)
-                    Text("Open the separate Flutter diagnostics surface.")
+                    Text(AppLanguage.fromTag(language).text("settings.diagnostics_help"))
                     TextButton(onClick = onOpenFlutterTools) { Text(AppLanguage.fromTag(language).text("settings.open_diagnostics")) }
                 }
             }
@@ -361,19 +361,19 @@ private fun UserAgentPage(current: String, onApply: (String) -> Unit, language: 
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("User Agent", style = MaterialTheme.typography.headlineMedium)
-        Text("The User-Agent string is sent to websites and can affect how they present their pages.")
+        Text(AppLanguage.fromTag(language).text("ua.title"), style = MaterialTheme.typography.headlineMedium)
+        Text(AppLanguage.fromTag(language).text("ua.description"))
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     RadioButton(selected = draft.isBlank(), onClick = { draft = "" })
                     Column {
-                        Text("System default", style = MaterialTheme.typography.titleSmall)
-                        Text("Use the Android System WebView default string.")
+                        Text(AppLanguage.fromTag(language).text("ua.system_default"), style = MaterialTheme.typography.titleSmall)
+                        Text(AppLanguage.fromTag(language).text("ua.system_help"))
                     }
                 }
                 Divider()
-                Text(if (language == "id") "10 Template User-Agent" else "10 User-Agent templates",
+                Text(AppLanguage.fromTag(language).text("ua.templates"),
                     style = MaterialTheme.typography.titleMedium)
                 val presets = listOf(
                     "System WebView default" to "",
@@ -391,28 +391,28 @@ private fun UserAgentPage(current: String, onApply: (String) -> Unit, language: 
                     TextButton(onClick = { draft = preset.second }, modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.fillMaxWidth()) {
                             Text("${index + 1}. ${preset.first}", style = MaterialTheme.typography.titleSmall)
-                            Text(if (preset.second.isBlank()) "Android System WebView default" else preset.second.take(88) + "…",
+                            Text(if (preset.second.isBlank()) AppLanguage.fromTag(language).text("ua.webview_default") else preset.second.take(88) + "…",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
                 Divider()
-                Text("Custom User-Agent", style = MaterialTheme.typography.titleSmall)
+                Text(AppLanguage.fromTag(language).text("ua.custom"), style = MaterialTheme.typography.titleSmall)
                 OutlinedTextField(
                     value = draft,
                     onValueChange = { draft = it },
                     modifier = Modifier.fillMaxWidth().testTag("custom-user-agent"),
                     minLines = 3,
-                    label = { Text("User-Agent string") },
-                    placeholder = { Text("Paste a custom User-Agent string") }
+                    label = { Text(AppLanguage.fromTag(language).text("ua.string")) },
+                    placeholder = { Text(AppLanguage.fromTag(language).text("ua.paste")) }
                 )
                 Button(
                     onClick = { onApply(draft.trim()) },
                     enabled = draft.isBlank() || draft.trim().length >= 20,
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("Apply User-Agent") }
-                Text("Changes apply to future page loads. A reload may be needed.", style = MaterialTheme.typography.bodySmall)
+                ) { Text(AppLanguage.fromTag(language).text("ua.apply")) }
+                Text(AppLanguage.fromTag(language).text("ua.future"), style = MaterialTheme.typography.bodySmall)
             }
         }
     }
@@ -427,47 +427,49 @@ private fun CreateImportPage(
     onImportFile: () -> Unit,
     onCreateEdx: () -> Unit,
     onStartExam: () -> Unit,
-    onCreateShortcut: () -> Unit
+    onCreateShortcut: () -> Unit,
+    language: String
 ) {
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Text("Create / Import", style = MaterialTheme.typography.headlineMedium)
-        Text("Create or import encrypted ExambroDX .edx examination packages. Package contents use AES-256-GCM.")
+        val locale = AppLanguage.fromTag(language)
+        Text(locale.text("create.title"), style = MaterialTheme.typography.headlineMedium)
+        Text(locale.text("create.description"))
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Import examination file", style = MaterialTheme.typography.titleMedium)
-                Text("Import an .edx package using Android's document picker. The package password is verified locally; no account or cloud service is used.")
-                Text("Selected: $importedFileName", style = MaterialTheme.typography.bodySmall)
-                Text("Unlocked exam: $importedExamTitle", style = MaterialTheme.typography.bodySmall)
-                Text("Question count: $importedQuestionCount", style = MaterialTheme.typography.bodySmall)
+                Text(locale.text("create.import_title"), style = MaterialTheme.typography.titleMedium)
+                Text(locale.text("create.import_help"))
+                Text(locale.text("create.selected").replace("{value}", importedFileName), style = MaterialTheme.typography.bodySmall)
+                Text(locale.text("create.unlocked").replace("{value}", importedExamTitle), style = MaterialTheme.typography.bodySmall)
+                Text(locale.text("create.count").replace("{value}", importedQuestionCount.toString()), style = MaterialTheme.typography.bodySmall)
                 Button(onClick = onImportFile, modifier = Modifier.fillMaxWidth()) {
-                    Text("Import .edx package")
+                    Text(locale.text("create.import_button"))
                 }
                 Button(onClick = onCreateEdx, modifier = Modifier.fillMaxWidth()) {
-                    Text("Create encrypted .edx package")
+                    Text(locale.text("create.package"))
                 }
                 Button(
                     onClick = onStartExam,
                     enabled = importedQuestionCount > 0,
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("Start exam session") }
+                ) { Text(locale.text("create.start")) }
             }
         }
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Create local exam shortcut", style = MaterialTheme.typography.titleMedium)
-                Text(if (address.isBlank()) "Enter an HTTPS exam address on Home first." else address)
+                Text(locale.text("create.shortcut_title"), style = MaterialTheme.typography.titleMedium)
+                Text(if (address.isBlank()) locale.text("create.shortcut_help") else address)
                 Button(
                     onClick = onCreateShortcut,
                     enabled = address.startsWith("https://", ignoreCase = true),
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("Save current address locally") }
+                ) { Text(locale.text("create.shortcut_save")) }
             }
         }
         Text(
-            "Exam questions are stored in the encrypted package and rendered locally. Answers remain in the active session memory; this standalone build does not upload results or calculate scores without an answer key.",
+            locale.text("create.package_note"),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -476,28 +478,24 @@ private fun CreateImportPage(
 
 @Composable
 private fun RequirementsPage(language: String) {
+    val locale = AppLanguage.fromTag(language)
     val rows = listOf(
-        "DND" to "Notification interruption status",
-        "Keyboard" to "Default IME and physical input devices",
-        "Bluetooth" to "Bluetooth adapter state",
-        "Sound mode" to "Ringer and vibration state",
-        "App integrity" to "Installer source and signing certificate",
-        "Environment" to "Clone, virtual and root indicators",
-        "Hardware" to "Physical device or emulator indicators"
+        "DND" to "requirements.dnd", "Keyboard" to "requirements.keyboard",
+        "Bluetooth" to "requirements.bluetooth", "Sound mode" to "requirements.sound",
+        "App integrity" to "requirements.integrity", "Environment" to "requirements.environment",
+        "Hardware" to "requirements.hardware"
     )
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(if (language == "id") "Persyaratan Perangkat" else "Device Requirements",
+        Text(locale.text("requirements.title"),
             style = MaterialTheme.typography.headlineMedium)
-        Text(if (language == "id")
-            "Pemeriksaan native belum terhubung. Status tidak akan dinyatakan lulus sebelum pemeriksaan tersedia."
-            else "Native device checks are not connected yet. No requirement will be marked passed until checks are available.")
-        rows.forEach { (name, description) ->
+        Text(locale.text("requirements.intro"))
+        rows.forEach { (name, descriptionKey) ->
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(name, style = MaterialTheme.typography.titleMedium)
-                    Text(description, style = MaterialTheme.typography.bodySmall)
-                    Text(if (language == "id") "Belum diperiksa" else "Not checked",
+                    Text(locale.text(descriptionKey), style = MaterialTheme.typography.bodySmall)
+                    Text(locale.text("requirements.not_checked"),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.labelMedium)
                 }
@@ -507,44 +505,45 @@ private fun RequirementsPage(language: String) {
 }
 
 @Composable
-private fun AboutPage() {
+private fun AboutPage(language: String) {
+    val locale = AppLanguage.fromTag(language)
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("About ExambroDX", style = MaterialTheme.typography.headlineMedium)
-        Text("Standalone Android examination browser", style = MaterialTheme.typography.titleMedium)
+        Text(locale.text("about.title"), style = MaterialTheme.typography.headlineMedium)
+        Text(locale.text("about.subtitle"), style = MaterialTheme.typography.titleMedium)
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Application", style = MaterialTheme.typography.titleMedium)
-                Text("Version 0.1.0")
-                Text("Minimum Android: 10 (API 29)")
-                Text("Target architecture: arm64-v8a")
-                Text("No ExambroDX backend, account, authentication or cloud service.")
+                Text(locale.text("about.application"), style = MaterialTheme.typography.titleMedium)
+                Text(locale.text("about.version"))
+                Text(locale.text("about.minimum"))
+                Text(locale.text("about.architecture"))
+                Text(locale.text("about.no_backend"))
             }
         }
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Browser and system", style = MaterialTheme.typography.titleMedium)
-                Text("Exam pages are rendered by Android System WebView supplied and updated separately by the device provider.")
-                Text("Kotlin / Java and Jetpack Compose provide the native application interface.")
-                Text("The optional tools build flavor uses Flutter for the separate diagnostics surface; the standard browser build does not bundle Flutter.")
-                Text("Native .edx packages use AES-256-GCM with password-based key derivation. See the format documentation for v1 details and current package limitations.")
+                Text(locale.text("about.browser_system"), style = MaterialTheme.typography.titleMedium)
+                Text(locale.text("about.webview"))
+                Text(locale.text("about.native_ui"))
+                Text(locale.text("about.flutter"))
+                Text(locale.text("about.package_crypto"))
             }
         }
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("License and warranty", style = MaterialTheme.typography.titleMedium)
-                Text("ExambroDX core source code: GNU Affero General Public License v3.0 only (AGPL-3.0-only).")
-                Text("The software is provided without warranty as described by the license. Third-party components retain their own licenses.")
-                Text("See the repository LICENSE and third-party notices for full legal terms and attributions.")
+                Text(locale.text("about.license"), style = MaterialTheme.typography.titleMedium)
+                Text(locale.text("about.license_text"))
+                Text(locale.text("about.warranty"))
+                Text(locale.text("about.notices"))
             }
         }
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Privacy and security", style = MaterialTheme.typography.titleMedium)
-                Text("No hidden telemetry or collection of exam credentials. Navigation policy and website data controls are handled locally.")
-                Text("Security restrictions are not a guarantee that a personal device is tamper-proof or that every external exam website is safe.")
+                Text(locale.text("about.privacy"), style = MaterialTheme.typography.titleMedium)
+                Text(locale.text("about.telemetry"))
+                Text(locale.text("about.security_disclaimer"))
             }
         }
     }
