@@ -35,6 +35,8 @@ import org.exambrodx.platform.WebViewSettingsAdapter
 import org.exambrodx.security.ExamOrigin
 import org.exambrodx.security.ExamUrlPolicy
 
+private const val EXTRA_OPEN_DIAGNOSTIC_LOGS = "org.exambrodx.OPEN_DIAGNOSTIC_LOGS"
+
 class MainActivity : ComponentActivity() {
     private lateinit var addressBar: EditText
     private lateinit var statusText: TextView
@@ -49,7 +51,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        DiagnosticLogStore.install(applicationContext)
         DiagnosticLogStore.info(applicationContext, "MainActivity", "Activity created")
         browserBackCallback = object : OnBackPressedCallback(false) {
             override fun handleOnBackPressed() {
@@ -63,6 +64,10 @@ class MainActivity : ComponentActivity() {
         onBackPressedDispatcher.addCallback(this, browserBackCallback)
         buildNativeInterface()
         configureBrowser()
+        if (intent.getBooleanExtra(EXTRA_OPEN_DIAGNOSTIC_LOGS, false)) {
+            DiagnosticLogStore.info(applicationContext, "Recovery", "Opened diagnostic logs after crash recovery")
+            showLogsTab(true)
+        }
     }
 
     private fun buildNativeInterface() {
@@ -276,7 +281,20 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun applyNativeTypeface(root: View, fontResource: Int) {
-        val typeface = resources.getFont(fontResource)
+        val typeface = try {
+            resources.getFont(fontResource)
+        } catch (error: android.content.res.Resources.NotFoundException) {
+            val resourceName = runCatching { resources.getResourceName(fontResource) }
+                .getOrDefault("0x" + fontResource.toString(16))
+            DiagnosticLogStore.error(
+                applicationContext,
+                "Typography",
+                "Unable to load native font resource $resourceName; using the system default.",
+                error
+            )
+            android.graphics.Typeface.DEFAULT
+        }
+
         fun apply(view: View) {
             if (view is TextView) view.typeface = typeface
             if (view is ViewGroup) {
