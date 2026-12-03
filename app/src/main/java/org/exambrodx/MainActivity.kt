@@ -714,45 +714,37 @@ class MainActivity : ComponentActivity() {
             .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
             .enableAutoZoom()
             .build()
-        statusValue = if (AppLanguage.fromTag(appLanguageValue).isIndonesian || AppLanguage.fromTag(appLanguageValue).isMalay) "Membuka pemindai QR..." else "Opening QR scanner..."
+        statusValue = AppLanguage.fromTag(appLanguageValue).text("status.qr_opening")
         GmsBarcodeScanning.getClient(this, options)
             .startScan()
             .addOnSuccessListener { barcode ->
                 val scannedValue = barcode.rawValue?.trim()
                 if (scannedValue.isNullOrEmpty()) {
-                    statusValue = if (appLanguageValue == "id") {
-                        "Kode QR tidak berisi teks yang dapat dibaca."
-                    } else {
-                        "The QR code did not contain readable text."
-                    }
+                    statusValue = AppLanguage.fromTag(appLanguageValue).text("status.qr_empty")
                 } else {
                     addressValue = scannedValue
                     openAddress(scannedValue)
                 }
             }
             .addOnCanceledListener {
-                statusValue = if (appLanguageValue == "id") "Pemindaian QR dibatalkan." else "QR scan cancelled."
+                statusValue = AppLanguage.fromTag(appLanguageValue).text("status.qr_cancelled")
             }
             .addOnFailureListener {
-                statusValue = if (appLanguageValue == "id") {
-                    "Pemindai QR tidak tersedia. Periksa Google Play services atau masukkan tautan HTTPS secara manual."
-                } else {
-                    "QR scanner unavailable. Check Google Play services or enter the HTTPS link manually."
-                }
+                statusValue = AppLanguage.fromTag(appLanguageValue).text("status.qr_unavailable")
             }
     }
 
     private fun openAddress(rawAddress: String) {
         val parsed = ExamUrlPolicy.parseInitialUrl(rawAddress)
         if (parsed == null) {
-            statusValue = if (appLanguageValue == "id") "Alamat tidak valid. Gunakan URL HTTPS pada port standar." else "Invalid address. Use a valid HTTPS URL on the default port."
+            statusValue = AppLanguage.fromTag(appLanguageValue).text("status.invalid_https")
             return
         }
         examOrigin = parsed.second
         val saved = getSharedPreferences(PREFERENCES, MODE_PRIVATE)
             .getStringSet(ALLOWED_HOSTS_KEY, emptySet()).orEmpty()
         allowedHosts = saved.toSet() + parsed.second.host
-        statusValue = if (appLanguageValue == "id") "Membuka " + parsed.second.host else "Opening " + parsed.second.host
+        statusValue = AppLanguage.fromTag(appLanguageValue).text("status.opening_host") + parsed.second.host
         progressValue = 0
         isLoadingValue = true
         webView.loadUrl(parsed.first.toString())
