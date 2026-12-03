@@ -99,7 +99,7 @@ internal fun ExambroBrowserScreen(
                             selected = selectedTab == tab,
                             onClick = { onTabSelected(tab) },
                             icon = { Text(tab.glyph, style = MaterialTheme.typography.labelLarge) },
-                            label = { Text(tab.title, maxLines = 1) },
+                            label = { Text(AppLanguage.fromTag(language).text("nav." + when (tab) { ExamTab.Home -> "home"; ExamTab.Setting -> "settings"; ExamTab.UA -> "ua"; ExamTab.CreateImport -> "create_import"; ExamTab.About -> "about"; ExamTab.Requirements -> "requirements" }), maxLines = 1) },
                             alwaysShowLabel = true,
                             modifier = Modifier.testTag("tab-${tab.name.lowercase()}")
                         )
@@ -161,7 +161,9 @@ private fun HomePage(
         kotlinx.coroutines.delay(2200)
         introVisible = false
     }
-    val isId = language == "id"
+    val locale = AppLanguage.fromTag(language)
+    val isId = locale.isIndonesian
+    val isMs = locale.isMalay
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 14.dp),
@@ -185,13 +187,13 @@ private fun HomePage(
                 }
             }
         }
-        Text("Welcome to ExambroDX", style = MaterialTheme.typography.headlineSmall)
-        Text("No Paper, No Cheating", style = MaterialTheme.typography.titleMedium,
+        Text(locale.text("home.welcome"), style = MaterialTheme.typography.headlineSmall)
+        Text(locale.text("home.tagline"), style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.primary)
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Last Session History", style = MaterialTheme.typography.titleMedium)
-                Text(if (isId) "Belum ada riwayat sesi." else "No previous exam session.",
+                Text(locale.text("home.history"), style = MaterialTheme.typography.titleMedium)
+                Text(locale.text("home.no_history"),
                     style = MaterialTheme.typography.bodyMedium)
                 Text(status, style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -203,33 +205,33 @@ private fun HomePage(
             onValueChange = { linkDraft = it; onAddressChange(it) },
             modifier = Modifier.fillMaxWidth().testTag("home-exam-link"),
             singleLine = true,
-            label = { Text(if (isId) "Tautan ujian HTTPS" else "HTTPS exam link") },
+            label = { Text(locale.text("home.exam_link")) },
             placeholder = { Text("https://exam.example") }
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Button(onClick = onImportFile, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
-                Text(if (isId) "Berkas" else "Input File", maxLines = 1)
+                Text(locale.text("home.file"), maxLines = 1)
             }
             Button(onClick = onOpen, enabled = linkDraft.startsWith("https://", ignoreCase = true),
                 modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
-                Text(if (isId) "Tautan" else "Input Link", maxLines = 1)
+                Text(locale.text("home.link"), maxLines = 1)
             }
             Button(onClick = onScanQr, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
-                Text(if (isId) "Pindai QR" else "Scan QR", maxLines = 1)
+                Text(locale.text("home.scan_qr"), maxLines = 1)
             }
         }
         Button(onClick = { onAddressChange(linkDraft); onShowRequirements() },
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-            Text(if (isId) "Persyaratan Perangkat" else "Device Requirements")
+            Text(locale.text("home.device_requirements"))
         }
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Needs Requirements", style = MaterialTheme.typography.titleMedium)
-                Text(if (isId) "Pemeriksaan perangkat belum dijalankan." else "Device checks have not run yet.",
+                Text(locale.text("home.checks_not_run"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Button(onClick = onShowRequirements, modifier = Modifier.fillMaxWidth()) {
-                    Text("Restore Setting")
+                    Text(locale.text("home.open_requirements"))
                 }
             }
         }
@@ -243,12 +245,12 @@ private fun HomePage(
                     Text(status, style = MaterialTheme.typography.bodySmall)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = onBack, enabled = canGoBack,
-                            modifier = Modifier.weight(1f)) { Text("Back") }
+                            modifier = Modifier.weight(1f)) { Text(locale.text("browser.back")) }
                         Button(onClick = onForward, enabled = canGoForward,
-                            modifier = Modifier.weight(1f)) { Text("Forward") }
+                            modifier = Modifier.weight(1f)) { Text(locale.text("browser.forward")) }
                         Button(onClick = if (isLoading) onStop else onReload,
                             modifier = Modifier.weight(1f)) {
-                            Text(if (isLoading) "Stop" else "Reload")
+                            Text(if (isLoading) locale.text("browser.stop") else locale.text("browser.reload"))
                         }
                     }
                 }
@@ -276,24 +278,30 @@ private fun SettingsPage(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Text(if (language == "id") "Pengaturan" else "Settings", style = MaterialTheme.typography.headlineMedium)
-        Text(if (language == "id") "Kontrol aplikasi lokal. Tidak ada akun ExambroDX atau sinkronisasi cloud." else "Local application controls. No ExambroDX account or cloud sync is used.")
+        Text(AppLanguage.fromTag(language).text("settings.title"), style = MaterialTheme.typography.headlineMedium)
+        Text(AppLanguage.fromTag(language).text("settings.local_only"))
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(if (language == "id") "Bahasa" else "Language", style = MaterialTheme.typography.titleMedium)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(selected = language == "en", onClick = { onLanguageChange("en") })
-                    Text("English")
-                    Spacer(Modifier.weight(1f))
-                    RadioButton(selected = language == "id", onClick = { onLanguageChange("id") })
-                    Text("Bahasa Indonesia")
+                Text(AppLanguage.fromTag(language).text("settings.language"), style = MaterialTheme.typography.titleMedium)
+                AppLanguage.entries.forEach { option ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            .clickable { onLanguageChange(option.tag) },
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(
+                            selected = AppLanguage.fromTag(language) == option,
+                            onClick = { onLanguageChange(option.tag) }
+                        )
+                        Text(option.label)
+                    }
                 }
             }
         }
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Appearance", style = MaterialTheme.typography.titleMedium)
-                Text("Choose a visual profile. This setting is independent of language and accessibility support.")
+                Text(AppLanguage.fromTag(language).text("settings.appearance"), style = MaterialTheme.typography.titleMedium)
+                Text(AppLanguage.fromTag(language).text("settings.appearance_help"))
                 AppearanceProfile.entries.forEach { profile ->
                     Row(
                         modifier = Modifier
@@ -317,28 +325,28 @@ private fun SettingsPage(
         }
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Browser security", style = MaterialTheme.typography.titleMedium)
+                Text(AppLanguage.fromTag(language).text("settings.browser_security"), style = MaterialTheme.typography.titleMedium)
                 Text("Manage exact HTTPS hostnames permitted for top-level exam navigation.")
                 Button(onClick = onAllowedHosts, modifier = Modifier.fillMaxWidth()) {
-                    Text("Manage allowed hosts")
+                    Text(AppLanguage.fromTag(language).text("settings.allowed_hosts"))
                 }
             }
         }
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Website data", style = MaterialTheme.typography.titleMedium)
+                Text(AppLanguage.fromTag(language).text("settings.website_data"), style = MaterialTheme.typography.titleMedium)
                 Text("Clear WebView cookies, cache, form data, site storage and history. This may sign you out.")
                 Button(onClick = onClearWebsiteData, modifier = Modifier.fillMaxWidth()) {
-                    Text("Clear website data")
+                    Text(AppLanguage.fromTag(language).text("settings.clear_data"))
                 }
             }
         }
         if (showFlutterTools) {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Diagnostics", style = MaterialTheme.typography.titleMedium)
+                    Text(AppLanguage.fromTag(language).text("settings.diagnostics"), style = MaterialTheme.typography.titleMedium)
                     Text("Open the separate Flutter diagnostics surface.")
-                    TextButton(onClick = onOpenFlutterTools) { Text("Open Flutter diagnostics") }
+                    TextButton(onClick = onOpenFlutterTools) { Text(AppLanguage.fromTag(language).text("settings.open_diagnostics")) }
                 }
             }
         }
