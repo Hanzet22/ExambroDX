@@ -7,6 +7,7 @@ plugins {
 android {
     namespace = "org.exambrodx"
     compileSdk = 36
+    ndkVersion = "27.2.12479018"
     defaultConfig {
         applicationId = "org.exambrodx"
         minSdk = 31
@@ -28,6 +29,13 @@ android {
         }
     }
     sourceSets["tools"].java.srcDir(layout.buildDirectory.dir("generated/source/pigeon/tools/kotlin"))
+    sourceSets["main"].jniLibs.srcDir(layout.buildDirectory.dir("generated/rustJniLibs"))
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -48,6 +56,31 @@ android {
     }
     testOptions { unitTests.isReturnDefaultValues = true }
 }
+
+val rustJniLibsDir = layout.buildDirectory.dir("generated/rustJniLibs")
+val buildRustPolicy by tasks.registering(Exec::class) {
+    val rustManifest = rootProject.file("rust-core/Cargo.toml")
+    inputs.files(rootProject.fileTree("rust-core"))
+    outputs.dir(rustJniLibsDir)
+    workingDir(rootProject.projectDir)
+    environment(
+        "ANDROID_NDK_HOME",
+        System.getenv("ANDROID_NDK_HOME")
+            ?: "${System.getenv("ANDROID_HOME")}/ndk/27.2.12479018"
+    )
+    commandLine(
+        "cargo", "ndk", "-t", "arm64-v8a", "-o", rustJniLibsDir.get().asFile.absolutePath,
+        "build", "--manifest-path", rustManifest.absolutePath, "--release"
+    )
+}
+
+tasks.named("preBuild").configure { dependsOn(buildRustPolicy) }
+tasks.configureEach {
+    if (name.startsWith("configureCMake") || name.startsWith("buildCMake")) {
+        dependsOn(buildRustPolicy)
+    }
+}
+
 dependencies {
     implementation("androidx.activity:activity-ktx:1.10.1")
     implementation("androidx.activity:activity-compose:1.10.1")
