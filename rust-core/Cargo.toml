@@ -8,6 +8,7 @@ license = "AGPL-3.0-only"
 [lib]
 name = "exambrodx_policy_core"
 path = "src/lib.rs"
+crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 url = "=2.5.4"
