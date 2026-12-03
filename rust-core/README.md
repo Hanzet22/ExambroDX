@@ -1,27 +1,25 @@
-# Rust core
+# Rust policy core
 
-This directory will contain the Rust library for platform-independent logic.
+This crate contains deterministic, platform-independent URL and exact-host policy logic for the ExambroDX Student Version.
 
-Initial candidates:
-- URL normalization and validation.
-- Local allowlist / navigation policy.
-- Configuration parsing and validation.
+## Implemented
 
-Target: Android aarch64 (arm64-v8a), exposed through a narrow JNI or C ABI.
+- HTTPS URL parsing with the standards-aware Rust `url` crate.
+- Rejects unsupported schemes, credentials, and non-default ports.
+- Validates hostname-only allowlist entries.
+- Exact hostname matching for top-level navigation; subdomains are not implicitly trusted.
+- Unit tests for normalization, invalid inputs, and exact-host behavior.
 
-No Rust HTTP server is planned.
+Run locally:
 
+```sh
+cargo fmt --manifest-path rust-core/Cargo.toml --all -- --check
+cargo clippy --manifest-path rust-core/Cargo.toml --all-targets -- -D warnings
+cargo test --manifest-path rust-core/Cargo.toml
+```
 
-## First module: URL policy
+## Android integration boundary
 
-The Rust core is the intended owner of deterministic, platform-independent policy logic shared by Android integration tests and native callers.
+The Kotlin `ExamUrlPolicy` remains the active runtime implementation until an Android NDK/JNI build is reproducible and the Rust behavior is proven equivalent with shared test vectors. Do not switch the runtime to Rust before that gate passes.
 
-Planned API:
-- Parse an HTTPS URL into a normalized host and effective port.
-- Validate a hostname-only allowlist entry.
-- Decide whether top-level navigation is allowed by exact host match.
-- Reject userinfo, unsupported schemes, non-default ports, and malformed hostnames.
-
-Use a standards-aware URL parser. Do not implement URL parsing with string splitting or substring matching. Do not accept credentials, answer data, page text, cookies, or file contents as inputs.
-
-Target triple: \`aarch64-linux-android\` (\`arm64-v8a\`). JNI integration will follow only after a reproducible NDK build and Kotlin fallback behavior are validated. Kotlin's tested policy remains the active runtime implementation until then.
+Target Android ABI: `aarch64-linux-android` (`arm64-v8a`). No network service, credential handling, exam-answer processing, or page-content ingestion belongs in this crate.
