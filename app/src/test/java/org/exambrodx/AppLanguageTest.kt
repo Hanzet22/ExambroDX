@@ -41,4 +41,16 @@ class AppLanguageTest {
         assertEquals("Cipta / Import", AppLanguage.MS_MY.text("create.title"))
         assertEquals("Perihal ExambroDX", AppLanguage.MS_MY.text("about.title"))
     }
+    @Test
+    fun localizesNativeQuestionAndSecurityDialogsAcrossAllLocales() {
+        assertEquals("Choose question type", AppLanguage.EN_US.text("native.choose_type"))
+        assertEquals("Pilih jenis soal", AppLanguage.ID_ID.text("native.choose_type"))
+        assertEquals("Pilih jenis soalan", AppLanguage.MS_MY.text("native.choose_type"))
+        assertEquals("Tambahkan soal pilihan tunggal", AppLanguage.ID_ID.text("native.add_single"))
+        assertEquals("Tambah soalan pilihan berganda", AppLanguage.MS_MY.text("native.add_multiple"))
+        assertEquals("Hapus data situs web?", AppLanguage.ID_ID.text("native.clear_title"))
+        assertEquals("Padam data laman web?", AppLanguage.MS_MY.text("native.clear_title"))
+        assertEquals("Host HTTPS yang diizinkan", AppLanguage.ID_ID.text("native.allowed"))
+        assertEquals("Hos HTTPS yang dibenarkan", AppLanguage.MS_MY.text("native.allowed"))
+    }
 }
