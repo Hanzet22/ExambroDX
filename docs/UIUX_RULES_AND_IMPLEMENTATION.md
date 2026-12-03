@@ -169,7 +169,17 @@ No language should be introduced into the critical runtime path solely to demons
 
 Automated checks are necessary but insufficient. Record test device, Android version, WebView provider version, assistive technology, scenario, result, and unresolved issue. Test the native shell separately from external exam pages: ExambroDX cannot guarantee that third-party exam content is accessible.
 
-## 7. Delivery sequence
+## 7. Evidence base
+
+The following literature informs design decisions; it does not replace normative standards or direct user testing:
+
+- Clinical classification and congenital/acquired distinction: [Has16], [Bos19], [Sim16b]. Congenital subtype labels describe broad cone-related differences, while acquired dyschromatopsia can have different causes and patterns. Do not infer an individual's needs from a label alone.
+- Recoloring-tool limitations and user variation: [Ged23]. The study observed participants switching or toggling filters and described cases where recoloring disrupted familiar cues. This supports optional, reversible modes rather than a forced global filter.
+- Mobile alternative color modes: [And25], [Zha24]. Findings support user control and consideration of color naturalness, preference, and task context; they do not establish one universally best filter.
+- CVD design resources: [Ged25]. The scoping review highlights the need for redundant encoding and stronger practical design support, while warning that simulation tools are not substitutes for evaluation with people who have CVD.
+- Mobile accessibility evaluation: [Per24], [Alo22], [Kri24]. Use automated tools to catch some defects, but retain manual assistive-technology and user testing, including motor-access scenarios.
+
+## 8. Delivery sequence
 
 1. Foundation: theme profiles, shared typography/spacing/components, preference persistence.
 2. Localization: EN/ID resources and locale switching.
