@@ -163,8 +163,6 @@ internal object DiagnosticLogStore {
         ApplicationExitInfo.REASON_FREEZER -> "App freezer"
         ApplicationExitInfo.REASON_PACKAGE_STATE_CHANGE -> "Package state changed"
         ApplicationExitInfo.REASON_PACKAGE_UPDATED -> "Package updated"
-        ApplicationExitInfo.REASON_MEMORY_LIMITER -> "Memory limit exceeded"
-        ApplicationExitInfo.REASON_ANOMALY -> "System resource anomaly"
         ApplicationExitInfo.REASON_OTHER -> "Other"
         else -> "Unknown (unmapped reason)"
     }
