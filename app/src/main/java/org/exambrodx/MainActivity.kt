@@ -61,7 +61,7 @@ class MainActivity : ComponentActivity() {
     private var isLoadingValue by androidx.compose.runtime.mutableStateOf(false)
     private var selectedTabValue by androidx.compose.runtime.mutableStateOf(ExamTab.Home)
     private var appearanceProfileValue by androidx.compose.runtime.mutableStateOf(AppearanceProfile.FOLLOW_APP_DEFAULT)
-    private var appLanguageValue by androidx.compose.runtime.mutableStateOf("en")
+    private var appLanguageValue by androidx.compose.runtime.mutableStateOf(AppLanguage.EN_US.tag)
     private var userAgentValue by androidx.compose.runtime.mutableStateOf("")
     private var importedFileNameValue by androidx.compose.runtime.mutableStateOf("No file selected")
     private var importedExamTitleValue by androidx.compose.runtime.mutableStateOf("No .edx package imported")
@@ -149,7 +149,7 @@ class MainActivity : ComponentActivity() {
             ?.let { stored -> runCatching { AppearanceProfile.valueOf(stored) }.getOrNull() }
             ?: AppearanceProfile.FOLLOW_APP_DEFAULT
         appLanguageValue = getSharedPreferences(PREFERENCES, MODE_PRIVATE)
-            .getString(APP_LANGUAGE_KEY, "en")?.takeIf { it == "en" || it == "id" } ?: "en"
+            .getString(APP_LANGUAGE_KEY, AppLanguage.EN_US.tag)?.let { AppLanguage.fromTag(it).tag } ?: AppLanguage.EN_US.tag
         browserBackCallback = object : OnBackPressedCallback(false) {
             override fun handleOnBackPressed() {
                 if (::webView.isInitialized && webView.canGoBack()) {
@@ -256,7 +256,7 @@ class MainActivity : ComponentActivity() {
                 },
                 language = appLanguageValue,
                 onLanguageChange = { language ->
-                    appLanguageValue = if (language == "id") "id" else "en"
+                    appLanguageValue = AppLanguage.fromTag(language).tag
                     getSharedPreferences(PREFERENCES, MODE_PRIVATE).edit()
                         .putString(APP_LANGUAGE_KEY, appLanguageValue)
                         .apply()
@@ -714,7 +714,7 @@ class MainActivity : ComponentActivity() {
             .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
             .enableAutoZoom()
             .build()
-        statusValue = if (appLanguageValue == "id") "Membuka pemindai QR..." else "Opening QR scanner..."
+        statusValue = if (AppLanguage.fromTag(appLanguageValue).isIndonesian || AppLanguage.fromTag(appLanguageValue).isMalay) "Membuka pemindai QR..." else "Opening QR scanner..."
         GmsBarcodeScanning.getClient(this, options)
             .startScan()
             .addOnSuccessListener { barcode ->
