@@ -18,13 +18,13 @@ pub fn parse_https_url(raw: &str) -> Option<Url> {
     if !parsed.username().is_empty() || parsed.password().is_some() {
         return None;
     }
-    let authority = parsed
-        .as_str()
+    let raw_authority = raw
+        .trim()
         .split_once("://")?
         .1
         .split(|character| matches!(character, '/' | '?' | '#'))
         .next()?;
-    if authority.contains('@') {
+    if !raw_authority.is_ascii() || raw_authority.contains('@') {
         return None;
     }
     let _host = parsed.host_str().filter(|host| !host.is_empty())?;
@@ -42,6 +42,7 @@ pub fn parse_https_url(raw: &str) -> Option<Url> {
 pub fn parse_allowed_host(raw: &str) -> Option<String> {
     let candidate = raw.trim();
     if candidate.is_empty()
+        || !candidate.is_ascii()
         || candidate
             .chars()
             .any(|ch| matches!(ch, '/' | ':' | '@' | '?' | '#' | '*'))
@@ -159,6 +160,7 @@ mod tests {
         assert!(parse_https_url("file:///sdcard/exam.html").is_none());
         assert!(parse_https_url("https://user:pass@example.com").is_none());
         assert!(parse_https_url("https://@example.com").is_none());
+        assert!(parse_https_url("https://例え.テスト").is_none());
         assert!(parse_https_url("https://example.com:8443").is_none());
     }
 
@@ -186,6 +188,7 @@ mod tests {
             "example.com.",
             "example..com",
             "example.com?x=1",
+            "例え.テスト",
         ] {
             assert!(parse_allowed_host(invalid).is_none(), "{invalid}");
         }
