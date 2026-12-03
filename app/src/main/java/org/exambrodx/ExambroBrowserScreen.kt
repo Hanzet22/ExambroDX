@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -79,9 +80,11 @@ internal fun ExambroBrowserScreen(
     onAllowedHosts: () -> Unit,
     onClearWebsiteData: () -> Unit,
     showFlutterTools: Boolean,
-    onOpenFlutterTools: () -> Unit
+    onOpenFlutterTools: () -> Unit,
+    appearanceProfile: AppearanceProfile,
+    onAppearanceProfileChange: (AppearanceProfile) -> Unit
 ) {
-    MaterialTheme {
+    ExambroDxTheme(profile = appearanceProfile) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             contentWindowInsets = WindowInsets.safeDrawing,
@@ -212,7 +215,9 @@ private fun SettingsPage(
     onAllowedHosts: () -> Unit,
     onClearWebsiteData: () -> Unit,
     showFlutterTools: Boolean,
-    onOpenFlutterTools: () -> Unit
+    onOpenFlutterTools: () -> Unit,
+    appearanceProfile: AppearanceProfile,
+    onAppearanceProfileChange: (AppearanceProfile) -> Unit
 ) {
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
@@ -220,6 +225,31 @@ private fun SettingsPage(
     ) {
         Text("Settings", style = MaterialTheme.typography.headlineMedium)
         Text("Local application controls. No ExambroDX account or cloud sync is used.")
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Appearance", style = MaterialTheme.typography.titleMedium)
+                Text("Choose a visual profile. This setting is independent of language and accessibility support.")
+                AppearanceProfile.entries.forEach { profile ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clickable { onAppearanceProfileChange(profile) },
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(
+                            selected = appearanceProfile == profile,
+                            onClick = { onAppearanceProfileChange(profile) }
+                        )
+                        Column(modifier = Modifier.weight(1f).padding(vertical = 6.dp)) {
+                            Text(profile.title, style = MaterialTheme.typography.bodyLarge)
+                            Text(profile.description, style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+        }
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Browser security", style = MaterialTheme.typography.titleMedium)
