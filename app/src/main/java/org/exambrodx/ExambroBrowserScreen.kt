@@ -226,7 +226,7 @@ private fun HomePage(
         }
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Needs Requirements", style = MaterialTheme.typography.titleMedium)
+                Text(AppLanguage.fromTag(language).text("home.device_requirements"), style = MaterialTheme.typography.titleMedium)
                 Text(locale.text("home.checks_not_run"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
