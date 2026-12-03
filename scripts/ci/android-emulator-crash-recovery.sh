@@ -46,7 +46,7 @@ wait_for_app_process() {
 }
 
 get_app_pids() {
-  adb shell pidof "$PACKAGE" 2>/dev/null | tr -d '\r'
+  adb shell pidof "$PACKAGE" 2>/dev/null | tr -d '\r' || true
 }
 
 wait_for_pid_exit() {
