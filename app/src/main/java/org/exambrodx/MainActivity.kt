@@ -29,6 +29,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.core.content.res.ResourcesCompat
 import androidx.activity.OnBackPressedCallback
 import org.exambrodx.platform.ObscuredTouchPolicy
 import org.exambrodx.platform.WebViewSettingsAdapter
@@ -282,7 +283,7 @@ class MainActivity : ComponentActivity() {
 
     private fun applyNativeTypeface(root: View, fontResource: Int) {
         val typeface = try {
-            resources.getFont(fontResource)
+            ResourcesCompat.getFont(this, fontResource) ?: android.graphics.Typeface.DEFAULT
         } catch (error: android.content.res.Resources.NotFoundException) {
             val resourceName = runCatching { resources.getResourceName(fontResource) }
                 .getOrDefault("0x" + fontResource.toString(16))
