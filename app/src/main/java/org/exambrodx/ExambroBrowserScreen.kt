@@ -116,7 +116,7 @@ internal fun ExambroBrowserScreen(
                     ExamTab.Home -> HomePage(
                         address, onAddressChange, status, progress, canGoBack, canGoForward, isLoading, webView,
                         onOpen, onBack, onForward, onReload, onStop, onImportFile,
-                        onShowRequirements = { onTabSelected(ExamTab.Requirements) }, language
+                        onShowRequirements = { onTabSelected(ExamTab.Requirements) }, language = language
                     )
                     ExamTab.Setting -> SettingsPage(
                         status, onAllowedHosts, onClearWebsiteData, showFlutterTools, onOpenFlutterTools,
