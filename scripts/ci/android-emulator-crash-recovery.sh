@@ -121,6 +121,7 @@ smoke_test_native_fonts() {
   local fonts=("SimpleX Sans" "Amarna" "Paperlogy" "Old Newspaper" "Orbix" "Toronto" "HS Luna Obscura")
   local index=0
   echo "Smoke-test all native font choices"
+  launch_app
   adb logcat -c
   tap_ui_text "Typography" "$OUT/window-font-menu.xml"
   for font in "${fonts[@]}"; do
