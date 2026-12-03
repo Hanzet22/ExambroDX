@@ -58,6 +58,7 @@ class MainActivity : ComponentActivity() {
     private var isLoadingValue by androidx.compose.runtime.mutableStateOf(false)
     private var selectedTabValue by androidx.compose.runtime.mutableStateOf(ExamTab.Home)
     private var appearanceProfileValue by androidx.compose.runtime.mutableStateOf(AppearanceProfile.FOLLOW_APP_DEFAULT)
+    private var appLanguageValue by androidx.compose.runtime.mutableStateOf("en")
     private var userAgentValue by androidx.compose.runtime.mutableStateOf("")
     private var importedFileNameValue by androidx.compose.runtime.mutableStateOf("No file selected")
     private var importedExamTitleValue by androidx.compose.runtime.mutableStateOf("No .edx package imported")
@@ -144,6 +145,8 @@ class MainActivity : ComponentActivity() {
             .getString(APPEARANCE_PROFILE_KEY, AppearanceProfile.FOLLOW_APP_DEFAULT.name)
             ?.let { stored -> runCatching { AppearanceProfile.valueOf(stored) }.getOrNull() }
             ?: AppearanceProfile.FOLLOW_APP_DEFAULT
+        appLanguageValue = getSharedPreferences(PREFERENCES, MODE_PRIVATE)
+            .getString(APP_LANGUAGE_KEY, "en")?.takeIf { it == "en" || it == "id" } ?: "en"
         browserBackCallback = object : OnBackPressedCallback(false) {
             override fun handleOnBackPressed() {
                 if (::webView.isInitialized && webView.canGoBack()) {
@@ -245,6 +248,13 @@ class MainActivity : ComponentActivity() {
                     appearanceProfileValue = profile
                     getSharedPreferences(PREFERENCES, MODE_PRIVATE).edit()
                         .putString(APPEARANCE_PROFILE_KEY, profile.name)
+                        .apply()
+                },
+                language = appLanguageValue,
+                onLanguageChange = { language ->
+                    appLanguageValue = if (language == "id") "id" else "en"
+                    getSharedPreferences(PREFERENCES, MODE_PRIVATE).edit()
+                        .putString(APP_LANGUAGE_KEY, appLanguageValue)
                         .apply()
                 }
             )
@@ -807,6 +817,7 @@ class MainActivity : ComponentActivity() {
     companion object {
         private const val PREFERENCES = "exambrodx_local_preferences"
         private const val APPEARANCE_PROFILE_KEY = "appearance_profile"
+        private const val APP_LANGUAGE_KEY = "app_language"
         private const val ALLOWED_HOSTS_KEY = "allowed_exact_https_hosts"
         private const val EXAM_SHORTCUTS_KEY = "local_exam_shortcuts"
         private const val MAX_EDX_PACKAGE_BYTES = 64 * 1024 * 1024
