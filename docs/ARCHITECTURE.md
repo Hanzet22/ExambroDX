@@ -39,11 +39,11 @@ Owns WebView configuration, navigation callbacks, page-load state, safe browsing
 
 ### Rust core
 
-Candidate responsibilities: URL normalization, allowlist matching, configuration validation, and deterministic policy logic. Keep APIs small and data-oriented.
+Implements standards-aware HTTPS URL parsing, hostname allowlist validation, and exact-host top-level navigation matching. Exposes a narrow C ABI consumed by the C++ JNI bridge. Keep APIs small and data-oriented; Kotlin retains a tested fallback.
 
-### C++ NDK module
+### C++ NDK bridge
 
-Reserved for a measured native requirement such as a platform-independent parser or performance-critical routine. Do not create a second browser engine or duplicate Rust logic merely to use C++.
+The current C++ component is a narrow JNI adapter between Kotlin and the Rust policy core. It converts Java strings/arrays into the Rust C ABI call and returns the decision. URL parsing and exact-host policy remain in Rust; do not duplicate that logic in C++. Do not create a second browser engine.
 
 
 ## 3. Native boundaries
