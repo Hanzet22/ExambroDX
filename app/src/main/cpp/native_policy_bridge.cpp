@@ -1,12 +1,13 @@
 #include <jni.h>
 
+#include <cstddef>
 #include <string>
 #include <vector>
 
 extern "C" bool edx_allows_main_frame_navigation(
     const char* raw_url,
     const char* const* allowed_hosts,
-    size_t host_count
+    std::size_t host_count
 );
 
 extern "C" JNIEXPORT jboolean JNICALL
