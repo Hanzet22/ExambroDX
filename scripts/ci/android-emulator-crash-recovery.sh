@@ -83,8 +83,14 @@ from pathlib import Path
 xml = Path(sys.argv[1]).read_text(errors="replace")
 label = sys.argv[2]
 for node in re.findall(r'<node[^>]*>', xml):
-    match = re.search(r'\btext="([^"]*)"', node)
-    if not match or html.unescape(match.group(1)) != label:
+    text_match = re.search(r'\btext="([^"]*)"', node)
+    desc_match = re.search(r'\bcontent-desc="([^"]*)"', node)
+    values = [
+        html.unescape(match.group(1)).strip()
+        for match in (text_match, desc_match)
+        if match
+    ]
+    if not any(value.casefold() == label.casefold() for value in values):
         continue
     bounds = re.search(r'\bbounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
     if bounds:
@@ -92,7 +98,7 @@ for node in re.findall(r'<node[^>]*>', xml):
         print((x1 + x2) // 2, (y1 + y2) // 2)
         break
 else:
-    raise SystemExit("UI text not found: " + label)
+    raise SystemExit("UI text/content description not found: " + label)
 PY
 )
   adb shell input tap "$tap_x" "$tap_y"
