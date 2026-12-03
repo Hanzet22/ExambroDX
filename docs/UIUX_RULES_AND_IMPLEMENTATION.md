@@ -96,7 +96,7 @@ These are ExambroDX visual profiles, not claims about a display panel's physical
 
 ### Language
 
-Supported language targets: English (EN) and Indonesian (ID). All user-facing strings must eventually move to localized resources, including navigation labels, settings, dialogs, errors, accessibility descriptions, and status messages. Language changes must not mutate unrelated app state. The default language and fallback policy remain an explicit product decision until finalized; do not silently assume one.
+Supported app locales: English (United States) (en-US), English (United Kingdom) (en-GB), Bahasa Indonesia (id-ID), and Bahasa Melayu (Malaysia) (ms-MY). Use the dictionary and terminology hierarchy in docs/LOCALIZATION_AND_TERMINOLOGY.md. All user-facing strings must eventually be localized, including navigation labels, settings, dialogs, errors, accessibility descriptions, and status messages. Language changes must not mutate unrelated app state. Never translate exam-authored content.
 
 ## 5. Accessibility rules by user need
 
@@ -157,7 +157,7 @@ Required design rules:
 
 ### Typography and localization
 
-- Test EN and ID for wrapping, long labels, punctuation, and dynamic text.
+- Test en-US, en-GB, id-ID, and ms-MY for wrapping, long labels, punctuation, and dynamic text.
 - Support Unicode and font fallback.
 - Do not bake UI labels into images.
 - Verify text scaling, focus order, and screen-reader names after localization.
@@ -187,7 +187,7 @@ No language should be introduced into the critical runtime path solely to demons
 | Color independence | Status is never color-only | Grayscale/CVD simulation review plus human review |
 | Themes | All eight profiles cover every native surface and state | Theme regression matrix |
 | Dynamic color | Supported Android versions use dynamic scheme; unsupported versions use fallback | API-level test |
-| Language | EN/ID covers every user-facing and accessibility string | Locale regression and screen-reader review |
+| Language | en-US/en-GB/id-ID/ms-MY cover every user-facing and accessibility string | Locale regression and screen-reader review |
 | Reduced motion | No essential information depends on animation | System reduced-motion testing |
 | WebView | Preserve host policy and expose available page semantics | Representative page tests with TalkBack and keyboard |
 | Privacy | Local settings remain local; no hidden telemetry | Manifest, code and network review |
@@ -207,7 +207,7 @@ The following literature informs design decisions; it does not replace normative
 ## 9. Delivery sequence
 
 1. Foundation: theme profiles, shared typography/spacing/components, preference persistence.
-2. Localization: EN/ID resources and locale switching.
+2. Localization: en-US, en-GB, id-ID, and ms-MY resources and locale switching.
 3. Accessibility primitives: semantics, touch targets, focus, reduced motion, scalable layout.
 4. Visual support: optional CVD support and non-color status encoding.
 5. Redesign the five tabs without changing their functional/security ownership.
