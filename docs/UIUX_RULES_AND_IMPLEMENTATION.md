@@ -19,7 +19,15 @@ Android System WebView remains the browser renderer. Kotlin owns Android lifecyc
 
 Manim, intro/outro animation work, and the icon redesign are intentionally deferred to a later stage.
 
-## 2. Current implementation state
+## 2. Platform support baseline
+
+- Minimum supported Android version: Android 10 (API 29), with the current target SDK at API 36.
+- Support Android 10–16 and later releases through runtime capability detection; do not infer support for a newer API from the SDK compile level alone.
+- Guard newer platform APIs by their introduction level and provide a usable fallback or an explicit unsupported state.
+- Keep the native shell, Android System WebView provider, and external exam content as separately testable compatibility surfaces.
+- The current CI build validates compilation and package assembly; it does not replace API 29 physical-device or emulator verification.
+
+## 3. Current implementation state
 
 | Area | State |
 |---|---|
@@ -107,6 +115,7 @@ Required design rules:
 - Never communicate success, failure, warning, selection, or status by color alone.
 - Pair color with text, iconography, shape, position, pattern, or another redundant cue.
 - Preserve familiar semantic colors where possible; do not recolor user content without an explicit opt-in.
+- Keep optional visual assistance scoped to ExambroDX-owned interface chrome by default. Do not globally recolor WebView exam pages, question images, diagrams, or color-based stimuli: transformed content can change answer-relevant meaning. Any exam-content adaptation requires explicit exam-author control and task-specific validation.
 - Provide a standard view and user-controlled visual-support options; allow users to compare and revert.
 - Test color meaning in context, including status chips, charts, progress, validation, and disabled states.
 - Simulation tools may help locate risks but cannot establish usability or replace testing with people who have CVD.

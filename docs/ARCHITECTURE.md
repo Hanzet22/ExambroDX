@@ -80,7 +80,7 @@ Persist only user preferences and explicitly necessary local state. Do not store
 
 ## 7. Build targets
 
-- Android minSdk: 31.
+- Android minSdk: 29 (Android 10); guard newer platform APIs with runtime capability checks.
 - Native ABI: arm64-v8a.
 - C++: Android NDK / CMake.
 - Rust: Android aarch64 target, built as a shared library for the app.

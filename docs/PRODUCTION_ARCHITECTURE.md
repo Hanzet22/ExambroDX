@@ -3,7 +3,7 @@
 Status: **Architecture decision locked**  
 Target branch: `feature/ux-ui`  
 Product: standalone Android examination browser  
-Minimum Android version: API 31 (Android 12)
+Minimum Android version: API 29 (Android 10); newer platform APIs require runtime capability checks.
 
 ## 1. Architecture decisions
 
@@ -82,7 +82,7 @@ Flutter must not become a second authority for security-sensitive state. The nat
 - Never create FlutterEngine instances during Compose recomposition. Use an application-owned engine lifecycle manager and explicit memory-retention policy.
 - Prefer Pigeon-generated typed APIs for structured Kotlin↔Dart communication. MethodChannel and EventChannel are used only with stable contracts, explicit error handling, and managed stream cancellation.
 - Kotlin remains the single authority for security-sensitive state and validates all Flutter-originated messages.
-- Do not assume Android API 31 guarantees a fixed set of WebAssembly proposals or features in the installed WebView provider. Probe the actual features required by exam pages and test representative modules on real provider versions.
+- Do not assume any Android API level guarantees a fixed set of WebAssembly proposals or features in the installed WebView provider. Probe the actual features required by exam pages and test representative modules on real provider versions.
 - Jetpack JavaScriptEngine is a separate API and must not be conflated with the interactive Android System WebView used by ExambroDX.
 - Accessibility is evaluated across Compose, Flutter, Android Views, and loaded WebView content. Automated checks do not replace TalkBack, Switch Access, keyboard, and on-device manual testing.
 

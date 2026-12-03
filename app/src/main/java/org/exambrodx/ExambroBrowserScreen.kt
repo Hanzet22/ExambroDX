@@ -505,7 +505,7 @@ private fun AboutPage() {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Application", style = MaterialTheme.typography.titleMedium)
                 Text("Version 0.1.0")
-                Text("Minimum Android: 12 (API 31)")
+                Text("Minimum Android: 10 (API 29)")
                 Text("Target architecture: arm64-v8a")
                 Text("No ExambroDX backend, account, authentication or cloud service.")
             }
