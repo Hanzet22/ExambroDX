@@ -57,7 +57,13 @@ internal enum class AppLanguage(val tag: String, val label: String) {
             "settings.website_data" to listOf("Website data", "Website data", "Data situs web", "Data laman web"),
             "settings.clear_data" to listOf("Clear website data", "Clear website data", "Hapus data situs web", "Padam data laman web"),
             "settings.diagnostics" to listOf("Diagnostics", "Diagnostics", "Diagnostik", "Diagnostik"),
-            "settings.open_diagnostics" to listOf("Open Flutter diagnostics", "Open Flutter diagnostics", "Buka diagnostik Flutter", "Buka diagnostik Flutter")
+            "settings.open_diagnostics" to listOf("Open Flutter diagnostics", "Open Flutter diagnostics", "Buka diagnostik Flutter", "Buka diagnostik Flutter"),
+            "status.qr_opening" to listOf("Opening QR scanner...", "Opening QR scanner...", "Membuka pemindai QR...", "Membuka pengimbas QR..."),
+            "status.qr_empty" to listOf("The QR code did not contain readable text.", "The QR code did not contain readable text.", "Kode QR tidak berisi teks yang dapat dibaca.", "Kod QR tidak mengandungi teks yang boleh dibaca."),
+            "status.qr_cancelled" to listOf("QR scan cancelled.", "QR scan cancelled.", "Pemindaian QR dibatalkan.", "Imbasan QR dibatalkan."),
+            "status.qr_unavailable" to listOf("QR scanner unavailable. Check Google Play services or enter the HTTPS link manually.", "QR scanner unavailable. Check Google Play services or enter the HTTPS link manually.", "Pemindai QR tidak tersedia. Periksa Google Play services atau masukkan tautan HTTPS secara manual.", "Pengimbas QR tidak tersedia. Semak Google Play services atau masukkan pautan HTTPS secara manual."),
+            "status.invalid_https" to listOf("Invalid address. Use a valid HTTPS URL on the default port.", "Invalid address. Use a valid HTTPS URL on the default port.", "Alamat tidak valid. Gunakan URL HTTPS pada port standar.", "Alamat tidak sah. Gunakan URL HTTPS pada port lalai."),
+            "status.opening_host" to listOf("Opening ", "Opening ", "Membuka ", "Membuka ")
         )
     }
 }
