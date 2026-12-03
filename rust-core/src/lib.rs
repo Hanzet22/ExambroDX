@@ -18,6 +18,15 @@ pub fn parse_https_url(raw: &str) -> Option<Url> {
     if !parsed.username().is_empty() || parsed.password().is_some() {
         return None;
     }
+    let authority = parsed
+        .as_str()
+        .split_once("://")?
+        .1
+        .split(|character| matches!(character, '/' | '?' | '#'))
+        .next()?;
+    if authority.contains('@') {
+        return None;
+    }
     let _host = parsed.host_str().filter(|host| !host.is_empty())?;
     if parsed.port_or_known_default() != Some(443) {
         return None;
@@ -149,6 +158,7 @@ mod tests {
         assert!(parse_https_url("http://example.com").is_none());
         assert!(parse_https_url("file:///sdcard/exam.html").is_none());
         assert!(parse_https_url("https://user:pass@example.com").is_none());
+        assert!(parse_https_url("https://@example.com").is_none());
         assert!(parse_https_url("https://example.com:8443").is_none());
     }
 
