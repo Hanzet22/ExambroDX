@@ -9,8 +9,25 @@
 - Pinned artifact: `org.mozilla.geckoview:geckoview-arm64-v8a:161.0.20261130185826`.
 - Repository: `https://maven.mozilla.org/maven2/`.
 - The ABI-specific artifact is selected because this project currently targets `arm64-v8a`; do not remove the ABI filter without reviewing GeckoView packaging and APK size.
-- The selected stable artifact was visible in Mozilla's Maven repository during the December 2026 dependency review. Do not silently move to Beta or Nightly.
+- The selected stable artifact declares a minimum compile SDK of API 37. This is a build-time requirement and does not change the app's runtime minimum.
 - GeckoView's public documentation lists Android 8.0 / API 26 as its minimum system requirement, so API 29 is above the documented engine floor. The app's complete dependency graph and runtime still require CI/device validation.
+
+## Android build toolchain
+
+| Component | Pinned version |
+|---|---:|
+| Android Gradle Plugin | 9.1.1 |
+| Gradle | 9.3.1 |
+| compileSdk | 37 |
+| targetSdk | 36 |
+| minSdk | 29 |
+| JDK | 17 |
+| Kotlin Gradle plugin | 2.2.21 |
+| Build Tools | 36.0.0 |
+
+AGP 9.1.1 supports Android API 37 and requires Gradle 9.3.1 and JDK 17. The project temporarily sets `android.builtInKotlin=false` to retain its existing external Kotlin Gradle plugin while the AGP 9 migration is staged. Android's current migration guidance says this opt-out is temporary and will no longer be available in AGP 10.0; plan a separate built-in Kotlin migration before upgrading to AGP 10.
+
+The app's runtime compatibility remains API 29+. `compileSdk` and `targetSdk` are intentionally separate: compiling against API 37 does not opt the app into API 37 runtime behavior.
 
 ## Runtime and session ownership
 
@@ -54,4 +71,5 @@ Measure the actual APK/AAB size and install footprint in CI before release. Do n
 - [GeckoView architecture](https://firefox-source-docs.mozilla.org/mobile/android/geckoview/contributor/geckoview-architecture.html)
 - [GeckoView API reference](https://mozilla.github.io/geckoview/javadoc/mozilla-central/)
 - [Mozilla GeckoView Maven repository](https://maven.mozilla.org/?prefix=maven2/org/mozilla/geckoview/)
-- [Mozilla GeckoView minimum system requirements and update notes](https://wiki.mozilla.org/Mobile/GeckoView)
+- [Android AGP 9.1 release notes](https://developer.android.com/build/releases/agp-9-1-0-release-notes)
+- [Android built-in Kotlin migration](https://developer.android.com/build/migrate-to-built-in-kotlin)

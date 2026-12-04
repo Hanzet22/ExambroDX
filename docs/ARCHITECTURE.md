@@ -99,7 +99,8 @@ Persist only user preferences and explicitly necessary local state. Do not store
 ## 8. Build targets
 
 - Android minSdk: 29 (Android 10).
-- compileSdk / targetSdk: 36 at this integration stage.
+- compileSdk: 37; targetSdk: 36.
+- Android Gradle Plugin: 9.1.1; Gradle: 9.3.1; JDK: 17.
 - Native ABI: arm64-v8a.
 - GeckoView: pinned Mozilla Stable ABI-specific artifact; see [GeckoView Integration](GECKOVIEW_INTEGRATION.md).
 - C++: Android NDK / CMake only for a measured requirement.

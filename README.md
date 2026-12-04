@@ -23,6 +23,8 @@ ExambroDX is an open-source Android application intended to provide a focused br
 |---|---|
 | Platform | Android |
 | Minimum SDK | 29 (Android 10) |
+| Compile SDK | 37 |
+| Target SDK | 36 |
 | Native ABI | `arm64-v8a` |
 | Distribution target | Standalone APK |
 | Application host | Kotlin |
@@ -75,8 +77,9 @@ scripts/       Build and maintenance helpers
 
 Requirements:
 - JDK 17
-- Android SDK Platform 36 and Android Build Tools
-- Gradle 8.13 (until a verified Gradle Wrapper is committed)
+- Android SDK Platform 37 and Android Build Tools 36.0.0
+- Android Gradle Plugin 9.1.1
+- Gradle 9.3.1
 
 Run from the repository root:
 

@@ -5,10 +5,10 @@ plugins {
 
 android {
     namespace = "org.exambrodx.crashrecovery"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
-        minSdk = 31
+        minSdk = 29
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
