@@ -1,7 +1,7 @@
-"""Animated ExambroDX brand intro with an original generated sound-effects track.
+"""Animated ExambroDX brand intro with an original generated SFX track.
 
-Manim renders a standalone MP4 for previews and presentation material. The
-video is not loaded into the Android exam runtime.
+Manim is a production-time renderer. The resulting MP4 is for previews,
+presentations, and release material; it is not part of the Android exam runtime.
 """
 from pathlib import Path
 
@@ -9,6 +9,7 @@ from manim import (
     BLUE_B,
     DOWN,
     LEFT,
+    PI,
     RIGHT,
     UP,
     AnimationGroup,
@@ -17,10 +18,9 @@ from manim import (
     Dot,
     FadeIn,
     FadeOut,
-    Group,
     ImageMobject,
     Line,
-    ORIGIN,
+    Rectangle,
     Rotate,
     Scene,
     Text,
@@ -33,9 +33,14 @@ ROOT = Path(__file__).resolve().parents[1]
 LOGO = ROOT / "app" / "src" / "main" / "res" / "drawable-nodpi" / "exambrodx_launcher_foreground.png"
 SFX = ROOT / "media" / "audio" / "exambrodx_intro_sfx.wav"
 
+BG = "#101827"
+BLUE = "#69B9FF"
+PALE_BLUE = "#A5D8FF"
+WHITE = "#F4F7FF"
+
 
 class ExambroDXIntro(Scene):
-    """Kinetic logo reveal with a short, original synthesized SFX sequence."""
+    """A concise, animated logo reveal with synchronized original sound design."""
 
     def construct(self):
         if not LOGO.is_file():
@@ -45,90 +50,113 @@ class ExambroDXIntro(Scene):
                 f"Intro SFX not found: {SFX}. Run scripts/generate_intro_sfx.py first."
             )
 
-        self.camera.background_color = "#101827"
+        self.camera.background_color = BG
         self.add_sound(str(SFX), time_offset=0)
 
-        # A subtle orbit gives the logo reveal motion without overwhelming the mark.
-        logo = ImageMobject(str(LOGO)).set_height(2.25).move_to(UP * 0.55)
-        logo.scale(0.38)
+        # Low-contrast technical grid keeps the frame composed without competing
+        # with the product mark. The geometry is intentionally vector-based.
+        grid = VGroup()
+        for x in (-6, -4, -2, 0, 2, 4, 6):
+            grid.add(Line(UP * 4 + RIGHT * x, DOWN * 4 + RIGHT * x))
+        for y in (-3, -1.5, 0, 1.5, 3):
+            grid.add(Line(LEFT * 7 + UP * y, RIGHT * 7 + UP * y))
+        grid.set_stroke(color="#29405B", width=0.7, opacity=0.22)
 
-        ring = Circle(radius=1.48, color="#315B85", stroke_width=3)
-        ring.move_to(UP * 0.55)
-        orbit_dots = VGroup(
-            Dot(point=UP * 2.03 + UP * 0.55, radius=0.055, color="#69B9FF"),
-            Dot(point=RIGHT * 1.48 + UP * 0.55, radius=0.04, color="#A5D8FF"),
-            Dot(point=DOWN * 0.93 + UP * 0.55, radius=0.05, color="#69B9FF"),
+        top_rule = Line(LEFT * 6.2 + UP * 3.25, RIGHT * 6.2 + UP * 3.25)
+        top_rule.set_stroke(color="#315B85", width=1.2, opacity=0.65)
+
+        # Keep the logo at a deliberate, readable size; do not scale it down
+        # twice as the earlier draft did.
+        logo = ImageMobject(str(LOGO)).set_height(1.95).move_to(UP * 0.72)
+        outer_ring = Circle(radius=1.55, color="#315B85", stroke_width=2.2)
+        inner_ring = Circle(radius=1.34, color="#24415F", stroke_width=1.0)
+        outer_ring.move_to(logo.get_center())
+        inner_ring.move_to(logo.get_center())
+
+        orbit = VGroup(
+            Dot(outer_ring.point_at_angle(PI / 2), radius=0.065, color=BLUE),
+            Dot(outer_ring.point_at_angle(0), radius=0.045, color=PALE_BLUE),
+            Dot(outer_ring.point_at_angle(3 * PI / 2), radius=0.05, color=BLUE),
         )
 
         title = Text(
             "EXAMBRODX",
             font="DejaVu Sans",
             weight="BOLD",
-            font_size=58,
-            color="#F4F7FF",
-        ).move_to(DOWN * 1.42)
-
-        description = Text(
+            font_size=52,
+            color=WHITE,
+        ).move_to(DOWN * 1.48)
+        subtitle = Text(
             "Exams to be Safe",
             font="DejaVu Sans",
-            font_size=25,
-            color="#69B9FF",
-        ).next_to(title, DOWN, buff=0.24)
+            font_size=24,
+            color=BLUE,
+        ).next_to(title, DOWN, buff=0.22)
 
-        underline = Line(
-            LEFT * 2.3,
-            RIGHT * 2.3,
-            color=BLUE_B,
-            stroke_width=4,
-        ).next_to(description, DOWN, buff=0.30)
+        accent = Line(LEFT * 2.25, RIGHT * 2.25, color=BLUE, stroke_width=3.2)
+        accent.next_to(subtitle, DOWN, buff=0.28)
 
+        footer = Text(
+            "ANDROID EXAM BROWSER",
+            font="DejaVu Sans",
+            font_size=13,
+            color="#8FA8C2",
+        ).next_to(accent, DOWN, buff=0.32)
+
+        self.play(FadeIn(grid), FadeIn(top_rule), run_time=0.35)
         self.play(
-            FadeIn(logo, scale=0.38),
-            Create(ring),
+            Create(outer_ring),
+            Create(inner_ring),
+            FadeIn(logo, scale=0.82),
             run_time=0.95,
             rate_func=smooth,
         )
         self.play(
-            FadeIn(orbit_dots, scale=0.4),
-            logo.animate.scale(1.10),
-            run_time=0.42,
-            rate_func=smooth,
-        )
-        self.play(
-            Rotate(orbit_dots, angle=1.15, about_point=ring.get_center()),
-            run_time=0.48,
-            rate_func=smooth,
-        )
-        self.play(
-            AnimationGroup(
-                Write(title),
-                FadeIn(description, shift=UP * 0.22),
-                lag_ratio=0.28,
-            ),
-            run_time=1.35,
-        )
-        self.play(
-            Create(underline),
-            logo.animate.shift(UP * 0.10),
-            ring.animate.scale(1.045),
+            FadeIn(orbit, scale=0.55),
+            Rotate(orbit, angle=1.05, about_point=outer_ring.get_center()),
             run_time=0.55,
             rate_func=smooth,
         )
         self.play(
-            logo.animate.shift(DOWN * 0.10),
-            ring.animate.scale(1 / 1.045),
-            title.animate.scale(1.025),
-            run_time=0.38,
+            Write(title),
+            run_time=0.78,
             rate_func=smooth,
         )
         self.play(
-            title.animate.scale(1 / 1.025),
-            orbit_dots.animate.set_opacity(0.45),
+            AnimationGroup(
+                FadeIn(subtitle, shift=UP * 0.18),
+                Create(accent),
+                lag_ratio=0.22,
+            ),
+            run_time=0.72,
+            rate_func=smooth,
+        )
+        self.play(
+            FadeIn(footer, shift=UP * 0.10),
+            outer_ring.animate.set_stroke(opacity=0.72),
+            inner_ring.animate.set_stroke(opacity=0.48),
+            run_time=0.42,
+        )
+        self.play(
+            logo.animate.shift(UP * 0.06),
+            orbit.animate.set_opacity(0.55),
             run_time=0.28,
             rate_func=smooth,
         )
-        self.wait(1.0)
         self.play(
-            FadeOut(Group(logo, ring, orbit_dots, title, description, underline), shift=UP * 0.12),
-            run_time=0.65,
+            logo.animate.shift(DOWN * 0.06),
+            run_time=0.22,
+            rate_func=smooth,
+        )
+        self.wait(1.25)
+        self.play(
+            FadeOut(
+                VGroup(
+                    grid, top_rule, logo, outer_ring, inner_ring, orbit,
+                    title, subtitle, accent, footer,
+                ),
+                shift=UP * 0.10,
+            ),
+            run_time=0.62,
+            rate_func=smooth,
         )
