@@ -62,6 +62,7 @@ class MainActivity : ComponentActivity() {
     private var isLoadingValue by androidx.compose.runtime.mutableStateOf(false)
     private var selectedTabValue by androidx.compose.runtime.mutableStateOf(ExamTab.Home)
     private var appearanceProfileValue by androidx.compose.runtime.mutableStateOf(AppearanceProfile.FOLLOW_APP_DEFAULT)
+    private var nativeTypefaceProfileValue by androidx.compose.runtime.mutableStateOf(NativeTypefaceProfile.SYSTEM_DEFAULT)
     private var appLanguageValue by androidx.compose.runtime.mutableStateOf(AppLanguage.EN_US.tag)
     private var userAgentValue by androidx.compose.runtime.mutableStateOf("")
     private var importedFileNameValue by androidx.compose.runtime.mutableStateOf("No file selected")
@@ -149,6 +150,10 @@ class MainActivity : ComponentActivity() {
             .getString(APPEARANCE_PROFILE_KEY, AppearanceProfile.FOLLOW_APP_DEFAULT.name)
             ?.let { stored -> runCatching { AppearanceProfile.valueOf(stored) }.getOrNull() }
             ?: AppearanceProfile.FOLLOW_APP_DEFAULT
+        nativeTypefaceProfileValue = getSharedPreferences(PREFERENCES, MODE_PRIVATE)
+            .getString(NATIVE_TYPEFACE_PROFILE_KEY, NativeTypefaceProfile.SYSTEM_DEFAULT.name)
+            ?.let { stored -> runCatching { NativeTypefaceProfile.valueOf(stored) }.getOrNull() }
+            ?: NativeTypefaceProfile.SYSTEM_DEFAULT
         appLanguageValue = getSharedPreferences(PREFERENCES, MODE_PRIVATE)
             .getString(APP_LANGUAGE_KEY, AppLanguage.EN_US.tag)?.let { AppLanguage.fromTag(it).tag } ?: AppLanguage.EN_US.tag
         browserBackCallback = object : OnBackPressedCallback(false) {
@@ -253,6 +258,13 @@ class MainActivity : ComponentActivity() {
                     appearanceProfileValue = profile
                     getSharedPreferences(PREFERENCES, MODE_PRIVATE).edit()
                         .putString(APPEARANCE_PROFILE_KEY, profile.name)
+                        .apply()
+                },
+                nativeTypefaceProfile = nativeTypefaceProfileValue,
+                onNativeTypefaceProfileChange = { profile ->
+                    nativeTypefaceProfileValue = profile
+                    getSharedPreferences(PREFERENCES, MODE_PRIVATE).edit()
+                        .putString(NATIVE_TYPEFACE_PROFILE_KEY, profile.name)
                         .apply()
                 },
                 language = appLanguageValue,
@@ -848,6 +860,7 @@ class MainActivity : ComponentActivity() {
     companion object {
         private const val PREFERENCES = "exambrodx_local_preferences"
         private const val APPEARANCE_PROFILE_KEY = "appearance_profile"
+        private const val NATIVE_TYPEFACE_PROFILE_KEY = "native_typeface_profile"
         private const val APP_LANGUAGE_KEY = "app_language"
         private const val ALLOWED_HOSTS_KEY = "allowed_exact_https_hosts"
         private const val EXAM_SHORTCUTS_KEY = "local_exam_shortcuts"

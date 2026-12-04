@@ -12,6 +12,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.isSystemInDarkTheme
 
@@ -29,9 +31,21 @@ internal enum class AppearanceProfile(
     FOLLOW_APP_DEFAULT("Follow App Default", "Follows the device's app/system appearance.")
 }
 
+internal enum class NativeTypefaceProfile(val title: String) {
+    SYSTEM_DEFAULT("System default"),
+    SIMPLEX_SANS("SimpleX Sans"),
+    AMARNA("Amarna"),
+    PAPERLOGY("Paperlogy"),
+    OLD_NEWSPAPER("Old Newspaper"),
+    ORBIX("Orbix"),
+    TORONTO("Toronto"),
+    HS_LUNA_OBSCURA("HS Luna Obscura")
+}
+
 @Composable
 internal fun ExambroDxTheme(
     profile: AppearanceProfile,
+    nativeTypefaceProfile: NativeTypefaceProfile,
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
@@ -50,7 +64,7 @@ internal fun ExambroDxTheme(
     }
     MaterialTheme(
         colorScheme = colors,
-        typography = ExambroTypography,
+        typography = nativeTypography(nativeTypefaceProfile),
         shapes = ExambroShapes,
         content = content
     )
@@ -65,7 +79,19 @@ internal object ExambroSpacing {
     val xxLarge = 32.dp
 }
 
-private val ExambroTypography = Typography()
+private fun nativeTypography(profile: NativeTypefaceProfile): Typography {
+    val family = when (profile) {
+        NativeTypefaceProfile.SYSTEM_DEFAULT -> FontFamily.Default
+        NativeTypefaceProfile.SIMPLEX_SANS -> FontFamily(Font(R.font.simplex_sans_regular))
+        NativeTypefaceProfile.AMARNA -> FontFamily(Font(R.font.amarna_regular))
+        NativeTypefaceProfile.PAPERLOGY -> FontFamily(Font(R.font.paperlogy_regular))
+        NativeTypefaceProfile.OLD_NEWSPAPER -> FontFamily(Font(R.font.old_newspaper_regular))
+        NativeTypefaceProfile.ORBIX -> FontFamily(Font(R.font.orbix_regular))
+        NativeTypefaceProfile.TORONTO -> FontFamily(Font(R.font.toronto_regular))
+        NativeTypefaceProfile.HS_LUNA_OBSCURA -> FontFamily(Font(R.font.hs_luna_obscura_regular))
+    }
+    return Typography(fontFamily = family)
+}
 
 private val ExambroShapes = Shapes(
     small = RoundedCornerShape(10.dp),

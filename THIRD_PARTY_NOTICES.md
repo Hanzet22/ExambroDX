@@ -17,6 +17,20 @@
 | Flutter SDK | Separate diagnostics surface | BSD 3-Clause (Flutter project license) |
 | Android System WebView | External exam-page renderer | Supplied and updated by the Android device/provider; consult the installed provider's notices |
 
+## Bundled native typefaces
+
+| Typeface | Bundled resource | License / notice |
+|---|---|---|
+| Amarna | `app/src/main/res/font/amarna_regular.ttf` | SIL Open Font License 1.1; `app/src/main/assets/fonts/licenses/Amarna-OFL.txt` |
+| HS Luna Obscura | `app/src/main/res/font/hs_luna_obscura_regular.ttf` | SIL Open Font License 1.1; `app/src/main/assets/fonts/licenses/HS-Luna-Obscura-OFL.txt` |
+| Old Newspaper | `app/src/main/res/font/old_newspaper_regular.ttf` | SIL Open Font License 1.1; `app/src/main/assets/fonts/licenses/Old-Newspaper-OFL.txt` |
+| Orbix | `app/src/main/res/font/orbix_regular.ttf` | SIL Open Font License 1.1; `app/src/main/assets/fonts/licenses/Orbix-OFL.txt` |
+| Paperlogy | `app/src/main/res/font/paperlogy_regular.ttf` | SIL Open Font License 1.1; `app/src/main/assets/fonts/licenses/Paperlogy-OFL.txt` |
+| SimpleX Sans | `app/src/main/res/font/simplex_sans_regular.ttf` | SIL Open Font License 1.1; `app/src/main/assets/fonts/licenses/SimpleX-Sans-OFL.txt` |
+| Toronto | `app/src/main/res/font/toronto_regular.otf` | SIL Open Font License 1.1; `app/src/main/assets/fonts/licenses/Toronto-OFL.txt` |
+
+Only the regular face of each family is bundled in the native app resources. The font files are not modified; license texts are packaged under the app assets path above.
+
 ## Attribution and scope
 
 - Android System WebView is not a separately bundled ExambroDX browser engine. Its implementation and update channel are controlled by the device/provider.

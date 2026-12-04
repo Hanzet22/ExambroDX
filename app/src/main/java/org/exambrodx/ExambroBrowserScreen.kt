@@ -85,10 +85,12 @@ internal fun ExambroBrowserScreen(
     onOpenFlutterTools: () -> Unit,
     appearanceProfile: AppearanceProfile,
     onAppearanceProfileChange: (AppearanceProfile) -> Unit,
+    nativeTypefaceProfile: NativeTypefaceProfile,
+    onNativeTypefaceProfileChange: (NativeTypefaceProfile) -> Unit,
     language: String,
     onLanguageChange: (String) -> Unit
 ) {
-    ExambroDxTheme(profile = appearanceProfile) {
+    ExambroDxTheme(profile = appearanceProfile, nativeTypefaceProfile = nativeTypefaceProfile) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             contentWindowInsets = WindowInsets.safeDrawing,
@@ -121,7 +123,8 @@ internal fun ExambroBrowserScreen(
                     )
                     ExamTab.Setting -> SettingsPage(
                         status, onAllowedHosts, onClearWebsiteData, showFlutterTools, onOpenFlutterTools,
-                        appearanceProfile, onAppearanceProfileChange, language, onLanguageChange
+                        appearanceProfile, onAppearanceProfileChange,
+                        nativeTypefaceProfile, onNativeTypefaceProfileChange, language, onLanguageChange
                     )
                     ExamTab.UA -> UserAgentPage(userAgent, onUserAgentApply, language)
                     ExamTab.Requirements -> RequirementsPage(language)
@@ -271,6 +274,8 @@ private fun SettingsPage(
     onOpenFlutterTools: () -> Unit,
     appearanceProfile: AppearanceProfile,
     onAppearanceProfileChange: (AppearanceProfile) -> Unit,
+    nativeTypefaceProfile: NativeTypefaceProfile,
+    onNativeTypefaceProfileChange: (NativeTypefaceProfile) -> Unit,
     language: String,
     onLanguageChange: (String) -> Unit
 ) {
@@ -319,6 +324,29 @@ private fun SettingsPage(
                             Text(AppLanguage.fromTag(language).text("appearance.${profile.name.lowercase()}.description"), style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
+                    }
+                }
+            }
+        }
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(AppLanguage.fromTag(language).text("settings.typography"), style = MaterialTheme.typography.titleMedium)
+                Text(AppLanguage.fromTag(language).text("settings.typography_help"))
+                NativeTypefaceProfile.entries.forEach { option ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            .clickable { onNativeTypefaceProfileChange(option) },
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(
+                            selected = nativeTypefaceProfile == option,
+                            onClick = { onNativeTypefaceProfileChange(option) }
+                        )
+                        Text(
+                            if (option == NativeTypefaceProfile.SYSTEM_DEFAULT) {
+                                AppLanguage.fromTag(language).text("typography.system_default")
+                            } else option.title
+                        )
                     }
                 }
             }

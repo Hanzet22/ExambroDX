@@ -35,6 +35,7 @@ Manim, intro/outro animation work, and the icon redesign are intentionally defer
 | Appearance selector | Added to Setting tab |
 | Appearance catalog tests | Added JVM unit tests |
 | WCAG relative-luminance contrast utility | Implemented and JVM-tested; complete palette/token audit remains pending |
+| Native typography selector | Local font preference for Compose UI; WebView exam content remains unchanged |
 | Rules matrix and research notes | Added to this document |
 | Rust URL policy core | Implemented with unit tests and a C ABI; Android shared-library build is CI-gated |
 | C++ / NDK | JNI bridge to Rust policy core is implemented; NDK build and device verification are pending |
@@ -73,6 +74,7 @@ This project is not pursuing an external verification badge. It must still test 
 The following preferences are independent dimensions and must not overwrite each other:
 
 - Appearance profile
+- Native typography
 - Language
 - Accessibility support preferences
 - Browser/security preferences
@@ -95,6 +97,10 @@ The initial native theme implementation provides eight selectable profiles:
 | Follow App Default | Follow Android's current app/system appearance |
 
 These are ExambroDX visual profiles, not claims about a display panel's physical capabilities. Theme names must correspond to different, testable color tokens. Dynamic Color must have a fallback on unsupported platforms. Theme changes must not force a WebView reload.
+
+### Native typography
+
+The native Compose shell offers the system default plus seven bundled regular font families. The choice is stored locally and affects only ExambroDX-owned native UI; exam pages rendered by Android System WebView are not modified. Font choice is a user preference, not a diagnosis-specific preset or a claim of dyslexia treatment. System font scaling remains respected, and unsupported glyphs can use platform fallback. One regular face per family is bundled to limit the added resource payload; the complete SIL Open Font License 1.1 texts ship in the APK assets.
 
 ### Language
 
