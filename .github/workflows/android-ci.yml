@@ -144,7 +144,7 @@ jobs:
 
       - name: Upload unit-test and lint reports
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: exambrodx-android-reports
           path: |
@@ -173,7 +173,7 @@ jobs:
 
       - name: Upload debug APK
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: exambrodx-debug-apk
           path: app/build/outputs/apk/standard/debug/*.apk
@@ -182,7 +182,7 @@ jobs:
 
       - name: Upload optimized release APK
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: exambrodx-standard-release-apk
           path: app/build/outputs/apk/standard/release/*.apk
@@ -191,7 +191,7 @@ jobs:
 
       - name: Upload Android App Bundle
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: exambrodx-release-aab
           path: app/build/outputs/bundle/standardRelease/*.aab
