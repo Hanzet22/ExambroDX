@@ -18,7 +18,7 @@ Toolchain:
 - Android SDK Build Tools 36.0.0
 - Gradle 9.3.1 provisioned by `gradle/actions/setup-gradle`
 - Android Gradle Plugin 9.1.1
-- AGP built-in Kotlin 2.2.10
+- AGP built-in Kotlin with Kotlin Gradle plugin 2.4.0
 - compileSdk 37; targetSdk 36; minimum SDK 29
 
 The project currently does not commit a Gradle Wrapper. The workflow therefore provisions Gradle 9.3.1 and invokes `gradle` directly. When a verified Gradle Wrapper is added, update the workflow to validate and use that wrapper.

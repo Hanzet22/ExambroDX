@@ -22,10 +22,10 @@
 | targetSdk | 36 |
 | minSdk | 29 |
 | JDK | 17 |
-| AGP built-in Kotlin | 2.2.10 (AGP 9.1.1 default) |
+| AGP built-in Kotlin | 2.4.0 (explicitly pinned) |
 | Build Tools | 36.0.0 |
 
-AGP 9.1.1 supports Android API 37 and requires Gradle 9.3.1 and JDK 17. The project uses AGP 9.1.1 built-in Kotlin support and the Kotlin compilerOptions DSL. This avoids applying the legacy `org.jetbrains.kotlin.android` plugin, which is not compatible with AGP 9's built-in Kotlin model.
+AGP 9.1.1 supports Android API 37 and requires Gradle 9.3.1 and JDK 17. The project uses AGP 9.1.1 built-in Kotlin support and the Kotlin compilerOptions DSL. The top-level buildscript pins KGP 2.4.0 because the resolved AndroidX 1.19.x Kotlin artifacts publish 2.4.0 metadata; Android's AGP migration guide supports KGP 2.2.10 or higher with built-in Kotlin.
 
 The app's runtime compatibility remains API 29+. `compileSdk` and `targetSdk` are intentionally separate: compiling against API 37 does not opt the app into API 37 runtime behavior.
 
