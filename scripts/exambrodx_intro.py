@@ -90,9 +90,13 @@ class ExambroDXIntro(Scene):
         )
         self.play(
             FadeIn(orbit_dots, scale=0.4),
-            Rotate(orbit_dots, angle=1.15, about_point=ring.get_center()),
             logo.animate.scale(1.10),
-            run_time=0.55,
+            run_time=0.42,
+            rate_func=smooth,
+        )
+        self.play(
+            Rotate(orbit_dots, angle=1.15, about_point=ring.get_center()),
+            run_time=0.48,
             rate_func=smooth,
         )
         self.play(
