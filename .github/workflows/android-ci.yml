@@ -44,20 +44,25 @@ jobs:
           gradle --version
           sdkmanager --list_installed
       - name: Run app and crash-recovery unit tests, lint and assemble debug APK
-        run: >-
-          gradle
-          :app:testDebugUnitTest
-          :crash-recovery:testDebugUnitTest
-          :app:lintDebug
-          :app:assembleDebug
-          --no-daemon
-          --stacktrace
+        shell: bash
+        run: |
+          mkdir -p artifacts
+          set -o pipefail
+          gradle \
+            :app:testDebugUnitTest \
+            :crash-recovery:testDebugUnitTest \
+            :app:lintDebug \
+            :app:assembleDebug \
+            --no-daemon \
+            --stacktrace \
+            --console=plain 2>&1 | tee artifacts/gradle-build.log
       - name: Upload unit-test and lint reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: exambrodx-android-reports
           path: |
+            artifacts/gradle-build.log
             app/build/reports/tests/
             app/build/reports/lint-results-debug.html
             app/build/test-results/testDebugUnitTest/
