@@ -5,7 +5,8 @@ It uses the current Android launcher foreground artwork and presents:
 
 - Product name: **EXAMBRODX**
 - Description: **Exams to be Safe**
-- Original generated sound effects synchronized to the intro sequence
+- An animated logo reveal, orbiting accents, title/subtitle reveal, and a restrained technical-grid background
+- Original generated sound effects synchronized with the reveal
 
 The repository tagline is intentionally excluded from the intro video.
 
@@ -46,6 +47,6 @@ media/videos/exambrodx_intro/720p30/ExambroDXIntro.mp4
 
 ## CI
 
-The `Manim Intro Render` workflow generates the WAV, renders the scene,
-validates both video and audio streams, prints media metadata, and uploads the
-MP4 as a 14-day artifact.
+The `Manim Intro Render` workflow generates the WAV, checks Python syntax,
+renders the scene, validates the MP4 dimensions and both video/audio streams,
+prints media metadata, and uploads the MP4 as a 14-day artifact.
