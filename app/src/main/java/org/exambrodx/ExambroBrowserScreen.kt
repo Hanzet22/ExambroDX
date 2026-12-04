@@ -104,7 +104,7 @@ internal fun ExambroBrowserScreen(
                             selected = selectedTab == tab,
                             onClick = { onTabSelected(tab) },
                             icon = { Text(tab.glyph, style = MaterialTheme.typography.labelLarge) },
-                            label = { Text(AppLanguage.fromTag(language).text("nav." + when (tab) { ExamTab.Home -> "home"; ExamTab.Setting -> "settings"; ExamTab.UA -> "ua"; ExamTab.CreateImport -> "create_import"; ExamTab.About -> "about"; ExamTab.Requirements -> "requirements" }), maxLines = 1) },
+                            label = { Text(AppLanguage.fromTag(language).text("nav." + when (tab) { ExamTab.Home -> "home"; ExamTab.Setting -> "settings"; ExamTab.UA -> "ua"; ExamTab.CreateImport -> "create_import"; ExamTab.About -> "about"; ExamTab.Requirements -> "requirements" })) },
                             alwaysShowLabel = true,
                             modifier = Modifier.testTag("tab-${tab.name.lowercase()}")
                         )
@@ -216,14 +216,14 @@ private fun HomePage(
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Button(onClick = onImportFile, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
-                Text(locale.text("home.file"), maxLines = 1)
+                Text(locale.text("home.file"))
             }
             Button(onClick = onOpen, enabled = linkDraft.startsWith("https://", ignoreCase = true),
                 modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
-                Text(locale.text("home.link"), maxLines = 1)
+                Text(locale.text("home.link"))
             }
             Button(onClick = onScanQr, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
-                Text(locale.text("home.scan_qr"), maxLines = 1)
+                Text(locale.text("home.scan_qr"))
             }
         }
         Button(onClick = { onAddressChange(linkDraft); onShowRequirements() },
@@ -344,22 +344,39 @@ private fun SettingsPage(
                 Text(AppLanguage.fromTag(language).text("settings.typography_help"))
                 NativeTypefaceProfile.entries.forEach { option ->
                     Row(
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(
-                            selected = nativeTypefaceProfile == option,
-                            role = Role.RadioButton,
-                            onClick = { onNativeTypefaceProfileChange(option) }
-                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("typography-${option.name.lowercase()}")
+                            .selectable(
+                                selected = nativeTypefaceProfile == option,
+                                role = Role.RadioButton,
+                                onClick = { onNativeTypefaceProfileChange(option) }
+                            ),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         RadioButton(
                             selected = nativeTypefaceProfile == option,
                             onClick = null
                         )
-                        Text(
-                            if (option == NativeTypefaceProfile.SYSTEM_DEFAULT) {
-                                AppLanguage.fromTag(language).text("typography.system_default")
-                            } else option.title
-                        )
+                        Column(
+                            modifier = Modifier.weight(1f).padding(vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                if (option == NativeTypefaceProfile.SYSTEM_DEFAULT) {
+                                    AppLanguage.fromTag(language).text("typography.system_default")
+                                } else option.title,
+                                style = MaterialTheme.typography.bodyLarge
+                            )
+                            Text(
+                                text = "Aa Bb 0123 · ExambroDX",
+                                fontFamily = nativeTypefaceFamily(option),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.testTag("typography-preview-${option.name.lowercase()}")
+                            )
+                        }
                     }
                 }
             }

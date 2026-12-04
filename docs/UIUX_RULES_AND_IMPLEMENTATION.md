@@ -35,7 +35,7 @@ The Manim intro renderer is an optional development artifact and is not embedded
 | Appearance selector | Added to Setting tab |
 | Appearance catalog tests | Added JVM unit tests |
 | WCAG relative-luminance contrast utility | Implemented and JVM-tested; complete palette/token audit remains pending |
-| Native typography selector | Local font preference for Compose UI; WebView exam content remains unchanged |
+| Native typography selector | Local font preference for Compose UI with live per-option font previews; WebView exam content remains unchanged |
 | Settings radio selectors | Language, appearance, and typography options use one parent selectable semantic with a single RadioButton role/action |
 | Rules matrix and research notes | Added to this document |
 | Rust URL policy core | Implemented with unit tests and a C ABI; Android shared-library build is CI-gated |
@@ -58,7 +58,7 @@ Use the following sources as engineering rules, while recording scope and applic
 
 - Jetpack Compose selection controls use parent `selectable` semantics with `Role.RadioButton`; the nested `RadioButton` is visual-only (`onClick = null`) to avoid duplicate accessibility actions.
 - Each language, appearance, and typography option list is marked as a selectable group; the 48 dp minimum row height is retained for touch interaction.
-- Typeface choice remains a user preference, not a diagnosis-based or therapeutic claim. A 2026 meta-analysis of 15 studies (91 effect sizes; N=688) found no consistent reliable reading-speed or accuracy benefit from specialist dyslexia fonts (Azzarello et al., DOI: `10.1007/s11881-026-00389-8`). A 2026 systematic review likewise found no single typeface or size optimal for everyone (Ho Sang & Petrarca, DOI: `10.34314/nm4n3852`). Keep system default available and let users choose based on their own reading comfort.
+- Typeface choice remains a user preference, not a diagnosis-based or therapeutic claim. Each option shows the same short sample in its own bundled family so users can compare letterforms before selecting; the preview is illustrative, not a readability score or medical recommendation. A 2026 meta-analysis of 15 studies (91 effect sizes; N=688) found no consistent reliable reading-speed or accuracy benefit from specialist dyslexia fonts (Azzarello et al., DOI: `10.1007/s11881-026-00389-8`). A 2026 systematic review likewise found no single typeface or size optimal for everyone (Ho Sang & Petrarca, DOI: `10.34314/nm4n3852`). Keep system default available and let users choose based on their own reading comfort.
 - Built-in static text-color pairs were manually spot-checked against WCAG normal-text 4.5:1: 7 static palettes × 7 core foreground/background pairs passed. Dynamic Color remains device-dependent and requires runtime verification; this spot check is not a full component/token audit.
 
 Primary references:
@@ -173,6 +173,7 @@ Required design rules:
 
 - Test en-US, en-GB, id-ID, and ms-MY for wrapping, long labels, punctuation, and dynamic text.
 - Support Unicode and font fallback.
+- Keep sample previews and labels in scalable `sp` text; do not constrain settings rows to a fixed height.
 - Do not bake UI labels into images.
 - Verify text scaling, focus order, and screen-reader names after localization.
 
@@ -195,18 +196,18 @@ No language should be introduced into the critical runtime path solely to demons
 |---|---|---|
 | Semantic names and roles | Compose semantics for controls and meaningful descriptions for informative graphics | TalkBack traversal and Compose semantics tests |
 | Touch target | At least 48 dp for primary controls | Layout inspection and accessibility checks |
-| Text scaling | No clipping at 200% font scaling; allow scrolling/reflow | Emulator and physical-device checks |
+| Text scaling | Text uses scalable `sp`; settings pages scroll vertically, and typography option rows grow with content rather than fixed height | Emulator and physical-device checks at 200% remain required |
 | Focus | Visible, logical focus order | TalkBack, keyboard and D-pad |
 | Switch access | All primary actions reachable without complex gestures | Switch Access manual pass |
 | Color independence | Status is never color-only | Grayscale/CVD simulation review plus human review |
 | Themes | All eight profiles cover every native surface and state | Theme regression matrix |
-| Dynamic color | Supported Android versions use dynamic scheme; unsupported versions use fallback | API-level test |
+| Dynamic color | Runtime capability helper gates Android 12+ dynamic schemes; unsupported versions use Light/Black Normal fallback | JVM boundary test plus API-level runtime test pending |
 | Language | en-US/en-GB/id-ID/ms-MY cover every user-facing and accessibility string | Locale regression and screen-reader review |
 | Reduced motion | No essential information depends on animation | System reduced-motion testing |
 | WebView | Preserve host policy and expose available page semantics | Representative page tests with TalkBack and keyboard |
 | Privacy | Local settings remain local; no hidden telemetry | Manifest, code and network review |
 
-Automated checks are necessary but insufficient. Record test device, Android version, WebView provider version, assistive technology, scenario, result, and unresolved issue. Test the native shell separately from external exam pages: ExambroDX cannot guarantee that third-party exam content is accessible.
+Automated checks are necessary but insufficient. The current change adds stable Compose test tags for typography options/previews and a JVM boundary test for Dynamic Color availability. It does not claim TalkBack, Switch Access, keyboard/D-pad, 200% font-scale, or Dynamic Color device-runtime verification. Record test device, Android version, WebView provider version, assistive technology, scenario, result, and unresolved issue. Test the native shell separately from external exam pages: ExambroDX cannot guarantee that third-party exam content is accessible. Test the native shell separately from external exam pages: ExambroDX cannot guarantee that third-party exam content is accessible.
 
 ## 8. Evidence base
 

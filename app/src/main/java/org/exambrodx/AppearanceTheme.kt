@@ -57,7 +57,7 @@ internal fun ExambroDxTheme(
         AppearanceProfile.LIGHT -> LightScheme
         AppearanceProfile.HIGH_CONTRAST -> if (systemDark) HighContrastDarkScheme else HighContrastLightScheme
         AppearanceProfile.BLACK_NORMAL -> BlackNormalScheme
-        AppearanceProfile.DYNAMIC_COLOR -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        AppearanceProfile.DYNAMIC_COLOR -> if (supportsDynamicColor(Build.VERSION.SDK_INT)) {
             if (systemDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         } else if (systemDark) BlackNormalScheme else LightScheme
         AppearanceProfile.FOLLOW_APP_DEFAULT -> if (systemDark) BlackNormalScheme else LightScheme
@@ -79,12 +79,8 @@ internal object ExambroSpacing {
     val xxLarge = 32.dp
 }
 
-@Composable
-private fun nativeTypography(profile: NativeTypefaceProfile): Typography {
-    val base = MaterialTheme.typography
-    if (profile == NativeTypefaceProfile.SYSTEM_DEFAULT) return base
-
-    val family = when (profile) {
+internal fun nativeTypefaceFamily(profile: NativeTypefaceProfile): FontFamily =
+    when (profile) {
         NativeTypefaceProfile.SYSTEM_DEFAULT -> FontFamily.Default
         NativeTypefaceProfile.SIMPLEX_SANS -> FontFamily(Font(R.font.simplex_sans_regular))
         NativeTypefaceProfile.AMARNA -> FontFamily(Font(R.font.amarna_regular))
@@ -94,6 +90,14 @@ private fun nativeTypography(profile: NativeTypefaceProfile): Typography {
         NativeTypefaceProfile.TORONTO -> FontFamily(Font(R.font.toronto_regular))
         NativeTypefaceProfile.HS_LUNA_OBSCURA -> FontFamily(Font(R.font.hs_luna_obscura_regular))
     }
+
+internal fun supportsDynamicColor(sdkInt: Int): Boolean = sdkInt >= Build.VERSION_CODES.S
+
+@Composable
+private fun nativeTypography(profile: NativeTypefaceProfile): Typography {
+    val base = MaterialTheme.typography
+    if (profile == NativeTypefaceProfile.SYSTEM_DEFAULT) return base
+    val family = nativeTypefaceFamily(profile)
 
     return base.copy(
         displayLarge = base.displayLarge.copy(fontFamily = family),

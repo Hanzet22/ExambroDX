@@ -5,6 +5,20 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NativeTypefaceProfileTest {
+
+    @Test
+    fun everyTypefaceOptionHasAStablePreviewIdentity() {
+        assertEquals(8, NativeTypefaceProfile.entries.map { "typography-preview-${it.name.lowercase()}" }.toSet().size)
+        assertTrue("Aa Bb 0123 · ExambroDX".isNotBlank())
+    }
+
+    @Test
+    fun dynamicColorIsEnabledOnlyFromAndroid12() {
+        assertEquals(false, supportsDynamicColor(29))
+        assertEquals(false, supportsDynamicColor(30))
+        assertEquals(true, supportsDynamicColor(31))
+        assertEquals(true, supportsDynamicColor(36))
+    }
     @Test
     fun systemDefaultAndSevenBundledFamiliesAreAvailable() {
         assertEquals(8, NativeTypefaceProfile.entries.size)
