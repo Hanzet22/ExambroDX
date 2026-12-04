@@ -34,14 +34,16 @@ Manim, intro/outro animation work, and the icon redesign are intentionally defer
 | Eight appearance profiles | Implemented in Compose; selection is persisted locally |
 | Appearance selector | Added to Setting tab |
 | Appearance catalog tests | Added JVM unit tests |
+| WCAG relative-luminance contrast utility | Implemented and JVM-tested; complete palette/token audit remains pending |
 | Rules matrix and research notes | Added to this document |
 | Rust URL policy core | Implemented with unit tests and a C ABI; Android shared-library build is CI-gated |
 | C++ / NDK | JNI bridge to Rust policy core is implemented; NDK build and device verification are pending |
 | Flutter diagnostics | Existing optional tools flavor; full build verification remains CI-gated |
-| EN/ID localization | Not yet implemented |
+| Core native UI localization (en-US, en-GB, id-ID, ms-MY) | Implemented through AppLanguage; remaining hard-coded strings and layout overflow still require audit |
 | CVD visual-support controls | Research and design rules documented; user-facing modes not yet implemented |
 | Low vision, hearing, motor, cognitive, motion | Requirements documented; feature-by-feature implementation and manual tests remain |
-| Manim and icon redesign | Deferred by scope |
+| Manim intro renderer | Optional development artifact with CI render; not embedded in the Android runtime |
+| Launcher icon redesign | Deferred by scope |
 
 ## 3. Standards and source hierarchy
 
