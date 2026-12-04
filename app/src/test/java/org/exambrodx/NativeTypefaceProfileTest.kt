@@ -19,6 +19,7 @@ class NativeTypefaceProfileTest {
         assertEquals(true, supportsDynamicColor(31))
         assertEquals(true, supportsDynamicColor(36))
     }
+
     @Test
     fun systemDefaultAndSevenBundledFamiliesAreAvailable() {
         assertEquals(8, NativeTypefaceProfile.entries.size)

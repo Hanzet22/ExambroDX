@@ -207,7 +207,7 @@ No language should be introduced into the critical runtime path solely to demons
 | WebView | Preserve host policy and expose available page semantics | Representative page tests with TalkBack and keyboard |
 | Privacy | Local settings remain local; no hidden telemetry | Manifest, code and network review |
 
-Automated checks are necessary but insufficient. The current change adds stable Compose test tags for typography options/previews and a JVM boundary test for Dynamic Color availability. It does not claim TalkBack, Switch Access, keyboard/D-pad, 200% font-scale, or Dynamic Color device-runtime verification. Record test device, Android version, WebView provider version, assistive technology, scenario, result, and unresolved issue. Test the native shell separately from external exam pages: ExambroDX cannot guarantee that third-party exam content is accessible. Test the native shell separately from external exam pages: ExambroDX cannot guarantee that third-party exam content is accessible.
+Automated checks are necessary but insufficient. The current change adds stable Compose test tags for typography options/previews, an Android Studio `@Preview` at 200% font scale, and a JVM boundary test for Dynamic Color availability. It does not claim TalkBack, Switch Access, keyboard/D-pad, 200% font-scale, or Dynamic Color device-runtime verification. Record test device, Android version, WebView provider version, assistive technology, scenario, result, and unresolved issue. Test the native shell separately from external exam pages: ExambroDX cannot guarantee that third-party exam content is accessible.
 
 ## 8. Evidence base
 

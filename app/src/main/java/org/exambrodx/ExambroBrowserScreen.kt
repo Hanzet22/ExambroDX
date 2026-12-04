@@ -38,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
@@ -343,41 +344,12 @@ private fun SettingsPage(
                 Text(AppLanguage.fromTag(language).text("settings.typography"), style = MaterialTheme.typography.titleMedium)
                 Text(AppLanguage.fromTag(language).text("settings.typography_help"))
                 NativeTypefaceProfile.entries.forEach { option ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .testTag("typography-${option.name.lowercase()}")
-                            .selectable(
-                                selected = nativeTypefaceProfile == option,
-                                role = Role.RadioButton,
-                                onClick = { onNativeTypefaceProfileChange(option) }
-                            ),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        RadioButton(
-                            selected = nativeTypefaceProfile == option,
-                            onClick = null
-                        )
-                        Column(
-                            modifier = Modifier.weight(1f).padding(vertical = 8.dp),
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            Text(
-                                if (option == NativeTypefaceProfile.SYSTEM_DEFAULT) {
-                                    AppLanguage.fromTag(language).text("typography.system_default")
-                                } else option.title,
-                                style = MaterialTheme.typography.bodyLarge
-                            )
-                            Text(
-                                text = "Aa Bb 0123 · ExambroDX",
-                                fontFamily = nativeTypefaceFamily(option),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.testTag("typography-preview-${option.name.lowercase()}")
-                            )
-                        }
-                    }
+                    NativeTypefaceOption(
+                        option = option,
+                        selected = nativeTypefaceProfile == option,
+                        language = language,
+                        onSelected = { onNativeTypefaceProfileChange(option) }
+                    )
                 }
             }
         }
@@ -409,6 +381,71 @@ private fun SettingsPage(
             }
         }
         Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+
+@Composable
+private fun NativeTypefaceOption(
+    option: NativeTypefaceProfile,
+    selected: Boolean,
+    language: String,
+    onSelected: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .testTag("typography-${option.name.lowercase()}")
+            .selectable(
+                selected = selected,
+                role = Role.RadioButton,
+                onClick = onSelected
+            ),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        RadioButton(selected = selected, onClick = null)
+        Column(
+            modifier = Modifier.weight(1f).padding(vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                if (option == NativeTypefaceProfile.SYSTEM_DEFAULT) {
+                    AppLanguage.fromTag(language).text("typography.system_default")
+                } else option.title,
+                style = MaterialTheme.typography.bodyLarge
+            )
+            Text(
+                text = "Aa Bb 0123 · ExambroDX",
+                fontFamily = nativeTypefaceFamily(option),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testTag("typography-preview-${option.name.lowercase()}")
+            )
+        }
+    }
+}
+
+@Preview(name = "Typography options · 200% text", showBackground = true, fontScale = 2f)
+@Composable
+private fun NativeTypefaceOptionsLargeTextPreview() {
+    MaterialTheme {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            NativeTypefaceProfile.entries.forEach { option ->
+                NativeTypefaceOption(
+                    option = option,
+                    selected = option == NativeTypefaceProfile.SYSTEM_DEFAULT,
+                    language = "en-US",
+                    onSelected = {}
+                )
+            }
+        }
     }
 }
 
