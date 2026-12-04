@@ -7,9 +7,9 @@ runtime and does not add a Manim dependency to the app.
 from pathlib import Path
 
 from manim import (
-    BLACK,
     BLUE_B,
     DOWN,
+    LEFT,
     UP,
     Create,
     FadeIn,
