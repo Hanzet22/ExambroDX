@@ -77,7 +77,7 @@ scripts/       Build and maintenance helpers
 
 Requirements:
 - JDK 17
-- Android SDK Platform 37 and Android Build Tools 36.0.0
+- Android SDK Platform 37.0 and Android Build Tools 36.0.0
 - Android Gradle Plugin 9.1.1
 - Gradle 9.3.1
 

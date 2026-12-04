@@ -43,4 +43,4 @@ On every run, test and lint reports are uploaded when present. A successful buil
 
 ## SDK setup
 
-The `android-actions/setup-android` action installs `platform-tools` only. The workflow explicitly installs `platforms;android-37` and `build-tools;36.0.0`. The emulator runtime test remains on API 36 to exercise the minimum currently supported compile target without requiring an API 37 emulator image.
+The `android-actions/setup-android` action installs `platform-tools` only. The workflow explicitly installs `platforms;android-37.0` and `build-tools;36.0.0`. The emulator runtime test remains on API 36 to exercise the minimum currently supported compile target without requiring an API 37 emulator image.
