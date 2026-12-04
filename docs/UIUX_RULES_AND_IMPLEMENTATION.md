@@ -17,7 +17,7 @@ ExambroDX is a focused Android examination browser. Its native shell must remain
 
 Android System WebView remains the browser renderer. Kotlin owns Android lifecycle, platform APIs, browser security, permissions, and app state. Jetpack Compose owns the primary native UI. Flutter remains an isolated optional diagnostics surface, not a second owner of the five primary tabs. Rust is reserved for deterministic, platform-independent core logic behind a narrow JNI/C ABI. C++ is reserved for a separately justified NDK requirement; it must not duplicate Rust or enter the runtime merely to satisfy a language checklist. Go is out of scope for the Student Version.
 
-Manim, intro/outro animation work, and the icon redesign are intentionally deferred to a later stage.
+The Manim intro renderer is an optional development artifact and is not embedded in the Android exam runtime. Launcher icon redesign remains deferred.
 
 ## 2. Platform support baseline
 
