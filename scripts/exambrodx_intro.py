@@ -10,6 +10,7 @@ from manim import (
     BLUE_B,
     DOWN,
     LEFT,
+    RIGHT,
     UP,
     Create,
     FadeIn,
