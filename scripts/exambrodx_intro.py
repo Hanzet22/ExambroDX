@@ -25,7 +25,6 @@ from manim import (
     Text,
     VGroup,
     Write,
-    ease_out_back,
     smooth,
 )
 
@@ -86,7 +85,7 @@ class ExambroDXIntro(Scene):
             FadeIn(logo, scale=0.38),
             Create(ring),
             run_time=0.95,
-            rate_func=ease_out_back,
+            rate_func=smooth,
         )
         self.play(
             FadeIn(orbit_dots, scale=0.4),
