@@ -57,6 +57,8 @@ Use the following sources as engineering rules, while recording scope and applic
 - **Android Accessibility guidance and Jetpack Compose documentation:** implementation guidance for platform semantics, touch targets, TalkBack, Switch Access, keyboard/D-pad navigation, text scaling, focus, and testing.
 
 - Jetpack Compose selection controls use parent `selectable` semantics with `Role.RadioButton`; the nested `RadioButton` is visual-only (`onClick = null`) to avoid duplicate accessibility actions.
+- Each language, appearance, and typography option list is marked as a selectable group; the 48 dp minimum row height is retained for touch interaction.
+- Typeface choice remains a user preference, not a diagnosis-based or therapeutic claim. A 2026 meta-analysis of 15 studies (91 effect sizes; N=688) found no consistent reliable reading-speed or accuracy benefit from specialist dyslexia fonts (Azzarello et al., DOI: `10.1007/s11881-026-00389-8`). A 2026 systematic review likewise found no single typeface or size optimal for everyone (Ho Sang & Petrarca, DOI: `10.34314/nm4n3852`). Keep system default available and let users choose based on their own reading comfort.
 - Built-in static text-color pairs were manually spot-checked against WCAG normal-text 4.5:1: 7 static palettes × 7 core foreground/background pairs passed. Dynamic Color remains device-dependent and requires runtime verification; this spot check is not a full component/token audit.
 
 Primary references:

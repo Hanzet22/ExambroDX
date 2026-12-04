@@ -2,7 +2,8 @@ package org.exambrodx
 
 import android.webkit.WebView
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.selectable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -288,7 +289,7 @@ private fun SettingsPage(
         Text(AppLanguage.fromTag(language).text("settings.title"), style = MaterialTheme.typography.headlineMedium)
         Text(AppLanguage.fromTag(language).text("settings.local_only"))
         Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.padding(16.dp).selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(AppLanguage.fromTag(language).text("settings.language"), style = MaterialTheme.typography.titleMedium)
                 AppLanguage.entries.forEach { option ->
                     Row(
@@ -338,7 +339,7 @@ private fun SettingsPage(
             }
         }
         Card(modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.padding(16.dp).selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(AppLanguage.fromTag(language).text("settings.typography"), style = MaterialTheme.typography.titleMedium)
                 Text(AppLanguage.fromTag(language).text("settings.typography_help"))
                 NativeTypefaceProfile.entries.forEach { option ->
@@ -364,7 +365,7 @@ private fun SettingsPage(
             }
         }
         Card(modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.padding(16.dp).selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(AppLanguage.fromTag(language).text("settings.browser_security"), style = MaterialTheme.typography.titleMedium)
                 Text(AppLanguage.fromTag(language).text("settings.security_help"))
                 Button(onClick = onAllowedHosts, modifier = Modifier.fillMaxWidth()) {
