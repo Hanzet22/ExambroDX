@@ -57,7 +57,7 @@ internal fun ExambroDxTheme(
         AppearanceProfile.LIGHT -> LightScheme
         AppearanceProfile.HIGH_CONTRAST -> if (systemDark) HighContrastDarkScheme else HighContrastLightScheme
         AppearanceProfile.BLACK_NORMAL -> BlackNormalScheme
-        AppearanceProfile.DYNAMIC_COLOR -> if (supportsDynamicColor(Build.VERSION.SDK_INT)) {
+        AppearanceProfile.DYNAMIC_COLOR -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             if (systemDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         } else if (systemDark) BlackNormalScheme else LightScheme
         AppearanceProfile.FOLLOW_APP_DEFAULT -> if (systemDark) BlackNormalScheme else LightScheme
