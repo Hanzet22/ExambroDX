@@ -6,12 +6,14 @@ on:
       - feature/ux-ui
     paths:
       - "scripts/exambrodx_intro.py"
+      - "scripts/generate_intro_sfx.py"
       - "scripts/requirements-manim.txt"
       - ".github/workflows/manim-intro.yml"
       - "app/src/main/res/drawable-nodpi/exambrodx_launcher_foreground.png"
   pull_request:
     paths:
       - "scripts/exambrodx_intro.py"
+      - "scripts/generate_intro_sfx.py"
       - "scripts/requirements-manim.txt"
       - ".github/workflows/manim-intro.yml"
       - "app/src/main/res/drawable-nodpi/exambrodx_launcher_foreground.png"
@@ -48,16 +50,25 @@ jobs:
       - name: Install pinned Manim dependency
         run: python -m pip install -r scripts/requirements-manim.txt
 
+      - name: Generate original intro sound effects
+        run: python scripts/generate_intro_sfx.py
+
       - name: Render intro
         run: >-
           manim -qm --format=mp4 --media_dir media
           scripts/exambrodx_intro.py ExambroDXIntro
 
-      - name: Validate rendered MP4
+      - name: Validate rendered MP4 video and audio
+        shell: bash
         run: |
+          set -euo pipefail
           video="media/videos/exambrodx_intro/720p30/ExambroDXIntro.mp4"
           test -s "$video"
-          ffprobe -v error -select_streams v:0 -show_entries 'stream=codec_name,width,height,r_frame_rate:format=duration' -of default=noprint_wrappers=1 "$video"
+          ffprobe -v error -show_entries 'stream=codec_type,codec_name,width,height,r_frame_rate,sample_rate,channels:format=duration' -of default=noprint_wrappers=1 "$video"
+          video_codec="$(ffprobe -v error -select_streams v:0 -show_entries stream=codec_name -of csv=p=0 "$video")"
+          audio_codec="$(ffprobe -v error -select_streams a:0 -show_entries stream=codec_name -of csv=p=0 "$video")"
+          test -n "$video_codec"
+          test -n "$audio_codec"
 
       - name: Upload rendered intro
         uses: actions/upload-artifact@v4
