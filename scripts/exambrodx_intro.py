@@ -17,6 +17,7 @@ from manim import (
     Dot,
     FadeIn,
     FadeOut,
+    Group,
     ImageMobject,
     Line,
     Rectangle,
@@ -150,7 +151,7 @@ class ExambroDXIntro(Scene):
         self.wait(1.25)
         self.play(
             FadeOut(
-                VGroup(
+                Group(
                     grid, top_rule, logo, outer_ring, inner_ring, orbit,
                     title, subtitle, accent, footer,
                 ),
