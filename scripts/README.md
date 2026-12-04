@@ -1,9 +1,13 @@
 # ExambroDX Manim intro
 
-The canonical intro scene lives in `scripts/exambrodx_intro.py`. It reuses the
-current Android launcher foreground artwork and the approved tagline:
+The canonical animated intro scene lives in `scripts/exambrodx_intro.py`.
+It uses the current Android launcher foreground artwork and presents:
 
-> ExambroDX - Orang Bodoh belum tentu Bodoh
+- Product name: **EXAMBRODX**
+- Description: **Exams to be Safe**
+- Original generated sound effects synchronized to the intro sequence
+
+The repository tagline is intentionally excluded from the intro video.
 
 ## Purpose and runtime boundary
 
@@ -16,12 +20,21 @@ The native Android launcher icon remains the app's launch identity. Do not
 replace it with a video splash or force the Manim animation to play on every
 launch.
 
+## Original audio
+
+`scripts/generate_intro_sfx.py` creates a short, original PCM WAV sequence
+using only Python's standard library. It synthesizes the sound effects from
+oscillators and shaped noise; it downloads no samples and uses no third-party
+music or audio assets. The WAV is generated under `media/audio/` at build
+time and is not committed.
+
 ## Local render
 
 Install FFmpeg, Cairo, Pango, and the required development headers, then run:
 
 ```bash
 python -m pip install -r scripts/requirements-manim.txt
+python scripts/generate_intro_sfx.py
 manim -qm --format=mp4 --media_dir media scripts/exambrodx_intro.py ExambroDXIntro
 ```
 
@@ -33,6 +46,6 @@ media/videos/exambrodx_intro/720p30/ExambroDXIntro.mp4
 
 ## CI
 
-The `Manim Intro Render` workflow renders the scene, validates that the MP4
-contains a video stream, prints codec/resolution/frame-rate/duration metadata,
-and uploads the result as a 14-day artifact.
+The `Manim Intro Render` workflow generates the WAV, renders the scene,
+validates both video and audio streams, prints media metadata, and uploads the
+MP4 as a 14-day artifact.
