@@ -1,14 +1,14 @@
 # ExambroDX — Product Specification
 
-**Version:** 1.0  
-**Status:** Baseline specification  
+**Version:** 1.1  
+**Status:** Browser-engine migration baseline  
 **Product type:** Public standalone Android exam browser
 
 ## 1. Product definition
 
 ExambroDX is a general-purpose client application for opening and using web-based examination pages in a focused Android browser environment.
 
-It is not an examination content platform, learning-management system, proctoring server, school identity provider, or cloud service.
+It is not an examination content platform, learning-management system, school identity provider, or cloud account service. The Student application does not perform hidden proctoring or collect exam answers.
 
 ## 2. Non-negotiable constraints
 
@@ -16,14 +16,14 @@ It is not an examination content platform, learning-management system, proctorin
 |---|---|
 | Repository visibility | Public |
 | Distribution | Standalone APK target |
-| Minimum Android version | API 31 / Android 12 |
+| Minimum Android version | API 29 / Android 10 |
 | Native ABI | arm64-v8a |
-| UI technology | Native Android UI: Kotlin + Java |
-| Web rendering | Embedded Android System WebView component |
-| Native modules | Rust + C++/NDK + Go integration only where justified |
-| ExambroDX backend | None |
-| ExambroDX accounts | None |
-| ExambroDX authentication | None |
+| Application host | Kotlin |
+| UI direction | Native Android UI; Compose and Flutter are planned separate surfaces |
+| Primary browser engine | Mozilla GeckoView (migration in progress) |
+| Fallback browser engine | Android System WebView |
+| ExambroDX Student backend | None |
+| ExambroDX Student accounts | None |
 | ExambroDX cloud dependency | None |
 | Hidden telemetry | Not permitted |
 
@@ -34,7 +34,7 @@ The application may connect to an examination website selected by its user or or
 1. User opens ExambroDX.
 2. User enters or selects an examination URL.
 3. ExambroDX validates the URL and displays a clear warning for unsupported or insecure destinations.
-4. The embedded browser renderer loads the external exam website.
+4. The selected browser engine loads the external exam website.
 5. Native controls provide supported navigation, loading, connection, and accessibility states.
 6. User exits the exam browser through the configured, documented exit path.
 
@@ -49,12 +49,12 @@ The initial release must not require an ExambroDX account, QR-code account bindi
 - HTTPS-first navigation policy.
 - Back, forward, reload, and stop controls.
 - Loading progress and network-error presentation.
-- Android lifecycle handling and state restoration where safe.
+- Android lifecycle handling and safe state restoration.
 - Native fullscreen presentation.
 - Local preferences for user-selected settings.
-- Clear browsing data / cache action.
+- Clear website data action for the selected engine.
 - Safe handling of unsupported schemes and external intents.
-- Graceful behavior when offline or when the WebView provider is unavailable.
+- Graceful behavior when offline or when the selected engine is unavailable.
 
 ### P1 — Exam compatibility
 
@@ -79,8 +79,8 @@ The initial release must not require an ExambroDX account, QR-code account bindi
 - Do not collect, store, or transmit exam credentials through ExambroDX.
 - Do not inject scripts to inspect answers, form contents, or page-private data.
 - Do not expose a privileged JavaScript-to-native bridge to arbitrary web content.
-- Block cleartext HTTP by default; any exception must be explicit and narrowly scoped.
-- Validate URL schemes and host changes.
+- Block cleartext HTTP by default.
+- Validate URL schemes and exact host changes, including redirects.
 - Handle file uploads and downloads through explicit user-facing Android flows.
 - Request no permission until a feature needs it.
 - No location permission, contacts access, SMS access, call-log access, or unrelated device identifiers.
@@ -89,42 +89,47 @@ The initial release must not require an ExambroDX account, QR-code account bindi
 
 ## 6. Browser-engine decision
 
-The application shell, navigation controls, settings, dialogs, and lifecycle are native Android UI.
+GeckoView is the intended primary renderer because it is a bundled, independently versioned browser engine designed for embedding in Android applications. Android System WebView remains the fallback renderer.
 
-Web-based exam pages require a browser engine. The initial implementation will use Android System WebView as an embedded rendering component. This is not a WebView wrapper: the application is a native Android product that uses WebView only to render external web documents.
+The migration is staged. The current Activity still uses System WebView while GeckoView's dependency, runtime/session host, and navigation-policy foundation are validated. System WebView must not be removed until GeckoView has feature parity for file selection, permissions, downloads, data clearing, accessibility, and lifecycle recovery.
 
-A separately bundled Chromium/Gecko engine is out of scope for the first release because it would materially increase APK size, update responsibility, and security-maintenance burden.
+Engine fallback is allowed only during startup or before an exam session begins. A running exam session must not be silently moved between engines because cookies, storage, and page state are not guaranteed to transfer.
 
 ## 7. Language responsibilities
 
 | Language | Responsibility | Boundary |
 |---|---|---|
-| Kotlin | Main native UI, lifecycle, state, app orchestration | Primary Android app layer |
+| Kotlin | Main Android host, lifecycle, state, app orchestration | Primary Student app layer |
 | Java | Android framework adapters and compatibility integration where needed | Called from Kotlin |
+| Jetpack Compose | Native Android UI surfaces | Shared navigation owned by Kotlin |
+| Flutter + Dart | Separate UI surfaces through Add-to-App | Versioned platform-channel contract |
 | Rust | Portable core logic, URL policy, deterministic parsers | Narrow JNI/C ABI |
 | C++ | NDK-native component only for a concrete low-level requirement | C ABI / JNI boundary |
-| Go | Small local library or utility where its standard library provides a clear benefit | gomobile or narrow native boundary; never a network server |
+| Python | Build-time intro animation and asset generation with Manim | Not embedded in the APK by default |
+| C# | Role not yet assigned; no runtime dependency until a concrete requirement is approved | To be specified |
+| Go | Proctor Version | Separate product/service boundary |
 
-The presence of five languages is a project constraint, not a reason to duplicate responsibilities. Each language must have a defined purpose and tests. Do not add a language runtime to the critical path until the integration is validated.
+The presence of multiple languages is not a reason to duplicate responsibilities. Each language must have a defined purpose and tests. Do not add a language runtime to the Student app's critical path until its integration is validated.
 
 ## 8. Non-goals
 
 - Hosting exam content or storing student results.
-- Providing school administration dashboards.
+- Providing school administration dashboards in the Student app.
 - Remote proctoring, face recognition, or continuous surveillance.
 - Bypassing exam-site controls or defeating third-party proctoring.
 - Capturing answers, passwords, or page contents.
 - Device management without authorized Android enterprise provisioning.
 - Guaranteeing that a personal device cannot leave the application.
 
-## 9. Acceptance criteria for the first release
+## 9. Acceptance criteria
 
-- Installs and launches on Android 12 / API 31 or later on arm64-v8a.
+- Installs and launches on Android 10 / API 29 or later on arm64-v8a.
 - Native navigation and settings work without a network connection.
 - A valid HTTPS exam page can load and navigate.
-- Invalid schemes and disallowed navigation are handled safely.
+- Invalid schemes and disallowed navigation are handled safely by either engine.
+- Engine selection and fallback are visible and do not silently move an active session.
 - The app does not require an ExambroDX account or backend.
 - File selection is user-mediated and permission-scoped.
-- Local data-clearing controls work.
+- Local website-data clearing works for the selected engine.
 - No unneeded sensitive permissions are declared.
-- Build and dependency licenses are documented.
+- Build, engine version, APK size, and dependency licenses are documented.

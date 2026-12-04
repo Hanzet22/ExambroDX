@@ -3,39 +3,44 @@
 ## 1. High-level structure
 
 ```text
-┌─────────────────────────────────────────────────────┐
-│                 Native Android App                  │
-│                                                     │
-│  Kotlin UI / App State                              │
-│       │                                             │
-│       ├── Java Android Framework Adapters           │
-│       │                                             │
-│       ├── Browser Host (Android System WebView)     │
-│       │       ├── WebViewClient                    │
-│       │       ├── WebChromeClient                  │
-│       │       ├── Download Policy                  │
-│       │       └── URL / Navigation Policy          │
-│       │                                             │
-│       └── Native Interop Facade                    │
-│               ├── Rust Core (JNI/C ABI)            │
-│               ├── C++ NDK Module (JNI/C ABI)       │
-│               └── Go Local Module (gomobile/ABI)   │
-└─────────────────────────────────────────────────────┘
-                         │
-                         ▼
-             External examination website
-             (not operated by ExambroDX)
+┌──────────────────────────────────────────────────────────┐
+│                 Kotlin Android Application               │
+│                                                          │
+│  Native UI / lifecycle / app state / navigation          │
+│       ├── Java Android framework adapters                │
+│       ├── Compose UI (planned)                            │
+│       ├── Flutter + Dart UI (planned)                     │
+│       │                                                   │
+│       └── Browser Engine Boundary                         │
+│              ├── GeckoView (planned primary renderer)     │
+│              └── Android System WebView (fallback)        │
+│                                                          │
+│  Native interop facade                                   │
+│       ├── Rust core (planned JNI/C ABI)                   │
+│       ├── C++ NDK module (only when justified)            │
+│       └── Go Proctor Version (separate product boundary)  │
+└──────────────────────────────────────────────────────────┘
 ```
+
+The currently active Activity renderer remains Android System WebView. A GeckoView host and pinned dependency have been added as the first integration stage; the renderer switch is gated on feature parity and tests.
 
 ## 2. Module ownership
 
-### Android application
+### Kotlin Android host
 
-Owns UI, activity lifecycle, user preferences, Android permissions, intents, document picker, fullscreen presentation, and browser-host lifecycle.
+Owns application lifecycle, navigation coordination, state, preferences, Android permissions, intents, document picker, and browser-engine selection.
 
-### Browser host
+### Java adapters
 
-Owns WebView configuration, navigation callbacks, page-load state, safe browsing behavior, file chooser mediation, and download policy. It must not expose arbitrary native methods to page JavaScript.
+Own narrowly scoped Android framework compatibility work. Kotlin remains the application orchestration layer.
+
+### Browser engine boundary
+
+The browser engine boundary must expose a small, engine-neutral contract for loading a validated URL, back/forward, reload/stop, progress, navigation state, errors, and lifecycle.
+
+- **GeckoView:** intended primary renderer. One process-scoped `GeckoRuntime`; Activity/session-scoped `GeckoSession`.
+- **Android System WebView:** fallback renderer. It must enforce the same URL policy and user-visible permission/download rules.
+- Engine selection occurs at startup or before an exam session begins. Do not hot-swap engines during an active session because cookies, storage, and page state are not portable.
 
 ### Rust core
 
@@ -45,32 +50,41 @@ Candidate responsibilities: URL normalization, allowlist matching, configuration
 
 Reserved for a measured native requirement such as a platform-independent parser or performance-critical routine. Do not create a second browser engine or duplicate Rust logic merely to use C++.
 
-### Go module
+### Go Proctor Version
 
-A local package only. It must not open a listening network service. Use gomobile/bind only if the supported API surface and build process are proven compatible with the Android toolchain.
+Go belongs to the separate Proctor Version boundary. Its deployment model and service contract must be specified independently; do not introduce an unrequested local HTTP daemon into the Student app.
 
-## 3. Native boundaries
+## 3. UI composition
+
+Kotlin is the single owner of application navigation and shared session state. Compose and Flutter may own distinct screen surfaces, but neither may become a competing source of truth.
+
+- Compose hosts native Android screens and can embed Android Views through the supported interop APIs.
+- Flutter is integrated through Add-to-App and communicates with Kotlin through a versioned platform-channel contract.
+- GeckoView remains a native Android View hosted by Kotlin/Compose, not a browser engine owned by Flutter.
+- UI transitions must preserve a versioned, serializable state contract. Avoid duplicating navigation stacks.
+
+## 4. Native boundaries
 
 - Kotlin/Java to Rust: JNI or generated bindings; prefer a narrow, versioned interface.
 - Kotlin/Java to C++: Android NDK + JNI, with CMake.
-- Kotlin/Java to Go: validate gomobile/bind output and supported exported types before adopting it.
+- Go is assigned to the Proctor Version; do not bundle its runtime into Student until a concrete requirement is approved.
 - Avoid frequent tiny cross-language calls; batch data at boundaries.
 - Never pass passwords, exam answers, or full page contents into native modules unless a documented product requirement exists.
 
-## 4. Browser security model
+## 5. Browser security model
 
-- Allow only supported URL schemes.
-- Prefer HTTPS and reject cleartext by default.
-- Validate every top-level navigation and handle redirects deliberately.
-- Keep JavaScript enabled only because modern exam sites require it; do not equate JavaScript support with a native bridge.
+- Accept only explicitly supported URL schemes; HTTPS is the default and HTTP is rejected.
+- Validate the initial URL and every top-level navigation, including redirects, using exact hostname matching.
+- Keep TLS errors fail-closed; never offer a proceed-through-certificate-error action.
+- Keep JavaScript enabled only because modern exam sites require it; do not expose privileged native JavaScript bridges.
 - Do not enable file access from arbitrary local paths.
-- Use Android's system document picker for user-selected attachments; pass only user-granted content URIs to WebView.
-- Mediate camera/microphone permission requests through native UI and deny by default.
-- Handle downloads through an explicit policy and user-visible action.
-- Provide a confirmation-gated local website-data clearing action.
-- Clear WebView cookies, cache, and site data through a documented local control.
+- Use Android's system document picker for user-selected attachments; pass only user-granted content URIs to the active engine.
+- Mediate camera/microphone and other web permissions through native UI and deny by default.
+- Mediate downloads through an explicit user-visible policy.
+- Provide confirmation-gated website-data clearing for the active engine.
+- Do not claim that top-level navigation allowlisting is a complete subresource firewall.
 
-## 5. Focus mode
+## 6. Focus mode
 
 Fullscreen is a presentation feature, not a security boundary.
 
@@ -78,14 +92,16 @@ Screen pinning is user-controlled. Stronger Lock Task Mode requires a device con
 
 Screenshot protection can use Android window flags, but it is not a complete defense against external cameras or all device-level capture paths.
 
-## 6. Local-only data
+## 7. Local-only data
 
-Persist only user preferences and explicitly necessary local state. Do not store exam credentials, answers, or browsing history as an analytics dataset. Provide a clear action to erase local browser data.
+Persist only user preferences and explicitly necessary local state. Do not store exam credentials, answers, or browsing history as an analytics dataset. Provide a clear action to erase local browser data for whichever engine was used.
 
-## 7. Build targets
+## 8. Build targets
 
-- Android minSdk: 31.
+- Android minSdk: 29 (Android 10).
+- compileSdk / targetSdk: 36 at this integration stage.
 - Native ABI: arm64-v8a.
-- C++: Android NDK / CMake.
+- GeckoView: pinned Mozilla Stable ABI-specific artifact; see [GeckoView Integration](GECKOVIEW_INTEGRATION.md).
+- C++: Android NDK / CMake only for a measured requirement.
 - Rust: Android aarch64 target, built as a shared library for the app.
-- Go: optional integration; no Go daemon or local HTTP server.
+- Go: Proctor Version boundary, separately specified.

@@ -11,6 +11,9 @@
         <meta-data
             android:name="org.exambrodx.crashrecovery.MAIN_ACTIVITY"
             android:value="org.exambrodx.MainActivity" />
-        <activity android:name=".MainActivity" android:exported="false" />
+        <activity
+            android:name=".MainActivity"
+            android:exported="false"
+            android:windowSoftInputMode="stateUnspecified|adjustResize" />
     </application>
 </manifest>
