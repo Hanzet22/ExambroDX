@@ -293,7 +293,7 @@ internal class GeckoViewHost(
         geckoView.setSession(null)
         session.close()
         runtime.storageController.clearData(flags).accept(
-            {
+            { _ ->
                 post {
                     session.open(runtime)
                     geckoView.setSession(session)
