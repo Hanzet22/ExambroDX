@@ -36,6 +36,7 @@ The Manim intro renderer is an optional development artifact and is not embedded
 | Appearance catalog tests | Added JVM unit tests |
 | WCAG relative-luminance contrast utility | Implemented and JVM-tested; complete palette/token audit remains pending |
 | Native typography selector | Local font preference for Compose UI; WebView exam content remains unchanged |
+| Settings radio selectors | Language, appearance, and typography options use one parent selectable semantic with a single RadioButton role/action |
 | Rules matrix and research notes | Added to this document |
 | Rust URL policy core | Implemented with unit tests and a C ABI; Android shared-library build is CI-gated |
 | C++ / NDK | JNI bridge to Rust policy core is implemented; NDK build and device verification are pending |
@@ -54,6 +55,9 @@ Use the following sources as engineering rules, while recording scope and applic
 - **WCAG2ICT (W3C Group Note, 11 December 2025):** informative guidance for interpreting WCAG 2 requirements for non-web software and non-web documents. It is guidance, not a separate normative conformance standard.
 - **EN 301 549 V4.1.1 (September 2026):** use applicable requirements for ICT products and services. Clause 11 addresses non-web software, including mobile applications. The standard's clause 11 notes specifically address software using embedded WebViews; apply the relevant non-web-software requirements to the app's embedded view rather than mechanically treating it as an independent web page.
 - **Android Accessibility guidance and Jetpack Compose documentation:** implementation guidance for platform semantics, touch targets, TalkBack, Switch Access, keyboard/D-pad navigation, text scaling, focus, and testing.
+
+- Jetpack Compose selection controls use parent `selectable` semantics with `Role.RadioButton`; the nested `RadioButton` is visual-only (`onClick = null`) to avoid duplicate accessibility actions.
+- Built-in static text-color pairs were manually spot-checked against WCAG normal-text 4.5:1: 7 static palettes × 7 core foreground/background pairs passed. Dynamic Color remains device-dependent and requires runtime verification; this spot check is not a full component/token audit.
 
 Primary references:
 - https://www.w3.org/TR/WCAG22/

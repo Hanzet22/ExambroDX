@@ -2,6 +2,7 @@ package org.exambrodx
 
 import android.webkit.WebView
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -290,13 +292,16 @@ private fun SettingsPage(
                 Text(AppLanguage.fromTag(language).text("settings.language"), style = MaterialTheme.typography.titleMedium)
                 AppLanguage.entries.forEach { option ->
                     Row(
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                            .clickable { onLanguageChange(option.tag) },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(
+                            selected = AppLanguage.fromTag(language) == option,
+                            role = Role.RadioButton,
+                            onClick = { onLanguageChange(option.tag) }
+                        ),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         RadioButton(
                             selected = AppLanguage.fromTag(language) == option,
-                            onClick = { onLanguageChange(option.tag) }
+                            onClick = null
                         )
                         Text(option.label)
                     }
@@ -312,12 +317,16 @@ private fun SettingsPage(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 48.dp)
-                            .clickable { onAppearanceProfileChange(profile) },
+                            .selectable(
+                                selected = appearanceProfile == profile,
+                                role = Role.RadioButton,
+                                onClick = { onAppearanceProfileChange(profile) }
+                            ),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         RadioButton(
                             selected = appearanceProfile == profile,
-                            onClick = { onAppearanceProfileChange(profile) }
+                            onClick = null
                         )
                         Column(modifier = Modifier.weight(1f).padding(vertical = 6.dp)) {
                             Text(AppLanguage.fromTag(language).text("appearance.${profile.name.lowercase()}.title"), style = MaterialTheme.typography.bodyLarge)
@@ -334,13 +343,16 @@ private fun SettingsPage(
                 Text(AppLanguage.fromTag(language).text("settings.typography_help"))
                 NativeTypefaceProfile.entries.forEach { option ->
                     Row(
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                            .clickable { onNativeTypefaceProfileChange(option) },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(
+                            selected = nativeTypefaceProfile == option,
+                            role = Role.RadioButton,
+                            onClick = { onNativeTypefaceProfileChange(option) }
+                        ),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         RadioButton(
                             selected = nativeTypefaceProfile == option,
-                            onClick = { onNativeTypefaceProfileChange(option) }
+                            onClick = null
                         )
                         Text(
                             if (option == NativeTypefaceProfile.SYSTEM_DEFAULT) {
