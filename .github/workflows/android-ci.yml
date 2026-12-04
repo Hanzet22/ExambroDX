@@ -32,7 +32,7 @@ jobs:
 
     steps:
       - name: Checkout source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Verify GitHub Actions debug logging
         env:
@@ -61,13 +61,13 @@ jobs:
           cargo install cargo-ndk --locked
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
         with:
           packages: platform-tools
 
@@ -76,6 +76,8 @@ jobs:
           sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
 
+      # Keep Gradle 8.14.x while Kotlin Gradle Plugin 2.2.21 is in use;
+      # its documented fully supported Gradle range currently ends at 8.14.
       - name: Set up Gradle 8.14.8
         uses: gradle/actions/setup-gradle@v6
         with:
@@ -142,7 +144,7 @@ jobs:
 
       - name: Upload unit-test and lint reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: exambrodx-android-reports
           path: |
