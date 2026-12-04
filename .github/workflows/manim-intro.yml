@@ -57,7 +57,7 @@ jobs:
         run: |
           video="media/videos/exambrodx_intro/720p30/ExambroDXIntro.mp4"
           test -s "$video"
-          ffprobe -v error -select_streams v:0             -show_entries stream=codec_name,width,height,r_frame_rate             -show_entries format=duration             -of default=noprint_wrappers=1 "$video"
+          ffprobe -v error -select_streams v:0 -show_entries 'stream=codec_name,width,height,r_frame_rate:format=duration' -of default=noprint_wrappers=1 "$video"
 
       - name: Upload rendered intro
         uses: actions/upload-artifact@v4
