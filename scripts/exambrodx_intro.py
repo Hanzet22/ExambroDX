@@ -73,7 +73,7 @@ class ExambroDXIntro(Scene):
         inner_ring.move_to(logo.get_center())
 
         orbit = VGroup(
-            Dot(UP * 2.27 + UP * 0.72, radius=0.065, color=BLUE),
+            Dot(UP * 2.27, radius=0.065, color=BLUE),
             Dot(RIGHT * 1.55 + UP * 0.72, radius=0.045, color=PALE_BLUE),
             Dot(DOWN * 0.83 + UP * 0.72, radius=0.05, color=BLUE),
         )
