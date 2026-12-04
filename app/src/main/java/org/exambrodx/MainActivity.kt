@@ -634,6 +634,7 @@ class MainActivity : ComponentActivity() {
                 .putExtra(ExamSessionActivity.EXTRA_EXAM_JSON, exam.toJson())
                 .putExtra(ExamSessionActivity.EXTRA_LANGUAGE, appLanguageValue)
                 .putExtra(ExamSessionActivity.EXTRA_APPEARANCE_PROFILE, appearanceProfileValue.name)
+                .putExtra(ExamSessionActivity.EXTRA_NATIVE_TYPEFACE_PROFILE, nativeTypefaceProfileValue.name)
         )
     }
 

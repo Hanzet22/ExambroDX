@@ -79,7 +79,11 @@ internal object ExambroSpacing {
     val xxLarge = 32.dp
 }
 
+@Composable
 private fun nativeTypography(profile: NativeTypefaceProfile): Typography {
+    val base = MaterialTheme.typography
+    if (profile == NativeTypefaceProfile.SYSTEM_DEFAULT) return base
+
     val family = when (profile) {
         NativeTypefaceProfile.SYSTEM_DEFAULT -> FontFamily.Default
         NativeTypefaceProfile.SIMPLEX_SANS -> FontFamily(Font(R.font.simplex_sans_regular))
@@ -90,7 +94,24 @@ private fun nativeTypography(profile: NativeTypefaceProfile): Typography {
         NativeTypefaceProfile.TORONTO -> FontFamily(Font(R.font.toronto_regular))
         NativeTypefaceProfile.HS_LUNA_OBSCURA -> FontFamily(Font(R.font.hs_luna_obscura_regular))
     }
-    return Typography(fontFamily = family)
+
+    return base.copy(
+        displayLarge = base.displayLarge.copy(fontFamily = family),
+        displayMedium = base.displayMedium.copy(fontFamily = family),
+        displaySmall = base.displaySmall.copy(fontFamily = family),
+        headlineLarge = base.headlineLarge.copy(fontFamily = family),
+        headlineMedium = base.headlineMedium.copy(fontFamily = family),
+        headlineSmall = base.headlineSmall.copy(fontFamily = family),
+        titleLarge = base.titleLarge.copy(fontFamily = family),
+        titleMedium = base.titleMedium.copy(fontFamily = family),
+        titleSmall = base.titleSmall.copy(fontFamily = family),
+        bodyLarge = base.bodyLarge.copy(fontFamily = family),
+        bodyMedium = base.bodyMedium.copy(fontFamily = family),
+        bodySmall = base.bodySmall.copy(fontFamily = family),
+        labelLarge = base.labelLarge.copy(fontFamily = family),
+        labelMedium = base.labelMedium.copy(fontFamily = family),
+        labelSmall = base.labelSmall.copy(fontFamily = family)
+    )
 }
 
 private val ExambroShapes = Shapes(

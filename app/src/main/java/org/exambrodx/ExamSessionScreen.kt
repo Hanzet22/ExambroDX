@@ -42,6 +42,7 @@ internal fun ExamSessionScreen(
     exam: EdxExamDocument,
     language: String,
     appearanceProfile: AppearanceProfile,
+    nativeTypefaceProfile: NativeTypefaceProfile,
     onExit: () -> Unit
 ) {
     var answers by rememberSaveable { mutableStateOf(emptyMap<String, String>()) }
@@ -72,7 +73,10 @@ internal fun ExamSessionScreen(
         }
     }
 
-    ExambroDxTheme(profile = appearanceProfile) {
+    ExambroDxTheme(
+        profile = appearanceProfile,
+        nativeTypefaceProfile = nativeTypefaceProfile
+    ) {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(
                 modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
