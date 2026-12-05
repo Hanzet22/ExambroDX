@@ -35,7 +35,7 @@ Owns UI, activity lifecycle, user preferences, Android permissions, intents, doc
 
 ### Browser host
 
-Owns WebView configuration, navigation callbacks, page-load state, safe browsing behavior, file chooser mediation, and download policy. It must not expose arbitrary native methods to page JavaScript.
+Owns the embedded renderer configuration, navigation callbacks, page-load state, security policy, file chooser mediation, and download policy. The current implementation uses Android System WebView; GeckoView is the planned renderer migration and is not a drop-in replacement. Keep engine-specific APIs behind a narrow adapter and do not expose arbitrary native methods to page JavaScript.
 
 ### Rust core
 
@@ -84,7 +84,7 @@ Persist only user preferences and explicitly necessary local state. Do not store
 
 ## 7. Build targets
 
-- Android minSdk: 31.
+- Android minSdk: 29 (Android 10).
 - Native ABI: arm64-v8a.
 - C++: Android NDK / CMake.
 - Rust: Android aarch64 target, built as a shared library for the app.

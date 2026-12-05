@@ -1,5 +1,6 @@
 package org.exambrodx
 
+import android.annotation.TargetApi
 import android.app.ActivityManager
 import android.app.ApplicationExitInfo
 import android.content.Context
@@ -30,8 +31,10 @@ internal object DiagnosticLogStore {
 
     fun install(context: Context) {
         val app = context.applicationContext
-        runCatching { importHistoricalExits(app) }
-            .onFailure { Log.w(TAG, "Unable to import historical process exits", it) }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            runCatching { importHistoricalExits(app) }
+                .onFailure { Log.w(TAG, "Unable to import historical process exits", it) }
+        }
 
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         if (previous is DiagnosticExceptionHandler) return
@@ -66,6 +69,7 @@ internal object DiagnosticLogStore {
         }
     }
 
+    @TargetApi(Build.VERSION_CODES.R)
     private fun importHistoricalExits(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
         val activityManager = context.getSystemService(ActivityManager::class.java) ?: return
@@ -115,6 +119,7 @@ internal object DiagnosticLogStore {
         preferences.edit().putLong(LAST_IMPORTED_EXIT_TIMESTAMP, lastImported).apply()
     }
 
+    @TargetApi(Build.VERSION_CODES.R)
     private fun persistSystemTrace(context: Context, exit: ApplicationExitInfo): String? {
         val input = runCatching { exit.traceInputStream }.getOrNull() ?: return null
         val extension = if (exit.reason == ApplicationExitInfo.REASON_CRASH_NATIVE) "pb" else "trace"
@@ -147,6 +152,7 @@ internal object DiagnosticLogStore {
         }
     }
 
+    @TargetApi(Build.VERSION_CODES.R)
     private fun reasonName(reason: Int): String = when (reason) {
         ApplicationExitInfo.REASON_ANR -> "ANR"
         ApplicationExitInfo.REASON_CRASH -> "Java/Kotlin crash"
