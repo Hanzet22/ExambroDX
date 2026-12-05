@@ -43,7 +43,18 @@ kotlin {
     }
 }
 
+configurations.configureEach {
+    // GeckoView 161 metadata advertises Kotlin stdlib 2.4.21, while AGP's
+    // built-in Kotlin compiler is 2.2.0. Align compile classpaths only;
+    // keep runtimeClasspath on the dependency's declared stdlib version.
+    if (name.lowercase().contains("compileclasspath")) {
+        resolutionStrategy.force("org.jetbrains.kotlin:kotlin-stdlib:2.2.0")
+    }
+}
+
 dependencies {
+    // GeckoView is a CI-only dependency; the shipping ARM64 APK stays WebView-only.
+    add("ciImplementation", "org.mozilla.geckoview:geckoview:161.0.20261130185826")
     implementation(project(":crash-recovery"))
     implementation("androidx.activity:activity-ktx:1.10.1")
     implementation("androidx.core:core:1.15.0")
