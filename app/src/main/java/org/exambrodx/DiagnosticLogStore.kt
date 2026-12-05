@@ -31,8 +31,10 @@ internal object DiagnosticLogStore {
 
     fun install(context: Context) {
         val app = context.applicationContext
-        runCatching { importHistoricalExits(app) }
-            .onFailure { Log.w(TAG, "Unable to import historical process exits", it) }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            runCatching { importHistoricalExits(app) }
+                .onFailure { Log.w(TAG, "Unable to import historical process exits", it) }
+        }
 
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         if (previous is DiagnosticExceptionHandler) return
