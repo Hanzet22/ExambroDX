@@ -1,0 +1,30 @@
+import java.net.URI
+
+// Inject GeckoView only into this one CI invocation. No repository build file or
+// production dependency declaration is changed by the probe.
+gradle.settingsEvaluated { settings ->
+    settings.dependencyResolutionManagement.repositories.maven {
+        name = "MozillaGeckoViewProbe"
+        url = new URI("https://maven.mozilla.org/maven2/")
+    }
+}
+
+gradle.projectsEvaluated {
+    def app = gradle.rootProject.findProject(":app")
+    if (app == null) {
+        throw new GradleException("Expected :app project for GeckoView size probe")
+    }
+
+    [
+        "deviceImplementation",
+        "ciImplementation"
+    ].each { configurationName ->
+        if (app.configurations.findByName(configurationName) == null) {
+            throw new GradleException("Missing ABI flavor configuration: ${configurationName}")
+        }
+        app.dependencies.add(
+            configurationName,
+            "org.mozilla.geckoview:geckoview:161.0.20261130185826"
+        )
+    }
+}
