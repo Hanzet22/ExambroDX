@@ -32,6 +32,7 @@ import androidx.activity.ComponentActivity
 import androidx.core.content.res.ResourcesCompat
 import androidx.activity.OnBackPressedCallback
 import org.exambrodx.platform.ObscuredTouchPolicy
+import org.exambrodx.platform.AppPinning
 import org.exambrodx.platform.WebViewSettingsAdapter
 import org.exambrodx.security.ExamOrigin
 import org.exambrodx.security.ExamUrlPolicy
@@ -126,6 +127,12 @@ class MainActivity : ComponentActivity() {
         browserPanel.addView(actions, matchWrap())
 
         browserPanel.addView(actionButton("Allowed hosts") { editAllowedHosts() }, matchWrap())
+        browserPanel.addView(actionButton("Pin app") {
+            statusText.text = when (AppPinning.request(this)) {
+                AppPinning.Result.Requested -> "Android pinning requested. Follow the system prompt; this remains user-exitable."
+                AppPinning.Result.Unavailable -> "Screen pinning is unavailable on this device or profile."
+            }
+        }, matchWrap())
         browserPanel.addView(actionButton("Typography") { chooseTypeface() }, matchWrap())
         browserPanel.addView(actionButton("Clear website data") { confirmClearWebsiteData() }, matchWrap())
 
