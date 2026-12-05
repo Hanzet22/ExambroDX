@@ -11,15 +11,6 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
-import android.webkit.CookieManager
-import android.webkit.SafeBrowsingResponse
-import android.webkit.ValueCallback
-import android.webkit.WebStorage
-import android.webkit.SslErrorHandler
-import android.webkit.WebChromeClient
-import android.webkit.WebResourceRequest
-import android.webkit.WebView
-import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
@@ -32,7 +23,10 @@ import androidx.activity.ComponentActivity
 import androidx.core.content.res.ResourcesCompat
 import androidx.activity.OnBackPressedCallback
 import org.exambrodx.platform.ObscuredTouchPolicy
-import org.exambrodx.platform.WebViewSettingsAdapter
+import org.exambrodx.browser.BrowserEngine
+import org.exambrodx.browser.FileChooserRequest
+import org.exambrodx.browser.NavigationDecision
+import org.exambrodx.browser.WebViewBrowserEngine
 import org.exambrodx.security.ExamOrigin
 import org.exambrodx.security.ExamUrlPolicy
 
@@ -42,21 +36,22 @@ class MainActivity : ComponentActivity() {
     private lateinit var addressBar: EditText
     private lateinit var statusText: TextView
     private lateinit var progressBar: ProgressBar
-    private lateinit var webView: WebView
+    private lateinit var browserEngine: BrowserEngine
     private lateinit var logsPanel: LinearLayout
     private lateinit var logOutput: TextView
     private var examOrigin: ExamOrigin? = null
     private var allowedHosts: Set<String> = emptySet()
-    private var pendingFileCallback: ValueCallback<Array<Uri>>? = null
+    private var pendingFileCallback: ((List<Uri>?) -> Unit)? = null
     private lateinit var browserBackCallback: OnBackPressedCallback
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         DiagnosticLogStore.info(applicationContext, "MainActivity", "Activity created")
+        browserEngine = WebViewBrowserEngine(this)
         browserBackCallback = object : OnBackPressedCallback(false) {
             override fun handleOnBackPressed() {
-                if (::webView.isInitialized && webView.canGoBack()) {
-                    webView.goBack()
+                if (browserEngine.canGoBack) {
+                    browserEngine.goBack()
                 } else {
                     finish()
                 }
@@ -117,12 +112,12 @@ class MainActivity : ComponentActivity() {
         }
         actions.addView(actionButton("Open") { openAddress() }, weightedButton())
         actions.addView(actionButton("Back") {
-            if (webView.canGoBack()) webView.goBack()
+            if (browserEngine.canGoBack) browserEngine.goBack()
         }, weightedButton())
         actions.addView(actionButton("Forward") {
-            if (webView.canGoForward()) webView.goForward()
+            if (browserEngine.canGoForward) browserEngine.goForward()
         }, weightedButton())
-        actions.addView(actionButton("Reload") { webView.reload() }, weightedButton())
+        actions.addView(actionButton("Reload") { browserEngine.reload() }, weightedButton())
         browserPanel.addView(actions, matchWrap())
 
         browserPanel.addView(actionButton("Allowed hosts") { editAllowedHosts() }, matchWrap())
@@ -146,8 +141,7 @@ class MainActivity : ComponentActivity() {
         }
         browserPanel.addView(statusText, matchWrap())
 
-        webView = WebView(this)
-        browserPanel.addView(webView, LinearLayout.LayoutParams(
+        browserPanel.addView(browserEngine.view, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
         ))
 
@@ -307,115 +301,99 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun configureBrowser() {
-        WebViewSettingsAdapter.configure(webView)
-        webView.webViewClient = object : WebViewClient() {
-            override fun shouldOverrideUrlLoading(
-                view: WebView,
-                request: WebResourceRequest
-            ): Boolean {
-                if (!request.isForMainFrame) return false
+        browserEngine.setClient(object : BrowserEngine.Client {
+            override fun onNavigationRequest(
+                request: org.exambrodx.browser.NavigationRequest
+            ): NavigationDecision {
+                if (!request.isMainFrame) return NavigationDecision.ALLOW
                 if (ExamUrlPolicy.allowsMainFrameNavigation(
-                        request.url.toString(), allowedHosts
-                    )) return false
+                        request.uri.toString(), allowedHosts
+                    )) return NavigationDecision.ALLOW
+
                 statusText.text = "Blocked host or insecure top-level navigation."
-                DiagnosticLogStore.warn(applicationContext, "WebView", "Blocked top-level navigation by URL policy")
+                DiagnosticLogStore.warn(
+                    applicationContext,
+                    "BrowserEngine",
+                    "Blocked top-level navigation by URL policy"
+                )
                 Toast.makeText(
                     this@MainActivity,
                     "Host not allowlisted. Review Allowed hosts to add an exact hostname.",
                     Toast.LENGTH_LONG
                 ).show()
-                return true
+                return NavigationDecision.BLOCK
             }
 
-            override fun onReceivedError(
-                view: WebView,
-                request: WebResourceRequest,
-                error: android.webkit.WebResourceError
-            ) {
-                if (request.isForMainFrame) {
-                    statusText.text = "Page load failed. Check the Logs tab for details."
-                    DiagnosticLogStore.error(
-                        applicationContext,
-                        "WebView",
-                        "Main-frame load failed with code ${error.errorCode}: ${error.description}"
-                    )
-                }
+            override fun onPageStarted(url: String) {
+                statusText.text = "Loading examination page."
             }
 
-            override fun onReceivedHttpError(
-                view: WebView,
-                request: WebResourceRequest,
-                errorResponse: android.webkit.WebResourceResponse
-            ) {
-                if (request.isForMainFrame) {
-                    DiagnosticLogStore.warn(
-                        applicationContext,
-                        "WebView",
-                        "Main-frame HTTP response status: ${errorResponse.statusCode}"
-                    )
-                }
+            override fun onProgressChanged(progress: Int) {
+                progressBar.progress = progress
+                progressBar.visibility = if (progress in 1..99) View.VISIBLE else View.GONE
+                if (progress in 1..99) statusText.text = "Loading: " + progress + "%"
             }
 
-            override fun onReceivedSslError(
-                view: WebView,
-                handler: SslErrorHandler,
-                error: android.net.http.SslError
-            ) {
-                handler.cancel()
-                statusText.text = "Secure connection failed. Navigation was cancelled."
-                DiagnosticLogStore.warn(applicationContext, "WebView", "TLS error; navigation cancelled")
-            }
-
-            override fun onPageFinished(view: WebView, url: String) {
+            override fun onPageFinished(url: String) {
                 statusText.text = "Page loaded. Exam website is hosted externally."
-                DiagnosticLogStore.info(applicationContext, "WebView", "Main frame finished loading")
-                browserBackCallback.isEnabled = view.canGoBack()
+                DiagnosticLogStore.info(applicationContext, "BrowserEngine", "Main frame finished loading")
+                browserBackCallback.isEnabled = browserEngine.canGoBack
             }
 
-            override fun onSafeBrowsingHit(
-                view: WebView,
-                request: WebResourceRequest,
-                threatType: Int,
-                callback: SafeBrowsingResponse
-            ) {
-                callback.backToSafety(true)
+            override fun onLoadError(url: String, code: Int, description: String) {
+                statusText.text = "Page load failed. Check the Logs tab for details."
+                DiagnosticLogStore.error(
+                    applicationContext,
+                    "BrowserEngine",
+                    "Main-frame load failed with code $code: $description"
+                )
+            }
+
+            override fun onHttpError(url: String, statusCode: Int) {
+                DiagnosticLogStore.warn(
+                    applicationContext,
+                    "BrowserEngine",
+                    "Main-frame HTTP response status: $statusCode"
+                )
+            }
+
+            override fun onTlsError(url: String) {
+                statusText.text = "Secure connection failed. Navigation was cancelled."
+                DiagnosticLogStore.warn(applicationContext, "BrowserEngine", "TLS error; navigation cancelled")
+            }
+
+            override fun onUnsafeResource(url: String) {
                 DiagnosticLogStore.warn(applicationContext, "SafeBrowsing", "Unsafe destination blocked")
                 statusText.text = "Unsafe destination blocked by Safe Browsing."
             }
-        }
-        webView.webChromeClient = object : WebChromeClient() {
-            override fun onProgressChanged(view: WebView, newProgress: Int) {
-                progressBar.progress = newProgress
-                progressBar.visibility = if (newProgress in 1..99) View.VISIBLE else View.GONE
-                if (newProgress in 1..99) statusText.text = "Loading: " + newProgress + "%"
+
+            override fun onExternalNavigationRequest(uri: Uri) {
+                statusText.text = "External navigation was blocked."
+                DiagnosticLogStore.warn(
+                    applicationContext,
+                    "Navigation",
+                    "External navigation blocked: " + uri.scheme.orEmpty()
+                )
             }
 
-            override fun onShowFileChooser(
-                webView: WebView?,
-                filePathCallback: ValueCallback<Array<Uri>>,
-                fileChooserParams: WebChromeClient.FileChooserParams
-            ): Boolean {
-                pendingFileCallback?.onReceiveValue(null)
-                pendingFileCallback = filePathCallback
-                launchDocumentPicker(fileChooserParams)
-                return true
+            override fun onFileChooser(
+                request: FileChooserRequest,
+                callback: (List<Uri>?) -> Unit
+            ) {
+                pendingFileCallback?.invoke(null)
+                pendingFileCallback = callback
+                launchDocumentPicker(request)
             }
-        }
+        })
     }
 
-    private fun launchDocumentPicker(params: WebChromeClient.FileChooserParams) {
-        val acceptedTypes = params.acceptTypes
-            .flatMap { it.split(",") }
-            .map { it.trim() }
-            .filter { it.contains('/') && !it.contains(' ') && !it.contains(';') }
-            .distinct()
-            .toTypedArray()
-        val allowMultiple = params.mode == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE
+    private fun launchDocumentPicker(request: FileChooserRequest) {
+        val acceptedTypes = request.acceptedMimeTypes.toTypedArray()
         val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = if (acceptedTypes.size == 1) acceptedTypes[0] else "*/*"
             if (acceptedTypes.size > 1) putExtra(Intent.EXTRA_MIME_TYPES, acceptedTypes)
-            putExtra(Intent.EXTRA_ALLOW_MULTIPLE, allowMultiple)
+            putExtra(Intent.EXTRA_ALLOW_MULTIPLE, request.allowMultiple)
         }
         try {
             startActivityForResult(
@@ -423,7 +401,7 @@ class MainActivity : ComponentActivity() {
                 FILE_CHOOSER_REQUEST
             )
         } catch (_: ActivityNotFoundException) {
-            pendingFileCallback?.onReceiveValue(null)
+            pendingFileCallback?.invoke(null)
             pendingFileCallback = null
             statusText.text = "No compatible document picker is available."
         }
@@ -444,7 +422,7 @@ class MainActivity : ComponentActivity() {
                 .toTypedArray()
                 .takeIf { it.isNotEmpty() }
         } else null
-        pendingFileCallback?.onReceiveValue(selectedUris)
+        pendingFileCallback?.invoke(selectedUris?.toList())
         pendingFileCallback = null
         statusText.text = if (selectedUris == null) {
             "File selection cancelled."
@@ -466,17 +444,20 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun clearWebsiteData() {
-        webView.stopLoading()
-        webView.clearCache(true)
-        webView.clearHistory()
-        webView.clearFormData()
-        webView.clearSslPreferences()
-        WebStorage.getInstance().deleteAllData()
-        CookieManager.getInstance().removeAllCookies {
-            CookieManager.getInstance().flush()
+        browserEngine.clearWebsiteData { result ->
             runOnUiThread {
-                statusText.text = "Website data cleared. Allowed hosts were kept."
-                Toast.makeText(this, "Website data cleared.", Toast.LENGTH_SHORT).show()
+                result.onSuccess {
+                    statusText.text = "Website data cleared. Allowed hosts were kept."
+                    Toast.makeText(this, "Website data cleared.", Toast.LENGTH_SHORT).show()
+                }.onFailure { error ->
+                    statusText.text = "Unable to clear all website data. Check the Logs tab."
+                    DiagnosticLogStore.error(
+                        applicationContext,
+                        "BrowserEngine",
+                        "Website-data clearing failed",
+                        error
+                    )
+                }
             }
         }
     }
@@ -495,7 +476,7 @@ class MainActivity : ComponentActivity() {
         allowedHosts = saved.toSet() + parsed.second.host
         statusText.text = "Opening " + parsed.second.host
         DiagnosticLogStore.info(applicationContext, "Navigation", "Opening HTTPS host: " + parsed.second.host)
-        webView.loadUrl(parsed.first.toString())
+        browserEngine.loadUrl(parsed.first.toString())
     }
 
     private fun editAllowedHosts() {
@@ -559,15 +540,9 @@ class MainActivity : ComponentActivity() {
         (value * resources.displayMetrics.density).toInt()
 
     override fun onDestroy() {
-        pendingFileCallback?.onReceiveValue(null)
+        pendingFileCallback?.invoke(null)
         pendingFileCallback = null
-        if (::webView.isInitialized) {
-            webView.stopLoading()
-            webView.webChromeClient = null
-            webView.webViewClient = WebViewClient()
-            (webView.parent as? ViewGroup)?.removeView(webView)
-            webView.destroy()
-        }
+        if (::browserEngine.isInitialized) browserEngine.destroy()
         super.onDestroy()
     }
 
