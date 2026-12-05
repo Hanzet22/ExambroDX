@@ -1,87 +1,77 @@
 # GeckoView preflight checkpoint
 
-**Checkpoint date:** 2026-12-05  
-**Status:** Research and integration gate recorded; GeckoView is not yet a runtime dependency.  
+**Checkpoint date:** 2026-12-06  
+**Status:** Artifact preflight passed; GeckoView adapter is implemented in the x86_64 CI source set only. The corrected APK-size comparison is running. The shipping ARM64 device flavor remains WebView-only.  
 **Current production renderer:** Android System WebView through `BrowserEngine`.
 
 ## Verified baseline
 
 | Area | Finding | Status |
 |---|---|---|
-| App Java compatibility | App already compiles Java/Kotlin at target 17 | Ready |
+| App Java compatibility | App compiles Java/Kotlin at target 17 | Ready |
 | Android baseline | ExambroDX minimum is API 29 | Ready for artifact verification |
-| Stable candidate | Mozilla Maven publishes `org.mozilla.geckoview:geckoview:161.0.20261130185826`; its POM points to the Mozilla release repository | Candidate only |
-| Artifact footprint | CI measured 238.16 MiB (249,726,578 bytes); 45 JNI libraries, 499.3 MiB uncompressed across three ABIs | Size risk; APK delta probe required |
-| Runtime model | One process-lifetime `GeckoRuntime`, one or more explicit `GeckoSession` objects, and a `GeckoView` display | Architecture confirmed |
-| Navigation | GeckoView exposes top-level and subframe navigation delegates and back/forward capability callbacks | API mapping available |
+| Stable artifact | `org.mozilla.geckoview:geckoview:161.0.20261130185826` | Pinned in CI-only flavor |
+| Artifact footprint | AAR is 238.16 MiB (249,726,578 bytes); 45 JNI libraries, 499.3 MiB uncompressed across three ABIs | CI-only packaging; final APK delta report pending |
+| Runtime model | One process-lifetime `GeckoRuntime`, explicit `GeckoSession` objects, and `GeckoView` display | Architecture confirmed |
+| Navigation | Top-level and subframe navigation delegates; back/forward capability callbacks | API mapping available |
 | Data clearing | `StorageController.clearData` requires sessions to be closed first | Lifecycle requirement |
-| File selection | `PromptDelegate.onFilePrompt` can return a prompt response from Android-selected content URIs | API mapping available |
+| File selection | `PromptDelegate.onFilePrompt` can return Android-selected content URIs | API mapping available |
 | Security errors | `WebRequestError` distinguishes security-category failures, including certificate and SSL errors | Must fail closed |
-| Safe Browsing API | GeckoView `ContentBlocking.Settings` exposes phishing/malware categories and configurable Safe Browsing providers, including Google defaults | API available; policy/runtime validation still required |
-| ABI/minSdk | CI inspected the exact Stable AAR: minSdk 26; native ABIs arm64-v8a, x86_64, armeabi-v7a | Pass for API 29 and required ABI availability |
+| Safe Browsing API | `ContentBlocking.Settings` exposes phishing/malware categories and configurable providers | API available; runtime policy validation required |
+| ABI/minSdk | AAR minSdk 26; native ABIs arm64-v8a, x86_64, armeabi-v7a | Compatible with API 29 and required ABI availability |
 
-## Verified artifact report (CI)
+## Verified artifact report
 
 - Exact artifact: `org.mozilla.geckoview:geckoview:161.0.20261130185826`.
 - AAR: **238.16 MiB** (249,726,578 bytes).
-- Manifest `minSdkVersion`: **26**, compatible with the app API 29 floor.
+- Manifest `minSdkVersion`: **26**.
 - Native ABI directories: `arm64-v8a`, `x86_64`, and `armeabi-v7a`; 45 JNI libraries and 499.3 MiB total uncompressed native payload across all three ABIs.
 - Manifest permissions: `INTERNET`, `ACCESS_NETWORK_STATE`, `WAKE_LOCK`, and `MODIFY_AUDIO_SETTINGS`.
-- POM lists 14 direct dependencies (Kotlin stdlib, AndroidX, Google Play Services FIDO, SnakeYAML, and Media3). Their resolved versions need review for app compatibility.
+- POM lists 14 direct dependencies. Their resolved versions require compatibility review.
 - Artifact-only preflight: **PASS**.
 
-## Build-toolchain blocker found by APK probe
+## Toolchain and compile-classpath corrections
 
-The first isolated APK probe correctly stopped at AAR metadata validation. GeckoView 161 and its resolved `androidx.core:core-ktx/core:1.19.1` require `compileSdk` 37 and AGP 9.1.0 or newer. Android publishes the platform package as `platforms;android-37.0`, so the build uses AGP's minor-level DSL (`compileSdk { version = release(37) { minorApiLevel = 0 } }`) rather than the ambiguous integer-only form. ExambroDX was still on compileSdk 36 / AGP 8.13.2 / Gradle 8.13. The dependency itself did not fail to download; the project toolchain was below the library metadata requirement.
+GeckoView 161 and its resolved `androidx.core:core/core-ktx:1.19.1` require compileSdk 37 and AGP 9.1.0 or newer. The project moved to AGP 9.1.1, Gradle 9.3.1, and compileSdk 37.0 while retaining minSdk 29 and targetSdk 36. Android CI and artifact preflight pass on this toolchain.
 
-A follow-up compatibility branch upgrades the build toolchain to AGP 9.1.1, Gradle 9.3.1, and compileSdk 37.0, while keeping `minSdk` 29 and `targetSdk` 36. It also migrates Kotlin compilation to AGP built-in Kotlin and the typed `compilerOptions` DSL. This is a draft compatibility change and must pass the existing unit/lint/API 29/API 36 checks before the size probe is trusted.
+The first post-upgrade injected build then exposed Kotlin stdlib 2.4.21 metadata that the AGP built-in Kotlin compiler 2.2.0 could not read. The size-probe-only Gradle init script now aligns the injected app compile classpath to Kotlin stdlib 2.2.0; runtime classpaths remain unchanged. This does not add GeckoView to production dependencies.
+
+## Latest APK probe failure and correction
+
+On the latest size-probe run, all four APK builds completed. The comparison step then rejected the baseline CI APK because the validator's allowed-value tuple was accidentally constructed as two empty ABI lists when `require_native` was false. The CI baseline legitimately contains its own `x86_64` native ABI, so the validator rejected a valid baseline.
+
+The validator is now corrected:
+- Baseline APKs may contain no JNI libraries or only the ABI declared by that flavor (`arm64-v8a` for device, `x86_64` for CI).
+- GeckoView-injected APKs must contain exactly the expected ABI.
+- Each injected APK must contain `libxul.so` under the expected ABI directory.
+- Size deltas are calculated only after those checks pass.
+
+The corrected size-probe workflow has been triggered again. No new size deltas are claimed until its report is uploaded.
 
 ## Safe Browsing parity research
 
-The pinned 161 API line includes `ContentBlocking.Settings` and `ContentBlocking.SafeBrowsingProvider`. The settings expose phishing and malware blocking categories, provider configuration, and the built-in Google legacy/current/V5 provider constants. This is a native Safe Browsing surface, not merely tracking protection. The migration can therefore map WebView unsafe-resource handling to GeckoView content-blocking events, but the selected provider/version, update behavior, offline behavior, and blocked-navigation UX still require runtime tests.
+The pinned 161 API line includes `ContentBlocking.Settings` and `ContentBlocking.SafeBrowsingProvider`. These expose phishing and malware blocking categories and provider configuration, including Google provider constants. This is a native Safe Browsing surface, not merely tracking protection. Runtime behavior, selected provider/version, update behavior, offline behavior, and blocked-navigation UX still need validation.
 
-## Why the dependency is not added yet
+## Implementation status — explicit
 
-The candidate AAR is reported at approximately 238.2 MB before APK packaging and ABI filtering. Adding it immediately would introduce a large binary and transitive dependency surface before the project has measured the actual ARM64 APK delta, checked the x86_64 CI package, and verified the AAR's manifest and native libraries. A dependency-only commit would therefore make the project heavier without proving the renderer can safely replace WebView.
+The renderer-independent `BrowserEngine` contract, WebView adapter, and MainActivity integration exist. The GeckoView adapter is implemented under `src/ci`; `src/device` selects WebView. The GeckoView dependency and adapter are excluded from the shipping ARM64 device APK.
 
-This is a deliberate staging decision, not a cancellation of GeckoView migration. Keep the current WebView implementation operational while the preflight gate is closed.
+The next checkpoint is to complete the corrected size comparison and the API 29/API 36 x86_64 crash-recovery smoke tests. The adapter must keep production selection on WebView until navigation, TLS, Safe Browsing, file picker, permissions, storage clearing, lifecycle, and crash handling have parity evidence.
 
-## Automated artifact-only preflight
+## Required implementation and release gates
 
-The follow-up branch adds `.github/workflows/geckoview-artifact-preflight.yml` and `scripts/ci/inspect-geckoview-aar.py`. The workflow downloads the pinned Stable POM/AAR without adding GeckoView to the application classpath. It records manifest `minSdkVersion`, declared permissions, JNI ABI directories, native-library footprint, and AAR size; it fails closed if the manifest cannot be parsed, the minimum SDK exceeds API 29, either required ABI is missing, or the AAR exceeds the 300 MiB ceiling. The workflow uploads the POM, AAR, checksum output, and JSON report for review. This is artifact-only evidence, not proof of final APK size or renderer/security parity.
+1. Confirm the corrected isolated ARM64/x86_64 APK-size probe and record actual size deltas.
+2. Complete API 29/API 36 x86_64 crash-recovery smoke tests using the GeckoView CI flavor.
+3. Validate navigation, TLS/security errors, Safe Browsing, file prompts, default-deny permissions, and storage/session lifecycle.
+4. Keep the ARM64 device flavor WebView-only and verify the APK contains no GeckoView classes or native payload.
+5. Switch the production renderer only after size, security, compatibility, and parity gates pass.
 
-## Required next implementation checkpoint
-
-1. Complete the isolated ARM64/x86_64 APK-size probe after the AGP 9.1.1 toolchain migration passes CI; record the actual packaged size delta before considering dependency inclusion.
-2. Build a GeckoView adapter behind the existing `BrowserEngine` contract without changing the production renderer selection.
-3. Map top-level and subframe navigation separately; preserve exact-host allowlisting and reject unsupported schemes by default.
-4. Map loading, history, TLS/security errors, file prompts, and lifecycle. Close all sessions before clearing GeckoView storage.
-5. Define a Safe Browsing/content-blocking policy equivalent or explicitly document the gap and block release until an acceptable control exists.
-6. Run API 29/API 36 emulator smoke tests on both ABI flavors and compare APK size against the WebView baseline.
-7. Switch the production renderer only after parity tests and the security gate pass.
-
-- [Android Gradle Plugin 9.1.0/9.1.1 release notes](https://developer.android.com/build/releases/agp-9-1-0-release-notes)
-- [Migrate to AGP built-in Kotlin](https://developer.android.com/build/migrate-to-built-in-kotlin)
+- [Android Gradle Plugin 9.1 release notes](https://developer.android.com/build/releases/agp-9-1-0-release-notes)
+- [AGP compileSdk API](https://developer.android.com/reference/tools/gradle-api/9.1/com/android/build/api/dsl/CompileSdkSpec)
 - [GeckoView ContentBlocking.Settings](https://mozilla.github.io/geckoview/javadoc/mozilla-central/org/mozilla/geckoview/ContentBlocking.Settings.html)
 - [GeckoView SafeBrowsingProvider](https://mozilla.github.io/geckoview/javadoc/mozilla-central/org/mozilla/geckoview/ContentBlocking.SafeBrowsingProvider.html)
-
-## Stable candidate and references
-
-Candidate coordinate (not yet added to Gradle):
-
-```kotlin
-implementation("org.mozilla.geckoview:geckoview:161.0.20261130185826")
-```
-
 - [Mozilla GeckoView quick start](https://firefox-source-docs.mozilla.org/mobile/android/geckoview/consumer/geckoview-quick-start.html)
-- [Mozilla GeckoView architecture](https://firefox-source-docs.mozilla.org/mobile/android/geckoview/contributor/geckoview-architecture.html)
-- [GeckoSession NavigationDelegate](https://mozilla.github.io/geckoview/javadoc/mozilla-central/org/mozilla/geckoview/GeckoSession.NavigationDelegate.html)
-- [GeckoSession ProgressDelegate](https://mozilla.github.io/geckoview/javadoc/mozilla-central/org/mozilla/geckoview/GeckoSession.ProgressDelegate.html)
-- [GeckoSession PromptDelegate](https://mozilla.github.io/geckoview/javadoc/mozilla-central/org/mozilla/geckoview/GeckoSession.PromptDelegate.html)
-- [GeckoView StorageController](https://mozilla.github.io/geckoview/javadoc/mozilla-central/org/mozilla/geckoview/StorageController.html)
-- [Mozilla Maven artifact listing](https://maven.mozilla.org/maven2/org/mozilla/geckoview/)
-- [Maven artifact metadata and reported AAR size](https://mvnrepository.com/artifact/org.mozilla.geckoview/geckoview/161.0.20261130185826)
 
 ## Acceptance rule
 
-Do not remove WebView or make GeckoView the default until every required next-checkpoint item has evidence attached to the pull request. A green compile alone is not renderer parity.
+A green compile alone is not renderer parity. Keep WebView in production until the measured size, ABI packaging, navigation policy, TLS, Safe Browsing, permissions, file handling, storage lifecycle, accessibility, and crash-recovery checks have evidence attached to the pull request.
