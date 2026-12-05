@@ -104,4 +104,65 @@ class CrashRecoveryPolicyTest {
             record(ApplicationExitInfo.REASON_CRASH, 200)
         ), baseline = 100))
     }
+
+    @Test fun api29FallbackRequiresTwoRecentUncaughtCrashes() {
+        assertEquals(
+            900L,
+            CrashRecoveryPolicy.newestFallbackCrash(
+                timestamps = listOf(800L, 900L),
+                baselineTimestamp = 700L,
+                lastNotifiedTimestamp = 700L,
+                nowTimestamp = 1_000L,
+                maxAgeMs = 500L
+            )
+        )
+    }
+
+    @Test fun api29FallbackDoesNotTriggerForOneCrash() {
+        assertNull(
+            CrashRecoveryPolicy.newestFallbackCrash(
+                timestamps = listOf(900L),
+                baselineTimestamp = 700L,
+                lastNotifiedTimestamp = 700L,
+                nowTimestamp = 1_000L,
+                maxAgeMs = 500L
+            )
+        )
+    }
+
+    @Test fun api29FallbackIgnoresMarkersBeforeBaselineOrNotification() {
+        assertNull(
+            CrashRecoveryPolicy.newestFallbackCrash(
+                timestamps = listOf(600L, 800L, 900L),
+                baselineTimestamp = 700L,
+                lastNotifiedTimestamp = 850L,
+                nowTimestamp = 1_000L,
+                maxAgeMs = 500L
+            )
+        )
+    }
+
+    @Test fun api29FallbackIgnoresStaleAndFutureMarkers() {
+        assertNull(
+            CrashRecoveryPolicy.newestFallbackCrash(
+                timestamps = listOf(100L, 1_100L),
+                baselineTimestamp = 0L,
+                lastNotifiedTimestamp = -1L,
+                nowTimestamp = 1_000L,
+                maxAgeMs = 500L
+            )
+        )
+    }
+
+    @Test fun api29FallbackDeduplicatesTimestamps() {
+        assertNull(
+            CrashRecoveryPolicy.newestFallbackCrash(
+                timestamps = listOf(800L, 800L, 900L),
+                baselineTimestamp = 700L,
+                lastNotifiedTimestamp = 850L,
+                nowTimestamp = 1_000L,
+                maxAgeMs = 500L
+            )
+        )
+    }
 }
