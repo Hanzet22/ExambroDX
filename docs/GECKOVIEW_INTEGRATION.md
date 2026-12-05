@@ -40,10 +40,10 @@ The app's runtime compatibility remains API 29+. `compileSdk` and `targetSdk` ar
 ## Navigation policy
 
 - Every app-initiated URL is validated before loading.
-- GeckoView's `NavigationDelegate.onLoadRequest` validates top-level navigations, including redirects, using the existing exact-host HTTPS policy.
+- GeckoView's `NavigationDelegate.onLoadRequest` validates top-level navigations and `onSubframeLoadRequest` validates iframe navigations, including redirects, using the same exact-host HTTPS policy.
 - Do not loosen the host policy to substring matching.
-- Do not allow HTTP, JavaScript, file, content, or arbitrary custom schemes as top-level exam navigation.
-- Do not treat this top-level policy as a complete subresource firewall.
+- Do not allow HTTP, JavaScript, file, content, or arbitrary custom schemes as top-level or iframe navigation.
+- This policy covers document/frame navigations, not every image, script, stylesheet, fetch, or other subresource request; it is not a complete network firewall.
 
 ## Active renderer integration and remaining validation
 
@@ -54,7 +54,7 @@ Implemented in the current branch:
 2. Camera, microphone, Android runtime permissions, and site content permissions are denied by default.
 3. External responses and downloads are blocked until an explicit reviewed download flow exists.
 4. User-confirmed clearing of Gecko profile site data and site settings.
-5. HTTPS exact-host validation for app-initiated and top-level navigations, including redirects.
+5. HTTPS exact-host validation for app-initiated, top-level, and iframe navigations, including redirects.
 6. Native Back/Forward/Reload/Stop controls, page progress, location updates, and navigation capability updates.
 7. Session activation/deactivation with Activity foreground/background lifecycle; the owned session is closed when the Activity is destroyed.
 
