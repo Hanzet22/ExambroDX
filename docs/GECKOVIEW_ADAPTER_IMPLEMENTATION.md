@@ -20,6 +20,7 @@ This change adds the first GeckoView implementation of the renderer-independent 
 - TLS-category load errors reported through the existing BrowserEngine client callback.
 - Native GeckoView Safe Browsing configured for the default unsafe-site categories with the Google Safe Browsing provider; blocked Safe Browsing events are surfaced to the host.
 - File prompt requests routed to the existing document picker callback, restricted to content URIs.
+- Android, content, and media site permissions explicitly denied by default; no camera, microphone, location, notifications, or persistent-storage grant is made without a future product policy and user-facing flow.
 - Website-data clearing closes the active session before clearing GeckoView runtime storage, then reopens a clean session.
 - Kotlin stdlib forced to 2.2.0 in the app dependency graph to align with the AGP 9.1 built-in Kotlin compiler.
 
