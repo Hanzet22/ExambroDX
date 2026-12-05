@@ -81,3 +81,5 @@ The next checkpoint is feature-parity validation for navigation, TLS, Safe Brows
 A green compile alone is not renderer parity. Keep WebView in production until the measured size, ABI packaging, navigation policy, TLS, Safe Browsing, permissions, file handling, storage lifecycle, accessibility, and crash-recovery checks have evidence attached to the pull request.
 
 The emulator recovery harness uses bounded hierarchy retries for the recovery title, diagnostic viewer, Continue action, and post-Continue Logs screen. Each attempt clears the remote and local XML first to prevent stale hierarchy reuse.
+
+The harness also recognizes the Android launcher `isn't responding` dialog and selects `Wait` before retrying the requested app UI label; this keeps a transient launcher ANR from being misclassified as an ExambroDX crash.
