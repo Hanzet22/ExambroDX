@@ -32,7 +32,7 @@ interface BrowserEngine {
     interface Client {
         /** Return ALLOW to continue, BLOCK to cancel, or EXTERNAL to hand off explicitly. */
         fun onNavigationRequest(request: NavigationRequest): NavigationDecision =
-            NavigationDecision.ALLOW
+            NavigationDecision.BLOCK
 
         fun onPageStarted(url: String) {}
         fun onProgressChanged(progress: Int) {}
