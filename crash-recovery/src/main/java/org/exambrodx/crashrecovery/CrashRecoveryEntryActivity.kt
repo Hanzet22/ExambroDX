@@ -6,10 +6,11 @@ import android.content.pm.PackageManager
 import android.os.Bundle
 import android.util.Log
 
-/** Launcher router that checks crash history before MainActivity is created. */
+/** Launcher router that checks crash history before the main Activity is created. */
 class CrashRecoveryEntryActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        CrashRecoveryManager.installApi29FallbackHandler(this)
 
         val targetActivity = CrashRecoveryContract.resolveMainActivity(this)
         if (targetActivity.isNullOrBlank()) {
