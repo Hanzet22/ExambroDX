@@ -111,11 +111,8 @@ tap_ui_text() {
   local remote_xml="/sdcard/window-font-smoke.xml"
   local coordinates="$OUT/tap-coordinates.txt"
 
-  # Android 16 may briefly return a null UiTestAutomationBridge root while
-  # MainActivity is still drawing. Retry hierarchy capture for this transient.
   rm -f "$output"
-  for attempt in $(seq 1 15); do
-    # Never parse a stale hierarchy from a previous UI state if dump fails.
+  for attempt in $(seq 1 20); do
     adb shell rm -f "$remote_xml" >/dev/null 2>&1 || true
     adb shell uiautomator dump "$remote_xml" >/dev/null 2>&1 || true
     adb pull "$remote_xml" "$output" >/dev/null 2>&1 || true
@@ -150,17 +147,48 @@ PY
       sleep 1
       return 0
     fi
+    if [[ -s "$output" ]] && python3 - "$output" <<'PY' > "$coordinates"
+import html
+import re
+import sys
+from pathlib import Path
+
+xml = Path(sys.argv[1]).read_text(errors="replace")
+if not re.search(r"isn't responding", html.unescape(xml), re.IGNORECASE):
+    raise SystemExit(1)
+for node in re.findall(r'<node[^>]*>', xml):
+    text_match = re.search(r'\btext="([^"]*)"', node)
+    if not text_match or html.unescape(text_match.group(1)).strip().casefold() != "wait":
+        continue
+    bounds = re.search(r'\bbounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+    if bounds:
+        x1, y1, x2, y2 = map(int, bounds.groups())
+        print((x1 + x2) // 2, (y1 + y2) // 2)
+        raise SystemExit(0)
+raise SystemExit(1)
+PY
+    then
+      read -r tap_x tap_y < "$coordinates"
+      echo "Android launcher ANR dialog detected while waiting for $label; selecting Wait."
+      adb shell input tap "$tap_x" "$tap_y"
+      sleep 2
+      continue
+    fi
     sleep 1
   done
 
-  echo "Unable to locate UI label after 15 hierarchy retries: $label"
+  echo "Unable to locate UI label after 20 hierarchy retries: $label"
   return 1
 }
+
 wait_ui_text() {
   local label="$1"
   local output="$2"
   local remote_xml="$3"
   local attempt
+  local tap_x
+  local tap_y
+  local coordinates="$OUT/wait-ui-coordinates.txt"
 
   rm -f "$output"
   for attempt in $(seq 1 20); do
@@ -169,6 +197,33 @@ wait_ui_text() {
     adb pull "$remote_xml" "$output" >/dev/null 2>&1 || true
     if [[ -s "$output" ]] && grep -Fqi "$label" "$output"; then
       return 0
+    fi
+    if [[ -s "$output" ]] && python3 - "$output" <<'PY' > "$coordinates"
+import html
+import re
+import sys
+from pathlib import Path
+
+xml = Path(sys.argv[1]).read_text(errors="replace")
+if not re.search(r"isn't responding", html.unescape(xml), re.IGNORECASE):
+    raise SystemExit(1)
+for node in re.findall(r'<node[^>]*>', xml):
+    text_match = re.search(r'\btext="([^"]*)"', node)
+    if not text_match or html.unescape(text_match.group(1)).strip().casefold() != "wait":
+        continue
+    bounds = re.search(r'\bbounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+    if bounds:
+        x1, y1, x2, y2 = map(int, bounds.groups())
+        print((x1 + x2) // 2, (y1 + y2) // 2)
+        raise SystemExit(0)
+raise SystemExit(1)
+PY
+    then
+      read -r tap_x tap_y < "$coordinates"
+      echo "Android launcher ANR dialog detected while waiting for $label; selecting Wait."
+      adb shell input tap "$tap_x" "$tap_y"
+      sleep 2
+      continue
     fi
     sleep 1
   done
