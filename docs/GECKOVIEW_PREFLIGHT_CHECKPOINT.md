@@ -79,3 +79,5 @@ The next checkpoint is feature-parity validation for navigation, TLS, Safe Brows
 ## Acceptance rule
 
 A green compile alone is not renderer parity. Keep WebView in production until the measured size, ABI packaging, navigation policy, TLS, Safe Browsing, permissions, file handling, storage lifecycle, accessibility, and crash-recovery checks have evidence attached to the pull request.
+
+The emulator recovery harness uses bounded hierarchy retries for the recovery title, diagnostic viewer, Continue action, and post-Continue Logs screen. Each attempt clears the remote and local XML first to prevent stale hierarchy reuse.
