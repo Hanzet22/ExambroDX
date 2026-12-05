@@ -23,18 +23,13 @@ android {
     productFlavors {
         create("device") {
             dimension = "abi"
-            buildConfigField("boolean", "ENABLE_GECKOVIEW_RENDERER", "false")
             ndk { abiFilters += "arm64-v8a" }
         }
         create("ci") {
             dimension = "abi"
             applicationIdSuffix = ".ci"
-            buildConfigField("boolean", "ENABLE_GECKOVIEW_RENDERER", "true")
             ndk { abiFilters += "x86_64" }
         }
-    }
-    buildFeatures {
-        buildConfig = true
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -60,9 +55,7 @@ configurations.configureEach { configuration ->
 }
 
 dependencies {
-    // GeckoView is packaged only for ARM64 device and x86_64 CI flavors.
-    // ABI filters above exclude the AAR 32-bit native payloads.
-    add("deviceImplementation", "org.mozilla.geckoview:geckoview:161.0.20261130185826")
+    // GeckoView is a CI-only dependency; the shipping ARM64 APK stays WebView-only.
     add("ciImplementation", "org.mozilla.geckoview:geckoview:161.0.20261130185826")
     implementation(project(":crash-recovery"))
     implementation("androidx.activity:activity-ktx:1.10.1")

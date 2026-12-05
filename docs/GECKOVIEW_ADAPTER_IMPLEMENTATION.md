@@ -27,19 +27,19 @@ This change adds the first GeckoView implementation of the renderer-independent 
 
 ## Renderer selection boundary
 
-The renderer selection is flavor-specific through `BuildConfig.ENABLE_GECKOVIEW_RENDERER`:
-- `device` = `false`: shipping ARM64 remains on Android System WebView.
-- `ci` = `true`: x86_64 emulator CI runs the GeckoView adapter through the real Activity UI and crash-recovery flow.
+The renderer selection is source-set-specific:
+- `src/device`: shipping ARM64 factory always selects Android System WebView; no GeckoView dependency is packaged.
+- `src/ci`: x86_64 factory selects GeckoView, and the adapter/dependency exist only in this flavor so emulator CI exercises the real Activity UI and crash-recovery flow.
 
 The CI flavor is not a shipping target. Production selection must remain on WebView until physical ARM64 API 29/API 36 parity checks cover navigation policy, TLS handling, Safe Browsing, file uploads, storage clearing, accessibility, and crash recovery.
 
 ## ABI policy
 
 The app's existing flavor filters are authoritative:
-- `device` packages `arm64-v8a`.
-- `ci` packages `x86_64` for emulator CI only.
+- `device` packages `arm64-v8a` and does not include GeckoView.
+- `ci` packages `x86_64` for emulator CI only and includes GeckoView's x86_64 native payload.
 
-The GeckoView AAR may contain additional native ABIs, but those are not packaged by either app flavor. Do not add `armeabi-v7a` or other 32-bit build variants.
+The GeckoView AAR may contain additional native ABIs, but only the x86_64 payload is packaged by the CI flavor. Do not add `armeabi-v7a` or other 32-bit build variants.
 
 ## Known parity work after the first integration
 
