@@ -58,6 +58,9 @@ internal class GeckoViewHost(
         fun onExternalResponseBlocked()
     }
 
+    // Capture the application context while constructing the host on the UI thread.
+    // GeckoResult failure callbacks may run off the UI thread and must not call View.getContext().
+    private val appContext = context.applicationContext
     private val activity = context as? Activity
     private val runtime = GeckoRuntimeOwner.get(context)
     private val geckoView = GeckoView(context)
@@ -301,7 +304,7 @@ internal class GeckoViewHost(
                 }
             },
             { error ->
-                DiagnosticLogStore.error(context, "GeckoView", "Unable to clear Gecko profile data.", error)
+                DiagnosticLogStore.error(appContext, "GeckoView", "Unable to clear Gecko profile data.", error)
                 post {
                     session.open(runtime)
                     geckoView.setSession(session)
