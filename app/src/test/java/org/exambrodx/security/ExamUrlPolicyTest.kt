@@ -24,11 +24,13 @@ class ExamUrlPolicyTest {
 
     @Test fun exactHostAllowlistRejectsHostnameLookalikes() {
         val allowed = setOf("exam.example", "login.example")
-        assertTrue(ExamUrlPolicy.allowsMainFrameNavigation("https://exam.example/next", allowed))
-        assertTrue(ExamUrlPolicy.allowsMainFrameNavigation("https://login.example/auth", allowed))
-        assertFalse(ExamUrlPolicy.allowsMainFrameNavigation("https://exam.example.attacker.test/", allowed))
-        assertFalse(ExamUrlPolicy.allowsMainFrameNavigation("http://exam.example/", allowed))
-        assertFalse(ExamUrlPolicy.allowsMainFrameNavigation("https://attacker.test/", allowed))
+        assertTrue(ExamUrlPolicy.allowsNavigation("https://exam.example/next", allowed))
+        assertTrue(ExamUrlPolicy.allowsNavigation("https://login.example/auth", allowed))
+        assertFalse(ExamUrlPolicy.allowsNavigation("https://exam.example.attacker.test/", allowed))
+        assertFalse(ExamUrlPolicy.allowsNavigation("http://exam.example/", allowed))
+        assertFalse(ExamUrlPolicy.allowsNavigation("https://attacker.test/", allowed))
+        assertFalse(ExamUrlPolicy.allowsNavigation("https://user@exam.example/", allowed))
+        assertFalse(ExamUrlPolicy.allowsNavigation("https://exam.example:8443/", allowed))
     }
 
     @Test fun allowedHostInputMustBeAnExactHostname() {
