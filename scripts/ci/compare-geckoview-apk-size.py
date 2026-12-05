@@ -28,11 +28,10 @@ def inspect(path: Path, expected_abi: str, *, require_native: bool) -> dict:
     # The current baseline app may contain no JNI libraries at all. That is a
     # valid baseline; if it does package native code, it must match the flavor.
     # The GeckoView probe must package native code for exactly the requested ABI.
-    allowed = [expected_abi] if require_native else []
     if require_native:
         if native != [expected_abi]:
             raise SystemExit(f"{path}: expected only {expected_abi}, found {native}")
-    elif native not in ([], allowed):
+    elif native not in ([], [expected_abi]):
         raise SystemExit(
             f"{path}: baseline may contain no native libraries or only "
             f"{expected_abi}; found {native}"
