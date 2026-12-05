@@ -23,13 +23,18 @@ android {
     productFlavors {
         create("device") {
             dimension = "abi"
+            buildConfigField("boolean", "ENABLE_GECKOVIEW_RENDERER", "false")
             ndk { abiFilters += "arm64-v8a" }
         }
         create("ci") {
             dimension = "abi"
             applicationIdSuffix = ".ci"
+            buildConfigField("boolean", "ENABLE_GECKOVIEW_RENDERER", "true")
             ndk { abiFilters += "x86_64" }
         }
+    }
+    buildFeatures {
+        buildConfig = true
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
