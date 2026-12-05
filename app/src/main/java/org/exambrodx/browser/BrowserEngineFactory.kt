@@ -1,18 +1,17 @@
 package org.exambrodx.browser
 
 import android.content.Context
+import org.exambrodx.BuildConfig
 
 /**
  * Central renderer selection point.
  *
- * Keep GeckoView opt-in until API 29/API 36 device smoke tests and BrowserEngine parity checks pass.
- * Shipping builds therefore continue to use Android System WebView by default.
+ * The emulator-only CI flavor exercises GeckoView while shipping ARM64 builds keep
+ * Android System WebView selected until physical-device parity checks are complete.
  */
 object BrowserEngineFactory {
-    private const val ENABLE_GECKOVIEW_RENDERER = false
-
     fun createProduction(context: Context): BrowserEngine =
-        if (ENABLE_GECKOVIEW_RENDERER) {
+        if (BuildConfig.ENABLE_GECKOVIEW_RENDERER) {
             GeckoViewBrowserEngine(context)
         } else {
             WebViewBrowserEngine(context)
