@@ -113,10 +113,14 @@ jobs:
           retention-days: 14
 
   emulator-runtime:
-    name: x86_64 crash recovery and CONTINUE runtime test
+    name: x86_64 crash recovery on Android API ${{ matrix.api-level }}
     needs: android
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        api-level: [29, 36]
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -143,7 +147,7 @@ jobs:
       - name: Run crash-recovery tests on x86_64 Android Emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 36
+          api-level: ${{ matrix.api-level }}
           target: google_apis
           arch: x86_64
           profile: pixel_2
@@ -154,7 +158,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: exambrodx-emulator-diagnostics-${{ github.run_id }}
+          name: exambrodx-emulator-diagnostics-${{ github.run_id }}-api-${{ matrix.api-level }}
           path: artifacts/android-emulator/
           if-no-files-found: warn
           retention-days: 14

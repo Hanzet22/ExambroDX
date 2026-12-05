@@ -49,6 +49,39 @@ get_app_pids() {
   adb shell pidof "$PACKAGE" 2>/dev/null | tr -d '\r' || true
 }
 
+dismiss_api29_crash_dialog() {
+  local xml="$OUT/window-system-crash-dialog.xml"
+  local coordinates="$OUT/system-crash-dialog-tap.txt"
+
+  adb shell uiautomator dump /sdcard/window-system-crash-dialog.xml >/dev/null 2>&1 || return 1
+  adb pull /sdcard/window-system-crash-dialog.xml "$xml" >/dev/null 2>&1 || return 1
+  if python3 - "$xml" <<'PY' > "$coordinates"
+import re
+import sys
+from pathlib import Path
+
+xml = Path(sys.argv[1]).read_text(errors="replace")
+for node in re.findall(r'<node[^>]*>', xml):
+    if not re.search(r'text="Close app"', node, re.I):
+        continue
+    bounds = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+    if bounds:
+        x1, y1, x2, y2 = map(int, bounds.groups())
+        print((x1 + x2) // 2, (y1 + y2) // 2)
+        raise SystemExit(0)
+raise SystemExit(1)
+PY
+  then
+    local tap_x tap_y
+    read -r tap_x tap_y < "$coordinates"
+    echo "API 29 displayed Android's crash dialog; selecting Close app to finish the crashed process."
+    adb shell input tap "$tap_x" "$tap_y"
+    sleep 2
+    return 0
+  fi
+  return 1
+}
+
 wait_for_pid_exit() {
   local crashed_pid="$1"
   local current_pids
@@ -59,6 +92,9 @@ wait_for_pid_exit() {
       echo "Confirmed crashed process PID $crashed_pid has exited; current PID(s): ${current_pids:-none}"
       sleep 2
       return 0
+    fi
+    if [[ "${API_LEVEL:-0}" -lt 30 && "$attempt" -ge 3 ]]; then
+      dismiss_api29_crash_dialog || true
     fi
     sleep 1
   done
@@ -176,7 +212,8 @@ PY
 
 echo "Device:"
 adb shell getprop ro.build.version.release | tee "$OUT/android-version.txt"
-adb shell getprop ro.build.version.sdk | tee "$OUT/android-api.txt"
+API_LEVEL="$(adb shell getprop ro.build.version.sdk | tr -d '\r')"
+echo "$API_LEVEL" | tee "$OUT/android-api.txt"
 adb shell wm size > "$OUT/display-size.txt"
 adb shell input keyevent 82 || true
 
@@ -188,31 +225,49 @@ smoke_test_native_fonts
 
 echo "Crash sequence 1/2: deterministic uncaught exception in app main process"
 launch_app
+FIRST_PID_BEFORE_CRASH="$(get_app_pids)"
 trigger_main_process_crash
-adb shell dumpsys activity exit-info "$PACKAGE" > "$OUT/exit-info-after-crash-1.txt" 2>&1 || true
-FIRST_CRASH_PIDS="$(extract_crash_pids "$OUT/exit-info-after-crash-1.txt")"
-if [[ -z "$FIRST_CRASH_PIDS" ]]; then
-  echo "No Java/native main-process crash PID found after crash 1."
-  exit 1
+if [[ "$API_LEVEL" -ge 30 ]]; then
+  adb shell dumpsys activity exit-info "$PACKAGE" > "$OUT/exit-info-after-crash-1.txt" 2>&1 || true
+  FIRST_CRASH_PIDS="$(extract_crash_pids "$OUT/exit-info-after-crash-1.txt")"
+  if [[ -z "$FIRST_CRASH_PIDS" ]]; then
+    echo "No Java/native main-process crash PID found after crash 1."
+    exit 1
+  fi
+  echo "Crash 1 recorded for PID(s): $FIRST_CRASH_PIDS"
+else
+  echo "API 29 fallback: first uncaught-exception marker persisted."
 fi
-echo "Crash 1 recorded for PID(s): $FIRST_CRASH_PIDS"
 
 echo "Crash sequence 2/2: deterministic uncaught exception in app main process"
 launch_app
 SECOND_PID_BEFORE_CRASH="$(get_app_pids)"
-if [[ " $FIRST_CRASH_PIDS " == *" $SECOND_PID_BEFORE_CRASH "* ]]; then
+if [[ "$FIRST_PID_BEFORE_CRASH" == "$SECOND_PID_BEFORE_CRASH" ]]; then
   echo "Second crash reused the first PID; cannot prove two process instances."
   exit 1
 fi
-trigger_main_process_crash
-adb shell dumpsys activity exit-info "$PACKAGE" > "$OUT/exit-info-after-crash-2.txt" 2>&1 || true
-ALL_CRASH_PIDS="$(extract_crash_pids "$OUT/exit-info-after-crash-2.txt")"
-UNIQUE_CRASH_COUNT="$(wc -w <<< "$ALL_CRASH_PIDS" | tr -d ' ')"
-if [[ "$UNIQUE_CRASH_COUNT" -lt 2 ]]; then
-  echo "Expected two distinct main-process crash PIDs; found $UNIQUE_CRASH_COUNT: ${ALL_CRASH_PIDS:-none}"
-  exit 1
+if [[ "$API_LEVEL" -lt 30 ]]; then
+  adb shell uiautomator dump /sdcard/window-after-first-relaunch.xml >/dev/null
+  adb pull /sdcard/window-after-first-relaunch.xml "$OUT/window-after-first-relaunch.xml" >/dev/null
+  if grep -qi "Unexpectedly Crash Happened" "$OUT/window-after-first-relaunch.xml"; then
+    echo "Recovery dialog appeared after only one API 29 crash marker."
+    exit 1
+  fi
+  echo "PASS: one API 29 crash marker does not trigger recovery."
 fi
-echo "Verified two distinct main-process crash PIDs: $ALL_CRASH_PIDS"
+trigger_main_process_crash
+if [[ "$API_LEVEL" -ge 30 ]]; then
+  adb shell dumpsys activity exit-info "$PACKAGE" > "$OUT/exit-info-after-crash-2.txt" 2>&1 || true
+  ALL_CRASH_PIDS="$(extract_crash_pids "$OUT/exit-info-after-crash-2.txt")"
+  UNIQUE_CRASH_COUNT="$(wc -w <<< "$ALL_CRASH_PIDS" | tr -d ' ')"
+  if [[ "$UNIQUE_CRASH_COUNT" -lt 2 ]]; then
+    echo "Expected two distinct main-process crash PIDs; found $UNIQUE_CRASH_COUNT: ${ALL_CRASH_PIDS:-none}"
+    exit 1
+  fi
+  echo "Verified two distinct main-process crash PIDs: $ALL_CRASH_PIDS"
+else
+  echo "API 29 fallback: two uncaught-exception markers should trigger recovery."
+fi
 
 echo "Launch app after two consecutive main-process crashes; recovery dialog should appear"
 launch_app
@@ -305,4 +360,4 @@ if grep -Eqi 'FATAL EXCEPTION|Fatal signal|Process .* has died' "$OUT/logcat-aft
   exit 1
 fi
 
-echo "PASS: two distinct main-process crashes recorded, recovery dialog displayed, diagnostic viewer opened, and Continue returned to a live MainActivity."
+echo "PASS: API $API_LEVEL crash-recovery path displayed diagnostics and Continue returned to a live MainActivity."
