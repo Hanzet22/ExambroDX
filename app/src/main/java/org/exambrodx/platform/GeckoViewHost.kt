@@ -285,7 +285,7 @@ internal class GeckoViewHost(
     }
 
     fun load(url: String): Boolean {
-        if (!ExamUrlPolicy.allowsMainFrameNavigation(url, allowedHosts())) {
+        if (!ExamUrlPolicy.allowsNavigation(url, allowedHosts())) {
             listener.onNavigationBlocked(url)
             return false
         }
