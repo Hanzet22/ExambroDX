@@ -32,7 +32,7 @@ The follow-up branch adds `.github/workflows/geckoview-artifact-preflight.yml` a
 
 ## Required next implementation checkpoint
 
-1. Use the preflight artifact to confirm the exact manifest, permission set, native ABI contents, and AAR footprint; then measure the actual APK delta in an isolated build before considering dependency inclusion.
+1. Complete the isolated ARM64/x86_64 APK-size probe and record the actual packaged size delta before considering dependency inclusion.
 2. Build a GeckoView adapter behind the existing `BrowserEngine` contract without changing the production renderer selection.
 3. Map top-level and subframe navigation separately; preserve exact-host allowlisting and reject unsupported schemes by default.
 4. Map loading, history, TLS/security errors, file prompts, and lifecycle. Close all sessions before clearing GeckoView storage.
