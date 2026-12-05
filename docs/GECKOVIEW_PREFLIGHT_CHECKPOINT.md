@@ -26,9 +26,13 @@ The candidate AAR is reported at approximately 238.2 MB before APK packaging and
 
 This is a deliberate staging decision, not a cancellation of GeckoView migration. Keep the current WebView implementation operational while the preflight gate is closed.
 
+## Automated artifact-only preflight
+
+The follow-up branch adds `.github/workflows/geckoview-artifact-preflight.yml` and `scripts/ci/inspect-geckoview-aar.py`. The workflow downloads the pinned Stable POM/AAR without adding GeckoView to the application classpath. It records manifest `minSdkVersion`, declared permissions, JNI ABI directories, native-library footprint, and AAR size; it fails closed if the manifest cannot be parsed, the minimum SDK exceeds API 29, either required ABI is missing, or the AAR exceeds the 300 MiB ceiling. The workflow uploads the POM, AAR, checksum output, and JSON report for review. This is artifact-only evidence, not proof of final APK size or renderer/security parity.
+
 ## Required next implementation checkpoint
 
-1. Download and inspect the exact pinned Stable AAR in CI; record `minSdkVersion`, manifest permissions, native ABI directories, and packaged size.
+1. Use the preflight artifact to confirm the exact manifest, permission set, native ABI contents, and AAR footprint; then measure the actual APK delta in an isolated build before considering dependency inclusion.
 2. Build a GeckoView adapter behind the existing `BrowserEngine` contract without changing the production renderer selection.
 3. Map top-level and subframe navigation separately; preserve exact-host allowlisting and reject unsupported schemes by default.
 4. Map loading, history, TLS/security errors, file prompts, and lifecycle. Close all sessions before clearing GeckoView storage.
