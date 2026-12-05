@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-PACKAGE="org.exambrodx"
-CRASH_COMPONENT="$PACKAGE/.ci.CrashTestReceiver"
+PACKAGE="org.exambrodx.ci"
+CRASH_COMPONENT="$PACKAGE/org.exambrodx.ci.CrashTestReceiver"
 CRASH_ACTION="org.exambrodx.action.CI_CRASH"
-APK="app/build/outputs/apk/debug/app-debug.apk"
+APK="app/build/outputs/apk/ci/debug/app-ci-debug.apk"
 OUT="artifacts/android-emulator"
 mkdir -p "$OUT"
 
@@ -66,25 +66,14 @@ wait_for_pid_exit() {
   return 1
 }
 
-
 tap_ui_text() {
   local label="$1"
   local output="$2"
   local tap_x
   local tap_y
-  local attempt
-  local remote_xml="/sdcard/window-font-smoke.xml"
-  local coordinates="$OUT/tap-coordinates.txt"
-
-  # Android 16 may briefly return a null UiTestAutomationBridge root while
-  # MainActivity is still drawing. Retry hierarchy capture for this transient.
-  rm -f "$output"
-  for attempt in $(seq 1 15); do
-    # Never parse a stale hierarchy from a previous UI state if dump fails.
-    adb shell rm -f "$remote_xml" >/dev/null 2>&1 || true
-    adb shell uiautomator dump "$remote_xml" >/dev/null 2>&1 || true
-    adb pull "$remote_xml" "$output" >/dev/null 2>&1 || true
-    if [[ -s "$output" ]] && python3 - "$output" "$label" <<'PY' > "$coordinates"
+  adb shell uiautomator dump /sdcard/window-font-smoke.xml >/dev/null
+  adb pull /sdcard/window-font-smoke.xml "$output" >/dev/null
+  read -r tap_x tap_y < <(python3 - "$output" "$label" <<'PY'
 import html
 import re
 import sys
@@ -106,21 +95,15 @@ for node in re.findall(r'<node[^>]*>', xml):
     if bounds:
         x1, y1, x2, y2 = map(int, bounds.groups())
         print((x1 + x2) // 2, (y1 + y2) // 2)
-        raise SystemExit(0)
-raise SystemExit(1)
+        break
+else:
+    raise SystemExit("UI text/content description not found: " + label)
 PY
-    then
-      read -r tap_x tap_y < "$coordinates"
-      adb shell input tap "$tap_x" "$tap_y"
-      sleep 1
-      return 0
-    fi
-    sleep 1
-  done
-
-  echo "Unable to locate UI label after 15 hierarchy retries: $label"
-  return 1
+)
+  adb shell input tap "$tap_x" "$tap_y"
+  sleep 1
 }
+
 smoke_test_native_fonts() {
   local fonts=("SimpleX Sans" "Amarna" "Paperlogy" "Old Newspaper" "Orbix" "Toronto" "HS Luna Obscura")
   local index=0
@@ -185,7 +168,7 @@ for block in blocks:
     reason = re.search(r"\breason=(\d+)", block)
     if not (pid and process_name and reason):
         continue
-    if process_name.group(1) == "org.exambrodx" and int(reason.group(1)) in (4, 5):
+    if process_name.group(1) == "org.exambrodx.ci" and int(reason.group(1)) in (4, 5):
         pids.add(int(pid.group(1)))
 print(" ".join(str(pid) for pid in sorted(pids)))
 PY
@@ -197,7 +180,7 @@ adb shell getprop ro.build.version.sdk | tee "$OUT/android-api.txt"
 adb shell wm size > "$OUT/display-size.txt"
 adb shell input keyevent 82 || true
 
-echo "Install debug APK"
+echo "Install x86_64 CI debug APK"
 adb install -r "$APK"
 adb logcat -c
 
@@ -302,16 +285,8 @@ adb logcat -d -v threadtime > "$OUT/logcat-after-continue.txt"
 adb exec-out screencap -p > "$OUT/screenshot-after-continue.png"
 adb shell dumpsys activity activities > "$OUT/activity-after-continue.txt"
 adb shell dumpsys activity exit-info "$PACKAGE" > "$OUT/exit-info-after-continue.txt" 2>&1 || true
-rm -f "$OUT/window-after-continue.xml"
-for attempt in $(seq 1 15); do
-  adb shell rm -f /sdcard/window-after-continue.xml >/dev/null 2>&1 || true
-  adb shell uiautomator dump /sdcard/window-after-continue.xml >/dev/null 2>&1 || true
-  adb pull /sdcard/window-after-continue.xml "$OUT/window-after-continue.xml" >/dev/null 2>&1 || true
-  if [[ -s "$OUT/window-after-continue.xml" ]] && grep -qi "Diagnostic logs" "$OUT/window-after-continue.xml"; then
-    break
-  fi
-  sleep 1
-done
+adb shell uiautomator dump /sdcard/window-after-continue.xml >/dev/null
+adb pull /sdcard/window-after-continue.xml "$OUT/window-after-continue.xml" >/dev/null
 
 if ! adb shell pidof "$PACKAGE" 2>/dev/null | tr -d '\r' | grep -q '[0-9]'; then
   echo "App process is not alive after pressing Continue."
@@ -325,22 +300,9 @@ if ! grep -qi "MainActivity" "$OUT/activity-after-continue.txt"; then
   echo "MainActivity is not visible in the activity task dump after Continue."
   exit 1
 fi
-python3 - "$OUT/logcat-after-continue.txt" "$PACKAGE" <<'PY'
-import re
-import sys
-from pathlib import Path
-
-lines = Path(sys.argv[1]).read_text(errors="replace").splitlines()
-package = re.escape(sys.argv[2])
-for index, line in enumerate(lines):
-    if "FATAL EXCEPTION" in line:
-        block = "\n".join(lines[index:index + 50])
-        if re.search(rf"Process:\s*{package}(?:\s|$)", block):
-            raise SystemExit("App process recorded a Java/Kotlin fatal exception after Continue.")
-    if re.search(rf"Fatal signal.*\b{package}\b", line):
-        raise SystemExit("App process recorded a native fatal signal after Continue.")
-    if re.search(rf"Process\s+{package}(?::[^ ]+)?\s+\(pid\s+\d+\)\s+has died", line):
-        raise SystemExit("App process died after Continue.")
-PY
+if grep -Eqi 'FATAL EXCEPTION|Fatal signal|Process .* has died' "$OUT/logcat-after-continue.txt"; then
+  echo "Crash signature detected after pressing Continue."
+  exit 1
+fi
 
 echo "PASS: two distinct main-process crashes recorded, recovery dialog displayed, diagnostic viewer opened, and Continue returned to a live MainActivity."
