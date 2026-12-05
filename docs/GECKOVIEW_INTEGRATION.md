@@ -1,6 +1,6 @@
 # GeckoView Integration
 
-**Status:** Initial engine foundation committed; Activity migration is not complete.  
+**Status:** GeckoView is the active renderer on this development branch; release validation is still incomplete.  
 **Target:** Android API 29+; distribution ABI: `arm64-v8a`.
 
 ## Dependency decision
@@ -45,19 +45,28 @@ The app's runtime compatibility remains API 29+. `compileSdk` and `targetSdk` ar
 - Do not allow HTTP, JavaScript, file, content, or arbitrary custom schemes as top-level exam navigation.
 - Do not treat this top-level policy as a complete subresource firewall.
 
-## Migration gate before GeckoView becomes the primary renderer
+## Active renderer integration and remaining validation
 
-The current MainActivity still uses Android System WebView. The new GeckoView host is a compiled integration foundation, not yet the active browser. Do not remove WebView until the following parity work is implemented and tested:
+MainActivity now creates and hosts `GeckoViewHost`; Android System WebView is no longer the active Activity renderer on this branch. The migration is functionally wired but is not yet a release-complete engine replacement.
 
-1. User-mediated file chooser / document picker.
-2. Web permission mediation with deny-by-default behavior.
-3. Explicit download handling.
-4. User-visible website-data clearing, including Gecko profile storage and cookies.
-5. Back/forward state, page progress, errors, TLS/security state, and accessibility.
-6. Activity lifecycle, configuration changes, process death, and session restoration.
-7. Startup-only fallback selection with clear user feedback.
+Implemented in the current branch:
+1. User-mediated file selection through Android's document picker; only selected `content://` URIs are returned to GeckoView.
+2. Camera, microphone, Android runtime permissions, and site content permissions are denied by default.
+3. External responses and downloads are blocked until an explicit reviewed download flow exists.
+4. User-confirmed clearing of Gecko profile site data and site settings.
+5. HTTPS exact-host validation for app-initiated and top-level navigations, including redirects.
+6. Native Back/Forward/Reload/Stop controls, page progress, location updates, and navigation capability updates.
+7. Session activation/deactivation with Activity foreground/background lifecycle; the owned session is closed when the Activity is destroyed.
 
-Never switch engines silently during an active exam. GeckoView and Android System WebView do not share cookies, site storage, or a guaranteed transferable page/session state.
+Outstanding before release:
+1. Preserve or deliberately restore session state across configuration changes and process recreation. The current Activity destruction path closes the session and does not restore the current page.
+2. Surface GeckoView load and TLS/certificate failures as distinct, user-readable native states and verify fail-closed behavior.
+3. Validate document-picker grants, accepted MIME types, multi-select behavior, and upload flows on physical API 29–36 devices.
+4. Exercise website-data clearing under success, failure, Activity recreation, and asynchronous completion; confirm calls obey the GeckoView `StorageController` threading contract.
+5. Run an Android API compatibility matrix and physical-device tests. CI compilation alone does not establish runtime compatibility.
+6. No System WebView fallback is configured. Do not add an automatic engine switch during an active exam; any future fallback must be an explicit startup decision with a clear warning that site data and session state are not shared.
+
+Never claim production readiness, full GeckoView parity, or successful physical-device validation until these items have evidence.
 
 ## Update and size policy
 

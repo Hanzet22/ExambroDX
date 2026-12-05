@@ -4,7 +4,7 @@
 
 ExambroDX is an open-source Android application intended to provide a focused browser environment for web-based examinations.
 
-> **Project status:** Early implementation. The Kotlin Android shell and System WebView renderer are active. GeckoView integration is being introduced behind a staged migration gate; no release APK is published yet.
+> **Project status:** GeckoView is now the active browser renderer on this development branch. Engine lifecycle, session restoration, error-state parity, and physical-device validation remain in progress; no release APK is published yet.
 
 ## Project principles
 
@@ -12,7 +12,7 @@ ExambroDX is an open-source Android application intended to provide a focused br
 - Standalone Student client: no ExambroDX backend, account system, authentication service, or cloud dependency.
 - Kotlin owns Android lifecycle, app state, and navigation coordination.
 - Compose and Flutter + Dart are planned as distinct UI surfaces, not competing navigation owners.
-- GeckoView is the intended primary browser engine; Android System WebView remains the fallback during migration.
+- GeckoView is the active primary browser engine on this branch. No automatic Android System WebView fallback is configured.
 - Native components are isolated behind explicit interfaces and added only where justified.
 - HTTPS-first navigation and privacy-conscious local settings.
 - No hidden telemetry, credential collection, or background exam monitoring.
@@ -29,8 +29,8 @@ ExambroDX is an open-source Android application intended to provide a focused br
 | Distribution target | Standalone APK |
 | Application host | Kotlin |
 | UI direction | Compose + Flutter/Dart integration planned |
-| Primary browser engine | GeckoView (migration in progress) |
-| Fallback browser engine | Android System WebView |
+| Primary browser engine | GeckoView (active on this branch) |
+| Fallback browser engine | None (no silent engine switching) |
 | Native code | Rust / C++ only for defined requirements |
 | Go | Proctor Version boundary |
 | Backend | None |
@@ -39,8 +39,9 @@ ExambroDX is an open-source Android application intended to provide a focused br
 ## Current implementation
 
 - Native Android Activity with URL entry and browser navigation controls.
-- Android System WebView remains the active renderer.
-- Pinned GeckoView Stable dependency and a dedicated GeckoView host foundation are added on the migration branch.
+- MainActivity now hosts the pinned Mozilla GeckoView Stable renderer through a dedicated Kotlin host.
+- One process-scoped GeckoRuntime and an Activity-owned GeckoSession are used.
+- Navigation, back/forward, progress, user-mediated file selection, deny-by-default permissions, blocked downloads, and Gecko profile data clearing are wired into the native UI.
 - HTTPS-only top-level navigation policy with exact-host allowlisting.
 - Local allowlist management; no ExambroDX account or server is required.
 - Initial unit tests for URL parsing and allowlist decisions.
@@ -49,7 +50,7 @@ The allowlist currently applies to top-level navigation. It is not a complete br
 
 ## Planned capabilities
 
-- Complete GeckoView feature parity and startup-only System WebView fallback.
+- Complete GeckoView lifecycle/session restoration and error-state parity; no automatic fallback renderer is enabled.
 - Native fullscreen presentation and orientation handling.
 - Optional screen-pinning guidance and supported managed-device lock-task integration.
 - Improved navigation policy and user-visible trust controls.

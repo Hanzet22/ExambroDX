@@ -374,7 +374,7 @@ class MainActivity : ComponentActivity() {
         AlertDialog.Builder(this)
             .setTitle("Clear website data?")
             .setMessage(
-                "This removes WebView cookies, cached files, form data, site storage, and session history. " +
+                "This clears GeckoView site data and site settings for this app profile. " +
                     "You may be signed out of exam websites. Your locally saved allowed-host list will remain."
             )
             .setNegativeButton("Cancel", null)

@@ -12,8 +12,7 @@
 │       ├── Flutter + Dart UI (planned)                     │
 │       │                                                   │
 │       └── Browser Engine Boundary                         │
-│              ├── GeckoView (planned primary renderer)     │
-│              └── Android System WebView (fallback)        │
+│              └── GeckoView (active primary renderer)      │
 │                                                          │
 │  Native interop facade                                   │
 │       ├── Rust core (planned JNI/C ABI)                   │
@@ -22,7 +21,7 @@
 └──────────────────────────────────────────────────────────┘
 ```
 
-The currently active Activity renderer remains Android System WebView. A GeckoView host and pinned dependency have been added as the first integration stage; the renderer switch is gated on feature parity and tests.
+On this development branch, MainActivity now hosts GeckoView as its active renderer. The former System WebView integration has been removed from the Activity. The branch is not release-ready until session restoration, TLS/error-state parity, and physical-device validation are complete.
 
 ## 2. Module ownership
 
@@ -38,9 +37,9 @@ Own narrowly scoped Android framework compatibility work. Kotlin remains the app
 
 The browser engine boundary must expose a small, engine-neutral contract for loading a validated URL, back/forward, reload/stop, progress, navigation state, errors, and lifecycle.
 
-- **GeckoView:** intended primary renderer. One process-scoped `GeckoRuntime`; Activity/session-scoped `GeckoSession`.
-- **Android System WebView:** fallback renderer. It must enforce the same URL policy and user-visible permission/download rules.
-- Engine selection occurs at startup or before an exam session begins. Do not hot-swap engines during an active session because cookies, storage, and page state are not portable.
+- **GeckoView:** active renderer. One process-scoped `GeckoRuntime`; Activity-owned `GeckoSession` and `GeckoView`.
+- **Fallback:** none is configured on this branch. Do not silently hot-swap engines during an active session because cookies, storage, and page state are not portable.
+- If GeckoView cannot start or a page fails, expose a clear error state; do not imply that a second engine can transparently resume the exam.
 
 ### Rust core
 
