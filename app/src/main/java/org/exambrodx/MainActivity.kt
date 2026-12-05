@@ -380,7 +380,7 @@ class MainActivity : ComponentActivity() {
                 request: FileChooserRequest,
                 callback: (List<Uri>?) -> Unit
             ) {
-                pendingFileCallback?.invoke(null)
+                // The engine cancels any prior renderer callback before issuing a new request.
                 pendingFileCallback = callback
                 launchDocumentPicker(request)
             }
@@ -401,8 +401,7 @@ class MainActivity : ComponentActivity() {
                 FILE_CHOOSER_REQUEST
             )
         } catch (_: ActivityNotFoundException) {
-            pendingFileCallback?.invoke(null)
-            pendingFileCallback = null
+            completePendingFileSelection(null)
             statusText.text = "No compatible document picker is available."
         }
     }
@@ -422,13 +421,18 @@ class MainActivity : ComponentActivity() {
                 .toTypedArray()
                 .takeIf { it.isNotEmpty() }
         } else null
-        pendingFileCallback?.invoke(selectedUris?.toList())
-        pendingFileCallback = null
+        completePendingFileSelection(selectedUris?.toList())
         statusText.text = if (selectedUris == null) {
             "File selection cancelled."
         } else {
             "Selected " + selectedUris.size + " attachment(s)."
         }
+    }
+
+    private fun completePendingFileSelection(uris: List<Uri>?) {
+        val callback = pendingFileCallback
+        pendingFileCallback = null
+        callback?.invoke(uris)
     }
 
     private fun confirmClearWebsiteData() {
@@ -540,7 +544,7 @@ class MainActivity : ComponentActivity() {
         (value * resources.displayMetrics.density).toInt()
 
     override fun onDestroy() {
-        pendingFileCallback?.invoke(null)
+        // BrowserEngine.destroy() cancels its outstanding renderer callback.
         pendingFileCallback = null
         if (::browserEngine.isInitialized) browserEngine.destroy()
         super.onDestroy()
