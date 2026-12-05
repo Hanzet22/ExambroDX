@@ -48,10 +48,15 @@ kotlin {
     }
 }
 
-configurations.configureEach {
-    // GeckoView 161 metadata advertises Kotlin stdlib 2.4.21; this app is compiled
-    // with AGP built-in Kotlin 2.2.0, so align the app runtime/compile graph explicitly.
-    resolutionStrategy.force("org.jetbrains.kotlin:kotlin-stdlib:2.2.0")
+configurations.configureEach { configuration ->
+    // GeckoView 161 metadata advertises Kotlin stdlib 2.4.21, while AGP's
+    // built-in Kotlin compiler is 2.2.0. Align compile classpaths only;
+    // keep runtimeClasspath on the dependency's declared stdlib version.
+    if (configuration.name.lowercase().contains("compileclasspath")) {
+        configuration.resolutionStrategy.force(
+            "org.jetbrains.kotlin:kotlin-stdlib:2.2.0"
+        )
+    }
 }
 
 dependencies {
