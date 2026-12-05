@@ -8,19 +8,36 @@ from pathlib import Path
 import zipfile
 
 
-def inspect(path: Path, expected_abi: str) -> dict:
+def inspect(path: Path, expected_abi: str, *, require_native: bool) -> dict:
     if not path.is_file():
         raise SystemExit(f"APK missing: {path}")
     with zipfile.ZipFile(path) as archive:
         names = archive.namelist()
         native = sorted({
-            name.split("/")[1]
+            parts[1]
             for name in names
-            if name.startswith("lib/") and name.endswith(".so") and len(name.split("/")) >= 3
+            if name.endswith(".so")
+            for parts in [name.split("/")]
+            if len(parts) >= 3 and parts[0] == "lib"
         })
-        gecko_present = any(name.endswith("/libxul.so") for name in names)
-    if native != [expected_abi]:
-        raise SystemExit(f"{path}: expected only {expected_abi}, found {native}")
+        gecko_present = any(
+            name.startswith(f"lib/{expected_abi}/") and name.endswith("/libxul.so")
+            for name in names
+        )
+
+    # The current baseline app may contain no JNI libraries at all. That is a
+    # valid baseline; if it does package native code, it must match the flavor.
+    # The GeckoView probe must package native code for exactly the requested ABI.
+    allowed = [expected_abi] if require_native else []
+    if require_native:
+        if native != [expected_abi]:
+            raise SystemExit(f"{path}: expected only {expected_abi}, found {native}")
+    elif native not in ([], allowed):
+        raise SystemExit(
+            f"{path}: baseline may contain no native libraries or only "
+            f"{expected_abi}; found {native}"
+        )
+
     return {
         "file": path.name,
         "bytes": path.stat().st_size,
@@ -41,26 +58,30 @@ def main() -> int:
 
     pairs = {
         "device_arm64": (
-            inspect(args.baseline_device, "arm64-v8a"),
-            inspect(args.probe_device, "arm64-v8a"),
+            inspect(args.baseline_device, "arm64-v8a", require_native=False),
+            inspect(args.probe_device, "arm64-v8a", require_native=True),
         ),
         "ci_x86_64": (
-            inspect(args.baseline_ci, "x86_64"),
-            inspect(args.probe_ci, "x86_64"),
+            inspect(args.baseline_ci, "x86_64", require_native=False),
+            inspect(args.probe_ci, "x86_64", require_native=True),
         ),
     }
 
     report = {"comparison": {}}
     for name, (baseline, probe) in pairs.items():
         if not probe["geckoview_libxul_present"]:
-            raise SystemExit(f"{name}: GeckoView libxul.so missing; dependency was not packaged")
+            raise SystemExit(
+                f"{name}: GeckoView libxul.so missing for the expected ABI; "
+                "dependency was not packaged correctly"
+            )
         delta = probe["bytes"] - baseline["bytes"]
         report["comparison"][name] = {
             "baseline": baseline,
             "with_geckoview": probe,
             "delta_bytes": delta,
             "delta_mib": round(delta / (1024 * 1024), 2),
-            "delta_percent": round((delta / baseline["bytes"]) * 100, 2) if baseline["bytes"] else None,
+            "delta_percent": round((delta / baseline["bytes"]) * 100, 2)
+            if baseline["bytes"] else None,
         }
 
     args.report.parent.mkdir(parents=True, exist_ok=True)
