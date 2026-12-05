@@ -134,7 +134,7 @@ for node in re.findall(r'<node[^>]*>', xml):
     ]
     if not any(value.casefold() == label.casefold() for value in values):
         continue
-    bounds = re.search(r'\bbounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"', node)
+    bounds = re.search(r'\bbounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
     if bounds:
         x1, y1, x2, y2 = map(int, bounds.groups())
         print((x1 + x2) // 2, (y1 + y2) // 2)
