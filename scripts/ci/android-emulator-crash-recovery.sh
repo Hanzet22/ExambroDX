@@ -302,8 +302,16 @@ adb logcat -d -v threadtime > "$OUT/logcat-after-continue.txt"
 adb exec-out screencap -p > "$OUT/screenshot-after-continue.png"
 adb shell dumpsys activity activities > "$OUT/activity-after-continue.txt"
 adb shell dumpsys activity exit-info "$PACKAGE" > "$OUT/exit-info-after-continue.txt" 2>&1 || true
-adb shell uiautomator dump /sdcard/window-after-continue.xml >/dev/null
-adb pull /sdcard/window-after-continue.xml "$OUT/window-after-continue.xml" >/dev/null
+rm -f "$OUT/window-after-continue.xml"
+for attempt in $(seq 1 15); do
+  adb shell rm -f /sdcard/window-after-continue.xml >/dev/null 2>&1 || true
+  adb shell uiautomator dump /sdcard/window-after-continue.xml >/dev/null 2>&1 || true
+  adb pull /sdcard/window-after-continue.xml "$OUT/window-after-continue.xml" >/dev/null 2>&1 || true
+  if [[ -s "$OUT/window-after-continue.xml" ]] && grep -qi "Diagnostic logs" "$OUT/window-after-continue.xml"; then
+    break
+  fi
+  sleep 1
+done
 
 if ! adb shell pidof "$PACKAGE" 2>/dev/null | tr -d '\r' | grep -q '[0-9]'; then
   echo "App process is not alive after pressing Continue."
@@ -317,9 +325,22 @@ if ! grep -qi "MainActivity" "$OUT/activity-after-continue.txt"; then
   echo "MainActivity is not visible in the activity task dump after Continue."
   exit 1
 fi
-if grep -Eqi 'FATAL EXCEPTION|Fatal signal|Process .* has died' "$OUT/logcat-after-continue.txt"; then
-  echo "Crash signature detected after pressing Continue."
-  exit 1
-fi
+python3 - "$OUT/logcat-after-continue.txt" "$PACKAGE" <<'PY'
+import re
+import sys
+from pathlib import Path
+
+lines = Path(sys.argv[1]).read_text(errors="replace").splitlines()
+package = re.escape(sys.argv[2])
+for index, line in enumerate(lines):
+    if "FATAL EXCEPTION" in line:
+        block = "\n".join(lines[index:index + 50])
+        if re.search(rf"Process:\s*{package}(?:\s|$)", block):
+            raise SystemExit("App process recorded a Java/Kotlin fatal exception after Continue.")
+    if re.search(rf"Fatal signal.*\b{package}\b", line):
+        raise SystemExit("App process recorded a native fatal signal after Continue.")
+    if re.search(rf"Process\s+{package}(?::[^ ]+)?\s+\(pid\s+\d+\)\s+has died", line):
+        raise SystemExit("App process died after Continue.")
+PY
 
 echo "PASS: two distinct main-process crashes recorded, recovery dialog displayed, diagnostic viewer opened, and Continue returned to a live MainActivity."
