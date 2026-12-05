@@ -38,9 +38,15 @@ The first post-upgrade injected build then exposed Kotlin stdlib 2.4.21 metadata
 
 ## Latest APK probe failure and correction
 
-On PR #26 run #5, all four APK builds completed: baseline ARM64, baseline x86_64, GeckoView-injected ARM64, and GeckoView-injected x86_64. The comparison step failed because the script required the **baseline** APK to contain a native ABI directory. The current baseline APKs legitimately contain no JNI libraries, so the check rejected an empty ABI set even though the builds themselves succeeded.
+On the latest size-probe run, all four APK builds completed. The comparison step then rejected the baseline CI APK because the validator's allowed-value tuple was accidentally constructed as two empty ABI lists when `require_native` was false. The CI baseline legitimately contains its own `x86_64` native ABI, so the validator rejected a valid baseline.
 
-The comparison script now accepts an empty baseline or the baseline flavor's own ABI, and requires the GeckoView-injected APK to contain exactly the requested ABI. It also verifies `libxul.so` under the expected ABI before calculating size deltas. The earlier failure was a validator bug: the baseline CI APK legitimately contains x86_64 native code, but the condition rejected that valid set. A corrected run is in progress; no new size deltas are claimed until its report is uploaded.
+The validator is now corrected:
+- Baseline APKs may contain no JNI libraries or only the ABI declared by that flavor (`arm64-v8a` for device, `x86_64` for CI).
+- GeckoView-injected APKs must contain exactly the expected ABI.
+- Each injected APK must contain `libxul.so` under the expected ABI directory.
+- Size deltas are calculated only after those checks pass.
+
+The corrected size-probe workflow has been triggered again. No new size deltas are claimed until its report is uploaded.
 
 ## Safe Browsing parity research
 
