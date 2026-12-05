@@ -33,7 +33,7 @@ object ExamUrlPolicy {
         }
     }
 
-    fun allowsMainFrameNavigation(raw: String, allowedHosts: Set<String>): Boolean {
+    fun allowsNavigation(raw: String, allowedHosts: Set<String>): Boolean {
         val uri = parseHttpsUri(raw) ?: return false
         val host = uri.host?.lowercase(Locale.ROOT) ?: return false
         return host in allowedHosts
