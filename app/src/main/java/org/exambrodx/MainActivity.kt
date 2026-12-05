@@ -1,9 +1,7 @@
 package org.exambrodx
 
 import android.app.AlertDialog
-import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.net.Uri
 import android.graphics.Color
 import android.os.Bundle
 import android.text.InputType
@@ -11,15 +9,6 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
-import android.webkit.CookieManager
-import android.webkit.SafeBrowsingResponse
-import android.webkit.ValueCallback
-import android.webkit.WebStorage
-import android.webkit.SslErrorHandler
-import android.webkit.WebChromeClient
-import android.webkit.WebResourceRequest
-import android.webkit.WebView
-import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
@@ -32,7 +21,7 @@ import androidx.activity.ComponentActivity
 import androidx.core.content.res.ResourcesCompat
 import androidx.activity.OnBackPressedCallback
 import org.exambrodx.platform.ObscuredTouchPolicy
-import org.exambrodx.platform.WebViewSettingsAdapter
+import org.exambrodx.platform.GeckoViewHost
 import org.exambrodx.security.ExamOrigin
 import org.exambrodx.security.ExamUrlPolicy
 
@@ -42,12 +31,12 @@ class MainActivity : ComponentActivity() {
     private lateinit var addressBar: EditText
     private lateinit var statusText: TextView
     private lateinit var progressBar: ProgressBar
-    private lateinit var webView: WebView
+    private lateinit var browserSurface: FrameLayout
+    private lateinit var geckoViewHost: GeckoViewHost
     private lateinit var logsPanel: LinearLayout
     private lateinit var logOutput: TextView
     private var examOrigin: ExamOrigin? = null
     private var allowedHosts: Set<String> = emptySet()
-    private var pendingFileCallback: ValueCallback<Array<Uri>>? = null
     private lateinit var browserBackCallback: OnBackPressedCallback
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -55,8 +44,8 @@ class MainActivity : ComponentActivity() {
         DiagnosticLogStore.info(applicationContext, "MainActivity", "Activity created")
         browserBackCallback = object : OnBackPressedCallback(false) {
             override fun handleOnBackPressed() {
-                if (::webView.isInitialized && webView.canGoBack()) {
-                    webView.goBack()
+                if (::geckoViewHost.isInitialized && geckoViewHost.canGoBack()) {
+                    geckoViewHost.goBack()
                 } else {
                     finish()
                 }
@@ -116,13 +105,9 @@ class MainActivity : ComponentActivity() {
             gravity = Gravity.CENTER_VERTICAL
         }
         actions.addView(actionButton("Open") { openAddress() }, weightedButton())
-        actions.addView(actionButton("Back") {
-            if (webView.canGoBack()) webView.goBack()
-        }, weightedButton())
-        actions.addView(actionButton("Forward") {
-            if (webView.canGoForward()) webView.goForward()
-        }, weightedButton())
-        actions.addView(actionButton("Reload") { webView.reload() }, weightedButton())
+        actions.addView(actionButton("Back") { geckoViewHost.goBack() }, weightedButton())
+        actions.addView(actionButton("Forward") { geckoViewHost.goForward() }, weightedButton())
+        actions.addView(actionButton("Reload") { geckoViewHost.reload() }, weightedButton())
         browserPanel.addView(actions, matchWrap())
 
         browserPanel.addView(actionButton("Allowed hosts") { editAllowedHosts() }, matchWrap())
@@ -146,8 +131,8 @@ class MainActivity : ComponentActivity() {
         }
         browserPanel.addView(statusText, matchWrap())
 
-        webView = WebView(this)
-        browserPanel.addView(webView, LinearLayout.LayoutParams(
+        browserSurface = FrameLayout(this)
+        browserPanel.addView(browserSurface, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
         ))
 
@@ -307,149 +292,81 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun configureBrowser() {
-        WebViewSettingsAdapter.configure(webView)
-        webView.webViewClient = object : WebViewClient() {
-            override fun shouldOverrideUrlLoading(
-                view: WebView,
-                request: WebResourceRequest
-            ): Boolean {
-                if (!request.isForMainFrame) return false
-                if (ExamUrlPolicy.allowsMainFrameNavigation(
-                        request.url.toString(), allowedHosts
-                    )) return false
-                statusText.text = "Blocked host or insecure top-level navigation."
-                DiagnosticLogStore.warn(applicationContext, "WebView", "Blocked top-level navigation by URL policy")
-                Toast.makeText(
-                    this@MainActivity,
-                    "Host not allowlisted. Review Allowed hosts to add an exact hostname.",
-                    Toast.LENGTH_LONG
-                ).show()
-                return true
-            }
-
-            override fun onReceivedError(
-                view: WebView,
-                request: WebResourceRequest,
-                error: android.webkit.WebResourceError
-            ) {
-                if (request.isForMainFrame) {
-                    statusText.text = "Page load failed. Check the Logs tab for details."
-                    DiagnosticLogStore.error(
-                        applicationContext,
-                        "WebView",
-                        "Main-frame load failed with code ${error.errorCode}: ${error.description}"
-                    )
+        geckoViewHost = GeckoViewHost(
+            context = this,
+            allowedHosts = { allowedHosts },
+            listener = object : GeckoViewHost.Listener {
+                override fun onLocationChanged(uri: String?) {
+                    if (!uri.isNullOrBlank()) addressBar.setText(uri)
                 }
-            }
 
-            override fun onReceivedHttpError(
-                view: WebView,
-                request: WebResourceRequest,
-                errorResponse: android.webkit.WebResourceResponse
-            ) {
-                if (request.isForMainFrame) {
+                override fun onProgressChanged(progress: Int) {
+                    progressBar.progress = progress
+                    progressBar.visibility = if (progress in 1..99) View.VISIBLE else View.GONE
+                    if (progress in 1..99) statusText.text = "Loading: $progress%"
+                }
+
+                override fun onPageStopped(success: Boolean) {
+                    progressBar.visibility = View.GONE
+                    statusText.text = if (success) {
+                        "Page loaded. Exam website is hosted externally."
+                    } else {
+                        "Page load failed. Check the Logs tab for details."
+                    }
+                    browserBackCallback.isEnabled = geckoViewHost.canGoBack()
+                }
+
+                override fun onNavigationCapabilities(
+                    canGoBack: Boolean,
+                    canGoForward: Boolean
+                ) {
+                    browserBackCallback.isEnabled = canGoBack
+                }
+
+                override fun onNavigationBlocked(uri: String) {
+                    statusText.text = "Blocked host or insecure top-level navigation."
                     DiagnosticLogStore.warn(
                         applicationContext,
-                        "WebView",
-                        "Main-frame HTTP response status: ${errorResponse.statusCode}"
+                        "GeckoView",
+                        "Blocked top-level navigation by URL policy"
+                    )
+                    Toast.makeText(
+                        this@MainActivity,
+                        "Host not allowlisted. Review Allowed hosts to add an exact hostname.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+
+                override fun onExternalResponseBlocked() {
+                    statusText.text = "External downloads and responses are blocked."
+                    DiagnosticLogStore.warn(
+                        applicationContext,
+                        "GeckoView",
+                        "External response blocked; no download handler is enabled"
                     )
                 }
             }
-
-            override fun onReceivedSslError(
-                view: WebView,
-                handler: SslErrorHandler,
-                error: android.net.http.SslError
-            ) {
-                handler.cancel()
-                statusText.text = "Secure connection failed. Navigation was cancelled."
-                DiagnosticLogStore.warn(applicationContext, "WebView", "TLS error; navigation cancelled")
-            }
-
-            override fun onPageFinished(view: WebView, url: String) {
-                statusText.text = "Page loaded. Exam website is hosted externally."
-                DiagnosticLogStore.info(applicationContext, "WebView", "Main frame finished loading")
-                browserBackCallback.isEnabled = view.canGoBack()
-            }
-
-            override fun onSafeBrowsingHit(
-                view: WebView,
-                request: WebResourceRequest,
-                threatType: Int,
-                callback: SafeBrowsingResponse
-            ) {
-                callback.backToSafety(true)
-                DiagnosticLogStore.warn(applicationContext, "SafeBrowsing", "Unsafe destination blocked")
-                statusText.text = "Unsafe destination blocked by Safe Browsing."
-            }
-        }
-        webView.webChromeClient = object : WebChromeClient() {
-            override fun onProgressChanged(view: WebView, newProgress: Int) {
-                progressBar.progress = newProgress
-                progressBar.visibility = if (newProgress in 1..99) View.VISIBLE else View.GONE
-                if (newProgress in 1..99) statusText.text = "Loading: " + newProgress + "%"
-            }
-
-            override fun onShowFileChooser(
-                webView: WebView?,
-                filePathCallback: ValueCallback<Array<Uri>>,
-                fileChooserParams: WebChromeClient.FileChooserParams
-            ): Boolean {
-                pendingFileCallback?.onReceiveValue(null)
-                pendingFileCallback = filePathCallback
-                launchDocumentPicker(fileChooserParams)
-                return true
-            }
-        }
-    }
-
-    private fun launchDocumentPicker(params: WebChromeClient.FileChooserParams) {
-        val acceptedTypes = params.acceptTypes
-            .flatMap { it.split(",") }
-            .map { it.trim() }
-            .filter { it.contains('/') && !it.contains(' ') && !it.contains(';') }
-            .distinct()
-            .toTypedArray()
-        val allowMultiple = params.mode == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE
-        val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-            addCategory(Intent.CATEGORY_OPENABLE)
-            type = if (acceptedTypes.size == 1) acceptedTypes[0] else "*/*"
-            if (acceptedTypes.size > 1) putExtra(Intent.EXTRA_MIME_TYPES, acceptedTypes)
-            putExtra(Intent.EXTRA_ALLOW_MULTIPLE, allowMultiple)
-        }
-        try {
-            startActivityForResult(
-                Intent.createChooser(picker, "Choose exam attachment"),
-                FILE_CHOOSER_REQUEST
+        )
+        browserSurface.addView(
+            geckoViewHost,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
             )
-        } catch (_: ActivityNotFoundException) {
-            pendingFileCallback?.onReceiveValue(null)
-            pendingFileCallback = null
-            statusText.text = "No compatible document picker is available."
-        }
+        )
     }
 
-    @Deprecated("Required for the platform document-picker result on this Activity base class.")
+    @Deprecated("Required by GeckoView's Activity-owned file prompt callback.")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != FILE_CHOOSER_REQUEST) return
-        val selectedUris = if (resultCode == RESULT_OK && data != null) {
-            val candidates = buildList {
-                data.clipData?.let { clip ->
-                    for (index in 0 until clip.itemCount) add(clip.getItemAt(index).uri)
-                } ?: data.data?.let { add(it) }
+        if (::geckoViewHost.isInitialized &&
+            geckoViewHost.onActivityResult(requestCode, resultCode, data)
+        ) {
+            statusText.text = if (resultCode == RESULT_OK) {
+                "Exam attachment selection completed."
+            } else {
+                "File selection cancelled."
             }
-            candidates.filter { it.scheme == "content" }
-                .distinct()
-                .toTypedArray()
-                .takeIf { it.isNotEmpty() }
-        } else null
-        pendingFileCallback?.onReceiveValue(selectedUris)
-        pendingFileCallback = null
-        statusText.text = if (selectedUris == null) {
-            "File selection cancelled."
-        } else {
-            "Selected " + selectedUris.size + " attachment(s)."
         }
     }
 
@@ -466,18 +383,19 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun clearWebsiteData() {
-        webView.stopLoading()
-        webView.clearCache(true)
-        webView.clearHistory()
-        webView.clearFormData()
-        webView.clearSslPreferences()
-        WebStorage.getInstance().deleteAllData()
-        CookieManager.getInstance().removeAllCookies {
-            CookieManager.getInstance().flush()
-            runOnUiThread {
-                statusText.text = "Website data cleared. Allowed hosts were kept."
-                Toast.makeText(this, "Website data cleared.", Toast.LENGTH_SHORT).show()
+        statusText.text = "Clearing GeckoView website data…"
+        geckoViewHost.stop()
+        geckoViewHost.clearWebsiteData { success ->
+            statusText.text = if (success) {
+                "GeckoView website data cleared. Allowed hosts were kept."
+            } else {
+                "Unable to clear all GeckoView website data. Check Logs."
             }
+            Toast.makeText(
+                this,
+                if (success) "Website data cleared." else "Website data clear failed.",
+                Toast.LENGTH_SHORT
+            ).show()
         }
     }
 
@@ -495,7 +413,9 @@ class MainActivity : ComponentActivity() {
         allowedHosts = saved.toSet() + parsed.second.host
         statusText.text = "Opening " + parsed.second.host
         DiagnosticLogStore.info(applicationContext, "Navigation", "Opening HTTPS host: " + parsed.second.host)
-        webView.loadUrl(parsed.first.toString())
+        if (!geckoViewHost.load(parsed.first.toString())) {
+            statusText.text = "Navigation blocked by the HTTPS host policy."
+        }
     }
 
     private fun editAllowedHosts() {
@@ -558,15 +478,20 @@ class MainActivity : ComponentActivity() {
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()
 
+    override fun onResume() {
+        super.onResume()
+        if (::geckoViewHost.isInitialized) geckoViewHost.setHostActive(true)
+    }
+
+    override fun onPause() {
+        if (::geckoViewHost.isInitialized) geckoViewHost.setHostActive(false)
+        super.onPause()
+    }
+
     override fun onDestroy() {
-        pendingFileCallback?.onReceiveValue(null)
-        pendingFileCallback = null
-        if (::webView.isInitialized) {
-            webView.stopLoading()
-            webView.webChromeClient = null
-            webView.webViewClient = WebViewClient()
-            (webView.parent as? ViewGroup)?.removeView(webView)
-            webView.destroy()
+        if (::geckoViewHost.isInitialized) {
+            geckoViewHost.close()
+            (geckoViewHost.parent as? ViewGroup)?.removeView(geckoViewHost)
         }
         super.onDestroy()
     }
@@ -575,6 +500,5 @@ class MainActivity : ComponentActivity() {
         private const val PREFERENCES = "exambrodx_local_preferences"
         private const val ALLOWED_HOSTS_KEY = "allowed_exact_https_hosts"
         private const val TYPEFACE_INDEX_KEY = "native_typeface_index"
-        private const val FILE_CHOOSER_REQUEST = 4102
     }
 }
