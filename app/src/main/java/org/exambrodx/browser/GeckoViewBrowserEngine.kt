@@ -32,7 +32,7 @@ class GeckoViewBrowserEngine(context: Context) : BrowserEngine {
     private var session: GeckoSession? = null
     private var destroyed = false
     private var canBack = false
-    private var canForward = false
+    private var canForward = false\n    private var currentUrl: String = ""
     private var pendingFilePrompt: GeckoSession.PromptDelegate.FilePrompt? = null
 
     override val view: View
@@ -66,7 +66,7 @@ class GeckoViewBrowserEngine(context: Context) : BrowserEngine {
                 request: GeckoSession.NavigationDelegate.LoadRequest
             ): GeckoResult<AllowOrDeny> {
                 val uri = Uri.parse(request.uri)
-                val mainFrame = request.target != GeckoSession.NavigationDelegate.TARGET_WINDOW_NONE
+                val mainFrame = true
                 val decision = client?.onNavigationRequest(
                     NavigationRequest(
                         uri = uri,
@@ -136,7 +136,7 @@ class GeckoViewBrowserEngine(context: Context) : BrowserEngine {
 
         next.setProgressDelegate(object : GeckoSession.ProgressDelegate {
             override fun onPageStart(session: GeckoSession, url: String) {
-                client?.onPageStarted(url)
+                currentUrl = url\n                client?.onPageStarted(url)
             }
 
             override fun onProgressChange(session: GeckoSession, progress: Int) {
@@ -145,7 +145,7 @@ class GeckoViewBrowserEngine(context: Context) : BrowserEngine {
 
             override fun onPageStop(session: GeckoSession, success: Boolean) {
                 if (success) {
-                    client?.onPageFinished(session.currentUri.orEmpty())
+                    client?.onPageFinished(currentUrl)
                 }
             }
         })
