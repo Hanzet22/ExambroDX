@@ -1,6 +1,6 @@
 # GeckoView migration plan
 
-**Status:** Renderer-independent contract and initial WebView adapter are implemented on stacked draft branches. MainActivity decoupling and adapter parity validation remain. GeckoView is not yet integrated.  
+**Status:** Renderer-independent contract, WebView adapter, and initial MainActivity integration are implemented on stacked draft branches. API 29/API 36 adapter parity validation remains. GeckoView is not yet integrated.  
 **Target platform:** Android 10+ (API 29), shipping ABI `arm64-v8a`, CI ABI `x86_64`.  
 **Current renderer:** Android System WebView.
 
@@ -15,12 +15,12 @@ Do not ship a Nightly dependency. Use a pinned Stable release, record the select
 ## Migration sequence
 
 1. **Contract:** Add `org.exambrodx.browser.BrowserEngine` as the renderer-independent interface. This initial contract is now present on the working branch.
-2. **WebView adapter:** Implemented as `WebViewBrowserEngine` on the current working branch. It owns WebView setup, clients, navigation decisions, history, file chooser mediation, website-data clearing, and renderer destruction. It is not yet wired into MainActivity.
-3. **Activity decoupling:** Make `MainActivity` depend only on `BrowserEngine` and its client callbacks; keep URL policy and native UI state outside renderer-specific code.
+2. **WebView adapter:** Implemented as `WebViewBrowserEngine`. It owns WebView setup, clients, navigation decisions, history, file chooser mediation, website-data clearing, and renderer destruction.
+3. **Activity decoupling:** Initial integration is implemented: `MainActivity` depends on `BrowserEngine` and its client callbacks; URL allowlist policy and native UI state remain in the Activity.
 4. **GeckoView adapter:** Pin a Stable artifact, verify AAR minSdk/ABIs, then implement the contract with `GeckoRuntime`, `GeckoSession`, and `GeckoView`.
 5. **Parity and release:** Run the security, accessibility, lifecycle, API 29/API 36, ABI, and APK-size gates below before considering WebView removal.
 
-Do not treat steps 1–2 as a completed migration. The current Activity still directly constructs and uses WebView; the adapter has not yet been wired into production execution. The next step is to replace Activity-owned WebView calls with BrowserEngine and move URL policy decisions into the host client.
+Do not treat steps 1–3 as a completed GeckoView migration. The production path now uses the WebView adapter through `BrowserEngine`, but GeckoView is not integrated. The next step is to validate behavior parity and add focused adapter tests before introducing GeckoView.
 
 ## API model
 
