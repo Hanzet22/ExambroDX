@@ -56,6 +56,33 @@ internal object CrashRecoveryPolicy {
         return latestUnhandled[0].timestamp
     }
 
+    /**
+     * API 29 fallback: count two recent persisted uncaught Java/Kotlin crashes.
+     * This is deliberately narrower than ApplicationExitInfo: it cannot detect
+     * native crashes, ANRs, force-stops, or OS process kills.
+     */
+    fun newestFallbackCrash(
+        timestamps: List<Long>,
+        baselineTimestamp: Long,
+        lastNotifiedTimestamp: Long,
+        nowTimestamp: Long,
+        maxAgeMs: Long
+    ): Long? {
+        if (maxAgeMs <= 0L) return null
+        val eligible = timestamps.asSequence()
+            .filter {
+                it > baselineTimestamp &&
+                    it > lastNotifiedTimestamp &&
+                    it <= nowTimestamp &&
+                    nowTimestamp - it <= maxAgeMs
+            }
+            .distinct()
+            .sorted()
+            .toList()
+        if (eligible.size < 2) return null
+        return eligible.last()
+    }
+
     private fun isCrash(reason: Int): Boolean =
         reason == ApplicationExitInfo.REASON_CRASH ||
             reason == ApplicationExitInfo.REASON_CRASH_NATIVE
