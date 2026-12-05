@@ -5,7 +5,11 @@ plugins {
 }
 android {
     namespace = "org.exambrodx"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 0
+        }
+    }
     defaultConfig {
         applicationId = "org.exambrodx"
         minSdk = 29
