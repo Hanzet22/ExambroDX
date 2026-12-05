@@ -2,7 +2,6 @@ package org.exambrodx.browser
 
 import android.content.Context
 import android.net.Uri
-import android.os.Build
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
@@ -22,7 +21,7 @@ import org.exambrodx.platform.WebViewSettingsAdapter
  * threading contract. Navigation is denied unless the host explicitly returns ALLOW.
  */
 class WebViewBrowserEngine(context: Context) : BrowserEngine {
-    private val webView = WebView(context.applicationContext).apply {
+    private val webView = WebView(context).apply {
         WebViewSettingsAdapter.configure(this)
     }
 
@@ -140,9 +139,10 @@ class WebViewBrowserEngine(context: Context) : BrowserEngine {
                 fileChooserParams: FileChooserParams
             ): Boolean {
                 pendingFileResult?.invoke(null)
-                pendingFileResult = { selected ->
+                val deliverResult: (List<Uri>?) -> Unit = { selected ->
                     filePathCallback.onReceiveValue(selected?.toTypedArray())
                 }
+                pendingFileResult = deliverResult
 
                 val acceptedTypes = fileChooserParams.acceptTypes
                     .flatMap { it.split(",") }
@@ -157,9 +157,10 @@ class WebViewBrowserEngine(context: Context) : BrowserEngine {
                         allowMultiple = fileChooserParams.mode == FileChooserParams.MODE_OPEN_MULTIPLE
                     )
                 ) { selected ->
-                    val completion = pendingFileResult
-                    pendingFileResult = null
-                    completion?.invoke(selected?.filter { it.scheme == "content" }?.distinct())
+                    if (pendingFileResult === deliverResult) {
+                        pendingFileResult = null
+                    }
+                    deliverResult(selected?.filter { it.scheme == "content" }?.distinct())
                 } ?: run {
                     pendingFileResult?.invoke(null)
                     pendingFileResult = null
