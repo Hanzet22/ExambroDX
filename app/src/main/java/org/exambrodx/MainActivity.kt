@@ -24,8 +24,16 @@ import org.exambrodx.platform.ObscuredTouchPolicy
 import org.exambrodx.platform.GeckoViewHost
 import org.exambrodx.security.ExamOrigin
 import org.exambrodx.security.ExamUrlPolicy
+import org.mozilla.geckoview.GeckoSession
 
 private const val EXTRA_OPEN_DIAGNOSTIC_LOGS = "org.exambrodx.OPEN_DIAGNOSTIC_LOGS"
+
+/** In-memory only: Gecko session state can contain form data and is never persisted to disk. */
+private data class RetainedBrowserState(
+    val sessionState: GeckoSession.SessionState?,
+    val allowedHosts: Set<String>,
+    val examOrigin: ExamOrigin?
+)
 
 class MainActivity : ComponentActivity() {
     private lateinit var addressBar: EditText
@@ -37,11 +45,16 @@ class MainActivity : ComponentActivity() {
     private lateinit var logOutput: TextView
     private var examOrigin: ExamOrigin? = null
     private var allowedHosts: Set<String> = emptySet()
+    private var isLogsTabVisible = false
     private lateinit var browserBackCallback: OnBackPressedCallback
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         DiagnosticLogStore.info(applicationContext, "MainActivity", "Activity created")
+        val retained = lastCustomNonConfigurationInstance as? RetainedBrowserState
+        allowedHosts = retained?.allowedHosts ?: getSharedPreferences(PREFERENCES, MODE_PRIVATE)
+            .getStringSet(ALLOWED_HOSTS_KEY, emptySet()).orEmpty().toSet()
+        examOrigin = retained?.examOrigin
         browserBackCallback = object : OnBackPressedCallback(false) {
             override fun handleOnBackPressed() {
                 if (::geckoViewHost.isInitialized && geckoViewHost.canGoBack()) {
@@ -53,7 +66,7 @@ class MainActivity : ComponentActivity() {
         }
         onBackPressedDispatcher.addCallback(this, browserBackCallback)
         buildNativeInterface()
-        configureBrowser()
+        configureBrowser(retained?.sessionState)
         if (intent.getBooleanExtra(EXTRA_OPEN_DIAGNOSTIC_LOGS, false)) {
             DiagnosticLogStore.info(applicationContext, "Recovery", "Opened diagnostic logs after crash recovery")
             showLogsTab(true)
@@ -155,6 +168,8 @@ class MainActivity : ComponentActivity() {
 
     private fun showLogsTab(showLogs: Boolean) {
         if (!::logsPanel.isInitialized) return
+        isLogsTabVisible = showLogs
+        if (::geckoViewHost.isInitialized) geckoViewHost.setHostActive(!showLogs && !isFinishing)
         logsPanel.visibility = if (showLogs) View.VISIBLE else View.GONE
         val browser = (logsPanel.parent as? ViewGroup)?.getChildAt(0)
         if (browser != null) browser.visibility = if (showLogs) View.GONE else View.VISIBLE
@@ -291,7 +306,7 @@ class MainActivity : ComponentActivity() {
         apply(root)
     }
 
-    private fun configureBrowser() {
+    private fun configureBrowser(restoredState: GeckoSession.SessionState?) {
         geckoViewHost = GeckoViewHost(
             context = this,
             allowedHosts = { allowedHosts },
@@ -359,7 +374,8 @@ class MainActivity : ComponentActivity() {
                         "External response blocked; no download handler is enabled"
                     )
                 }
-            }
+            },
+            restoredState = restoredState
         )
         browserSurface.addView(
             geckoViewHost,
@@ -494,12 +510,21 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (::geckoViewHost.isInitialized) geckoViewHost.setHostActive(true)
+        if (::geckoViewHost.isInitialized) geckoViewHost.setHostActive(!isLogsTabVisible)
     }
 
     override fun onPause() {
         if (::geckoViewHost.isInitialized) geckoViewHost.setHostActive(false)
         super.onPause()
+    }
+
+    override fun onRetainCustomNonConfigurationInstance(): Any? {
+        if (!::geckoViewHost.isInitialized) return null
+        return RetainedBrowserState(
+            sessionState = geckoViewHost.retainedSessionState(),
+            allowedHosts = allowedHosts.toSet(),
+            examOrigin = examOrigin
+        )
     }
 
     override fun onDestroy() {
