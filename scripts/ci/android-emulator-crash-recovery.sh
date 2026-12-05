@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-PACKAGE="org.exambrodx"
-CRASH_COMPONENT="$PACKAGE/.ci.CrashTestReceiver"
+PACKAGE="org.exambrodx.ci"
+CRASH_COMPONENT="$PACKAGE/org.exambrodx.ci.CrashTestReceiver"
 CRASH_ACTION="org.exambrodx.action.CI_CRASH"
-APK="app/build/outputs/apk/debug/app-debug.apk"
+APK="app/build/outputs/apk/ci/debug/app-ci-debug.apk"
 OUT="artifacts/android-emulator"
 mkdir -p "$OUT"
 
@@ -65,7 +65,6 @@ wait_for_pid_exit() {
   echo "Timed out waiting for crashed PID $crashed_pid to exit; current PID(s): ${current_pids:-none}"
   return 1
 }
-
 
 tap_ui_text() {
   local label="$1"
@@ -169,7 +168,7 @@ for block in blocks:
     reason = re.search(r"\breason=(\d+)", block)
     if not (pid and process_name and reason):
         continue
-    if process_name.group(1) == "org.exambrodx" and int(reason.group(1)) in (4, 5):
+    if process_name.group(1) == "org.exambrodx.ci" and int(reason.group(1)) in (4, 5):
         pids.add(int(pid.group(1)))
 print(" ".join(str(pid) for pid in sorted(pids)))
 PY
@@ -181,7 +180,7 @@ adb shell getprop ro.build.version.sdk | tee "$OUT/android-api.txt"
 adb shell wm size > "$OUT/display-size.txt"
 adb shell input keyevent 82 || true
 
-echo "Install debug APK"
+echo "Install x86_64 CI debug APK"
 adb install -r "$APK"
 adb logcat -c
 
