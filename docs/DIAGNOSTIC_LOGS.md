@@ -6,6 +6,7 @@ The Logs tab displays locally stored ExambroDX events, uncaught Java/Kotlin exce
 
 - `DiagnosticLogStore` is installed from `ExambroDXApplication.onCreate()`, before the launcher router Activity is created.
 - On Android 11+ (API 30+), the store imports up to 32 historical process-exit records for the app's main process.
+- On Android 10 (API 29), where `ApplicationExitInfo` is unavailable, the crash-recovery library persists a bounded list of uncaught Java/Kotlin crash timestamps before delegating to the existing exception handler. Two recent markers within 24 hours can trigger the recovery prompt.
 - Each imported record includes timestamp, exit reason, process name, PID, status, importance, sampled PSS/RSS, and Android's human-readable description when supplied.
 - Records are de-duplicated using the persistent `ApplicationExitInfo.timestamp` cursor, following the pattern used by FireCrasher and other Android crash reporters.
 - Uncaught Java/Kotlin exceptions are written with their stack traces before the previous default exception handler is invoked.
@@ -15,7 +16,7 @@ The Logs tab displays locally stored ExambroDX events, uncaught Java/Kotlin exce
 
 ## Recovery-to-logs flow
 
-1. The separate `:crash-recovery` launcher router detects two consecutive unhandled main-process Java/native crashes.
+1. The separate `:crash-recovery` launcher router detects two consecutive main-process crashes using Android exit history on API 30+, or the narrower uncaught Java/Kotlin fallback on API 29.
 2. The dedicated, non-exported `CrashRecoveryActivity` displays the recovery popup.
 3. Pressing `CONTINUE` opens `MainActivity` with the Logs tab selected.
 4. The Logs tab refreshes from the local diagnostic store, where the previous process-exit report was imported during `Application.onCreate()`.
@@ -25,6 +26,7 @@ The recovery library remains independent of the app's diagnostic-log implementat
 ## Repeated-crash recovery
 
 - The library contributes `CrashRecoveryEntryActivity` as the app's launcher entry point.
+- On API 29, the entry Activity installs a chained uncaught-exception handler before launching the main Activity. The fallback can detect uncaught Java/Kotlin exceptions only; it cannot classify native crashes, ANRs, force-stops, or OS process kills. Markers are bounded to eight entries and expire from consideration after 24 hours.
 - The entry Activity reads `ActivityManager.getHistoricalProcessExitReasons()` before launching `MainActivity`. This means a crash during MainActivity initialization cannot bypass the next-launch recovery check.
 - The library filters records to the main application process and evaluates the two newest unhandled process-exit events after the feature baseline. It carries PID into the policy and reconciles same-PID records that arrive within a 30-second window, retaining a crash classification when one of those records is a Java/native crash. This handles the API 36 emulator artifact where the same PID appeared first as `REASON_CRASH` and shortly afterward as `REASON_EXCESSIVE_RESOURCE_USAGE`.
 - ANRs, normal exits from a different process instance, exits from other processes, and history predating the feature baseline do not count toward the repeated-crash popup. The short same-PID reconciliation window is a compatibility heuristic; PID reuse inside that window remains a limitation to monitor on physical devices.
