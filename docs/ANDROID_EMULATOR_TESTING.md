@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The Android CI workflow builds ExambroDX, uploads the debug APK, and then its dependent `emulator-runtime` job downloads that exact APK and boots a headless Android Emulator to exercise the repeated-crash recovery path. The goal is to catch runtime failures that compilation, lint, and local JVM unit tests cannot detect, especially a crash after pressing **Continue**.
+The Android CI workflow builds the ABI-isolated APKs, uploads the x86_64 CI APK, and then its dependent `emulator-runtime` matrix downloads that exact APK and boots headless Android Emulators on API 29 and API 36 to exercise repeated-crash recovery. The goal is to catch runtime failures that compilation, lint, and local JVM unit tests cannot detect, especially a crash after pressing **Continue**.
 
 Workflow job: `.github/workflows/android-ci.yml` → `emulator-runtime`
 
@@ -16,11 +16,10 @@ This is intentional: `adb shell am crash <package>` may select an isolated WebVi
 
 ## What the emulator test does
 
-1. Installs the freshly built debug APK (`org.exambrodx`).
-2. Launches ExambroDX and triggers two controlled uncaught exceptions in the app's main process.
-3. Waits for the main process PID to exit after each trigger and saves Android's `dumpsys activity exit-info` output.
-4. Parses each `ApplicationExitInfo` block and verifies two distinct PIDs with Java/native crash reasons. It does not count Logcat marker occurrences, because one exception can produce multiple matching log lines.
-5. Launches the app again so the launcher router can inspect Android process-exit history.
+1. Installs the freshly built x86_64 CI APK (`org.exambrodx.ci`).
+2. Launches ExambroDX and triggers two controlled uncaught exceptions in the app's main process, verifying a distinct process PID for each launch.
+3. On API 30+, saves Android's `dumpsys activity exit-info` output and verifies two distinct PIDs with Java/native crash reasons. On API 29, verifies that one persisted uncaught-exception marker does not show the recovery prompt, then that the second marker does. API 29 fallback coverage is limited to uncaught Java/Kotlin exceptions; it cannot detect native crashes, ANRs, force-stops, or OS process kills.
+4. Launches the app again so the launcher router can inspect Android process-exit history or the API 29 fallback markers.
 6. Dumps the UI hierarchy and verifies the recovery dialog title plus **View logs** and **Continue** actions.
 7. Taps **View logs** and verifies that the diagnostic log viewer appears.
 8. Returns to the recovery dialog, clears the intentional-crash Logcat entries, and taps **Continue**.
@@ -30,7 +29,7 @@ This is intentional: `adb shell am crash <package>` may select an isolated WebVi
 ## CI environment
 
 - GitHub-hosted `ubuntu-latest` x64 runner
-- Android Emulator API 36, `google_apis` system image, x86_64
+- Android Emulator API 29 and API 36, `google_apis` system images, x86_64
 - `reactivecircus/android-emulator-runner@v2`
 - KVM enabled for hardware acceleration
 - JDK 17 and Gradle 8.13
@@ -38,7 +37,7 @@ This is intentional: `adb shell am crash <package>` may select an isolated WebVi
 
 ## Failure artifacts
 
-The `emulator-runtime` job uploads `exambrodx-emulator-diagnostics-<run_id>` for 14 days.
+Each `emulator-runtime` matrix job uploads `exambrodx-emulator-diagnostics-<run_id>-api-<api_level>` for 14 days.
 
 | Artifact | Purpose |
 | --- | --- |
@@ -58,13 +57,7 @@ Start diagnosis with `logcat-after-continue.txt` for the reported CONTINUE failu
 
 ## Local reproduction
 
-With an Android Emulator or a USB-connected test device available and ADB authorized:
-
-```bash
-gradle :app:assembleDebug --no-daemon
-adb install -r app/build/outputs/apk/debug/app-debug.apk
-bash scripts/ci/android-emulator-crash-recovery.sh
-```
+With an Android Emulator or a USB-connected test device available and ADB authorized, build the x86_64 CI flavor and install `app/build/outputs/apk/ci/debug/app-ci-debug.apk` before running the script. The script is designed for the CI emulator environment and deliberately crashes the test process twice.
 
 The script deliberately crashes the app process twice. Run it only against a disposable test installation, not a live exam session.
 
@@ -72,7 +65,7 @@ The script deliberately crashes the app process twice. Run it only against a dis
 
 - The crash-injection receiver is debug-build-only and is not included in release APKs.
 - This is an emulator integration/smoke test, not proof that every physical Android device behaves identically.
-- Emulator API 36 does not replace testing on the minimum supported API 31 or actual itel/Android hardware.
+- Emulator API 29 and API 36 cover the configured minimum and a modern platform, but do not replace testing on actual ARM64 hardware.
 - The test validates the recovery dialog, diagnostic viewer, and Continue handoff. It does not test every browser/WebView feature, hardware-specific behavior, OEM process management, or all ANR/native tombstone conditions.
 - Android's process-exit history and trace availability can differ by OS version and device implementation.
 - A successful CI run means this defined scenario passed on the selected emulator image; physical-device verification remains required before release.
