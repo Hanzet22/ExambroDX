@@ -1,6 +1,6 @@
 # GeckoView migration plan
 
-**Status:** Research-backed implementation plan; GeckoView is not yet integrated.  
+**Status:** Renderer-independent contract introduced; WebView adapter extraction is the next implementation step. GeckoView is not yet integrated.  
 **Target platform:** Android 10+ (API 29), shipping ABI `arm64-v8a`, CI ABI `x86_64`.  
 **Current renderer:** Android System WebView.
 
@@ -11,6 +11,16 @@ Move the browser renderer to Mozilla GeckoView while keeping the application she
 Mozilla describes GeckoView as a self-contained engine intended for browser-oriented Android applications. Its current upstream minimum SDK is API 26; ExambroDX's API 29 floor therefore has three API levels of headroom. Verify the exact pinned AAR's manifest and ABI contents before adding it to the app.
 
 Do not ship a Nightly dependency. Use a pinned Stable release, record the selected version and release date, and define a regular security-update cadence.
+
+## Migration sequence
+
+1. **Contract:** Add `org.exambrodx.browser.BrowserEngine` as the renderer-independent interface. This initial contract is now present on the working branch.
+2. **WebView adapter:** Move WebView setup, clients, navigation, history, file chooser, website-data clearing, and destruction into an adapter implementing the contract.
+3. **Activity decoupling:** Make `MainActivity` depend only on `BrowserEngine` and its client callbacks; keep URL policy and native UI state outside renderer-specific code.
+4. **GeckoView adapter:** Pin a Stable artifact, verify AAR minSdk/ABIs, then implement the contract with `GeckoRuntime`, `GeckoSession`, and `GeckoView`.
+5. **Parity and release:** Run the security, accessibility, lifecycle, API 29/API 36, ABI, and APK-size gates below before considering WebView removal.
+
+Do not treat step 1 as a completed migration. The current Activity still directly uses WebView; the contract is not wired into production execution yet.
 
 ## API model
 
@@ -72,8 +82,4 @@ The API names above are taken from Mozilla's current JavaDoc. Confirm signatures
 - [GeckoSession.PromptDelegate](https://mozilla.github.io/geckoview/javadoc/mozilla-central/org/mozilla/geckoview/GeckoSession.PromptDelegate.html)
 - [GeckoSession.PermissionDelegate](https://mozilla.github.io/geckoview/javadoc/mozilla-central/org/mozilla/geckoview/GeckoSession.PermissionDelegate.html)
 - [Mozilla Bug 1982312: raise GeckoView minSdkVersion to 26](https://bugzilla.mozilla.org/show_bug.cgi?id=1982312)
-- [Mozilla Maven repository](https://maven.mozilla.org/maven2/org/mozilla/geckoview/)
-
-## Current blocker before implementation
-
-The current Activity directly owns Android WebView objects and their client callbacks. Before replacing the renderer, extract a narrow browser-engine contract and move URL policy, native toolbar state, and user-facing error handling out of WebView-specific callbacks. Then implement the GeckoView adapter against that contract and run the full parity matrix above.
+- [Mozilla Maven repository](https://maven.mozilla.org/maven2/org/geckoview/)
