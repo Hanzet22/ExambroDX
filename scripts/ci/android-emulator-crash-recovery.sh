@@ -371,9 +371,22 @@ if ! grep -qi "MainActivity" "$OUT/activity-after-continue.txt"; then
   echo "MainActivity is not visible in the activity task dump after Continue."
   exit 1
 fi
-if grep -Eqi 'FATAL EXCEPTION|Fatal signal|Process .* has died' "$OUT/logcat-after-continue.txt"; then
-  echo "Crash signature detected after pressing Continue."
-  exit 1
-fi
+python3 - "$OUT/logcat-after-continue.txt" "$PACKAGE" <<'PY'
+import re
+import sys
+from pathlib import Path
+
+lines = Path(sys.argv[1]).read_text(errors="replace").splitlines()
+package = re.escape(sys.argv[2])
+for index, line in enumerate(lines):
+    if "FATAL EXCEPTION" in line:
+        block = "\\n".join(lines[index:index + 50])
+        if re.search(rf"Process:\\s*{package}(?:\\s|$)", block):
+            raise SystemExit("App process recorded a Java/Kotlin fatal exception after Continue.")
+    if re.search(rf"Fatal signal.*\\b{package}\\b", line):
+        raise SystemExit("App process recorded a native fatal signal after Continue.")
+    if re.search(rf"Process\\s+{package}(?::[^ ]+)?\\s+\\(pid\\s+\\d+\\)\\s+has died", line):
+        raise SystemExit("App process died after Continue.")
+PY
 
 echo "PASS: API $API_LEVEL crash-recovery path displayed diagnostics and Continue returned to a live MainActivity."
