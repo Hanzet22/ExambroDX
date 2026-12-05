@@ -134,7 +134,22 @@ internal class GeckoViewHost(
                 session: GeckoSession,
                 request: GeckoSession.NavigationDelegate.LoadRequest
             ): GeckoResult<AllowOrDeny> {
-                val allowed = ExamUrlPolicy.allowsMainFrameNavigation(
+                val allowed = ExamUrlPolicy.allowsNavigation(
+                    request.uri,
+                    allowedHosts()
+                )
+                if (!allowed) {
+                    listener.onNavigationBlocked(request.uri)
+                    return GeckoResult.deny()
+                }
+                return GeckoResult.allow()
+            }
+
+            override fun onSubframeLoadRequest(
+                session: GeckoSession,
+                request: GeckoSession.NavigationDelegate.LoadRequest
+            ): GeckoResult<AllowOrDeny> {
+                val allowed = ExamUrlPolicy.allowsNavigation(
                     request.uri,
                     allowedHosts()
                 )
