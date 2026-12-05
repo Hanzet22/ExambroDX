@@ -90,6 +90,7 @@ GitHub Actions runs the same unit-test, lint, and debug-APK tasks on pushes to `
 - [Product specification](docs/PRODUCT_SPECIFICATION.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [GeckoView migration plan](docs/GECKOVIEW_MIGRATION_PLAN.md)
+- [GeckoView preflight checkpoint](docs/GECKOVIEW_PREFLIGHT_CHECKPOINT.md)
 - [Accessibility and WebView security baseline](docs/ACCESSIBILITY_AND_SECURITY.md)
 - [Reference research](docs/REFERENCE_RESEARCH.md)
 - [Research update](docs/RESEARCH_UPDATE_2026-11-30.md)
