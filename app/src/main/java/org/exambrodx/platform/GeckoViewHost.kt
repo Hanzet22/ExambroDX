@@ -39,7 +39,7 @@ internal object GeckoRuntimeOwner {
 /**
  * GeckoView host with explicit navigation, file-selection, permission and download policy.
  *
- * The host is deliberately separate from MainActivity until the browser migration gate is met.
+ * MainActivity owns this host for the lifetime of its browser surface.
  * It never grants camera, microphone, geolocation, persistent storage or other site permissions
  * implicitly. Downloads are surfaced to the host as blocked events until a reviewed save flow
  * exists.
@@ -71,6 +71,8 @@ internal class GeckoViewHost(
     private var canGoForward = false
     private var pendingFileResult: GeckoResult<GeckoSession.PromptDelegate.PromptResponse>? = null
     private var pendingFilePrompt: GeckoSession.PromptDelegate.FilePrompt? = null
+    private var isClosed = false
+    private var isClearingData = false
 
     init {
         addView(
@@ -285,7 +287,7 @@ internal class GeckoViewHost(
     }
 
     fun load(url: String): Boolean {
-        if (!ExamUrlPolicy.allowsNavigation(url, allowedHosts())) {
+        if (isClosed || !ExamUrlPolicy.allowsNavigation(url, allowedHosts())) {
             listener.onNavigationBlocked(url)
             return false
         }
@@ -314,7 +316,7 @@ internal class GeckoViewHost(
     }
 
     fun setHostActive(active: Boolean) {
-        if (session.isOpen) session.setActive(active)
+        if (!isClosed && session.isOpen) session.setActive(active)
     }
 
     /**
@@ -322,6 +324,11 @@ internal class GeckoViewHost(
      * The same session is reopened after the asynchronous clear completes.
      */
     fun clearWebsiteData(onComplete: (Boolean) -> Unit) {
+        if (isClosed || isClearingData) {
+            onComplete(false)
+            return
+        }
+        isClearingData = true
         val flags = StorageController.ClearFlags.SITE_DATA or
             StorageController.ClearFlags.SITE_SETTINGS
         geckoView.releaseSession()
@@ -329,16 +336,26 @@ internal class GeckoViewHost(
         runtime.storageController.clearData(flags).accept(
             { _ ->
                 post {
+                    if (isClosed) {
+                        isClearingData = false
+                        return@post
+                    }
                     session.open(runtime)
                     geckoView.setSession(session)
+                    isClearingData = false
                     onComplete(true)
                 }
             },
             { error ->
                 DiagnosticLogStore.error(appContext, "GeckoView", "Unable to clear Gecko profile data.", error)
                 post {
+                    if (isClosed) {
+                        isClearingData = false
+                        return@post
+                    }
                     session.open(runtime)
                     geckoView.setSession(session)
+                    isClearingData = false
                     onComplete(false)
                 }
             }
@@ -346,6 +363,8 @@ internal class GeckoViewHost(
     }
 
     fun close() {
+        if (isClosed) return
+        isClosed = true
         pendingFileResult?.let { result ->
             pendingFilePrompt?.let { prompt ->
                 runCatching { result.complete(prompt.dismiss()) }
@@ -353,9 +372,11 @@ internal class GeckoViewHost(
         }
         pendingFileResult = null
         pendingFilePrompt = null
-        session.setActive(false)
-        geckoView.releaseSession()
-        session.close()
+        if (!isClearingData && session.isOpen) {
+            session.setActive(false)
+            geckoView.releaseSession()
+            session.close()
+        }
     }
 
     private companion object {
