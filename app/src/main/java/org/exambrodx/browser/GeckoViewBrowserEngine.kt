@@ -135,6 +135,35 @@ class GeckoViewBrowserEngine(context: Context) : BrowserEngine {
             }
         })
 
+        // Exam sessions do not grant camera, microphone, location, notifications,
+        // persistent storage, autoplay, or other site permissions implicitly.
+        next.setPermissionDelegate(object : GeckoSession.PermissionDelegate {
+            override fun onAndroidPermissionsRequest(
+                session: GeckoSession,
+                permissions: Array<String>?,
+                callback: GeckoSession.PermissionDelegate.Callback
+            ) {
+                callback.reject()
+            }
+
+            override fun onContentPermissionRequest(
+                session: GeckoSession,
+                permission: GeckoSession.PermissionDelegate.ContentPermission
+            ): GeckoResult<Int> = GeckoResult.fromValue(
+                GeckoSession.PermissionDelegate.ContentPermission.VALUE_DENY
+            )
+
+            override fun onMediaPermissionRequest(
+                session: GeckoSession,
+                uri: String,
+                video: Array<GeckoSession.PermissionDelegate.MediaSource>?,
+                audio: Array<GeckoSession.PermissionDelegate.MediaSource>?,
+                callback: GeckoSession.PermissionDelegate.MediaCallback
+            ) {
+                callback.reject()
+            }
+        })
+
         next.setProgressDelegate(object : GeckoSession.ProgressDelegate {
             override fun onPageStart(session: GeckoSession, url: String) {
                 currentUrl = url
