@@ -1,0 +1,65 @@
+name: GeckoView Artifact Preflight
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/geckoview-artifact-preflight.yml"
+      - "scripts/ci/inspect-geckoview-aar.py"
+      - "docs/GECKOVIEW_PREFLIGHT_CHECKPOINT.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: geckoview-artifact-preflight-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  inspect-stable-aar:
+    name: Inspect pinned Stable AAR (no app dependency)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GECKOVIEW_VERSION: "161.0.20261130185826"
+      GECKOVIEW_BASE: "https://maven.mozilla.org/maven2/org/mozilla/geckoview/geckoview"
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Download pinned GeckoView metadata and AAR
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/geckoview
+          curl --fail --location --retry 3 --retry-delay 2 \
+            "${GECKOVIEW_BASE}/${GECKOVIEW_VERSION}/geckoview-${GECKOVIEW_VERSION}.pom" \
+            --output artifacts/geckoview/geckoview.pom
+          curl --fail --location --retry 3 --retry-delay 2 \
+            "${GECKOVIEW_BASE}/${GECKOVIEW_VERSION}/geckoview-${GECKOVIEW_VERSION}.aar" \
+            --output artifacts/geckoview/geckoview.aar
+          grep -q "<artifactId>geckoview</artifactId>" artifacts/geckoview/geckoview.pom
+          grep -q "<version>${GECKOVIEW_VERSION}</version>" artifacts/geckoview/geckoview.pom
+          sha256sum artifacts/geckoview/geckoview.pom artifacts/geckoview/geckoview.aar
+
+      - name: Inspect manifest, permissions, native ABIs and AAR footprint
+        run: |
+          python scripts/ci/inspect-geckoview-aar.py \
+            artifacts/geckoview/geckoview.aar \
+            --report artifacts/geckoview/geckoview-aar-report.json \
+            --required-abis arm64-v8a,x86_64 \
+            --min-sdk-ceiling 29 \
+            --max-aar-mib 300
+
+      - name: Upload preflight evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: geckoview-stable-aar-preflight
+          path: artifacts/geckoview/
+          if-no-files-found: warn
+          retention-days: 30
