@@ -34,7 +34,11 @@
 
 The first isolated APK probe correctly stopped at AAR metadata validation. GeckoView 161 and its resolved `androidx.core:core-ktx/core:1.19.1` require `compileSdk` 37 and AGP 9.1.0 or newer. Android publishes the platform package as `platforms;android-37.0`, so the build uses AGP's minor-level DSL (`compileSdk { version = release(37) { minorApiLevel = 0 } }`) rather than the ambiguous integer-only form. ExambroDX was still on compileSdk 36 / AGP 8.13.2 / Gradle 8.13. The dependency itself did not fail to download; the project toolchain was below the library metadata requirement.
 
-A follow-up compatibility branch upgrades the build toolchain to AGP 9.1.1, Gradle 9.3.1, and compileSdk 37.0, while keeping `minSdk` 29 and `targetSdk` 36. It also migrates Kotlin compilation to AGP built-in Kotlin and the typed `compilerOptions` DSL. This is a draft compatibility change and must pass the existing unit/lint/API 29/API 36 checks before the size probe is trusted.
+A follow-up compatibility branch upgrades the build toolchain to AGP 9.1.1, Gradle 9.3.1, and compileSdk 37.0, while keeping `minSdk` 29 and `targetSdk` 36. It also migrates Kotlin compilation to AGP built-in Kotlin and the typed `compilerOptions` DSL. Android CI and the artifact preflight pass on this toolchain.
+
+The first post-upgrade APK probe then built the baseline ARM64/x86_64 APKs successfully, but the GeckoView-injected build failed during Kotlin compilation: GeckoView's POM selected Kotlin stdlib 2.4.21, while the AGP 9.1 built-in Kotlin compiler in this project reads metadata only through 2.3.0 (compiler 2.2.0). This is a compile-classpath metadata mismatch, not a GeckoView API error or runtime crash.
+
+A follow-up probe-only patch pins `org.jetbrains.kotlin:kotlin-stdlib` to 2.2.0 on the injected app compile classpaths only. The runtime classpaths are intentionally not rewritten, so the APK measurement still retains GeckoView's resolved runtime dependency graph. This change is isolated to the Gradle init script used by the size-probe workflow; it does not alter application build files or production dependencies. The probe must pass before reporting an APK delta.
 
 ## Safe Browsing parity research
 
