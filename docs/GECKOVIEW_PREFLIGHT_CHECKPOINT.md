@@ -18,9 +18,29 @@
 | File selection | `PromptDelegate.onFilePrompt` can return a prompt response from Android-selected content URIs | API mapping available |
 | Security errors | `WebRequestError` distinguishes security-category failures, including certificate and SSL errors | Must fail closed |
 | Safe Browsing API | GeckoView `ContentBlocking.Settings` exposes phishing/malware categories and configurable Safe Browsing providers, including Google defaults | API available; policy/runtime validation still required |
-| ABI/minSdk | Exact Stable AAR manifest and packaged native ABI set have not yet been inspected in CI | Open build gate |
+| ABI/minSdk | CI inspected the exact Stable AAR: minSdk 26; native ABIs arm64-v8a, x86_64, armeabi-v7a | Pass for API 29 and required ABI availability |
 
-## Verified artifact report (CI)\n\n- Exact artifact: `org.mozilla.geckoview:geckoview:161.0.20261130185826`.\n- AAR: **238.16 MiB** (249,726,578 bytes).\n- Manifest `minSdkVersion`: **26**, compatible with the app API 29 floor.\n- Native ABI directories: `arm64-v8a`, `x86_64`, and `armeabi-v7a`; 45 JNI libraries and 499.3 MiB total uncompressed native payload across all three ABIs.\n- Manifest permissions: `INTERNET`, `ACCESS_NETWORK_STATE`, `WAKE_LOCK`, and `MODIFY_AUDIO_SETTINGS`.\n- POM lists 14 direct dependencies (Kotlin stdlib, AndroidX, Google Play Services FIDO, SnakeYAML, and Media3). Their resolved versions need review for app compatibility.\n- Artifact-only preflight: **PASS**.\n\n## Build-toolchain blocker found by APK probe\n\nThe first isolated APK probe correctly stopped at AAR metadata validation. GeckoView 161 and its resolved `androidx.core:core-ktx/core:1.19.1` require `compileSdk` 37 and AGP 9.1.0 or newer. ExambroDX was still on compileSdk 36 / AGP 8.13.2 / Gradle 8.13. The dependency itself did not fail to download; the project toolchain was below the library metadata requirement.\n\nA follow-up compatibility branch upgrades the build toolchain to AGP 9.1.1, Gradle 9.3.1, and compileSdk 37, while keeping `minSdk` 29 and `targetSdk` 36. It also migrates Kotlin compilation to AGP built-in Kotlin and the typed `compilerOptions` DSL. This is a draft compatibility change and must pass the existing unit/lint/API 29/API 36 checks before the size probe is trusted.\n\n## Safe Browsing parity research\n\nThe pinned 161 API line includes `ContentBlocking.Settings` and `ContentBlocking.SafeBrowsingProvider`. The settings expose phishing and malware blocking categories, provider configuration, and the built-in Google legacy/current/V5 provider constants. This is a native Safe Browsing surface, not merely tracking protection. The migration can therefore map WebView unsafe-resource handling to GeckoView content-blocking events, but the selected provider/version, update behavior, offline behavior, and blocked-navigation UX still require runtime tests.\n\n## Why the dependency is not added yet
+## Verified artifact report (CI)
+
+- Exact artifact: `org.mozilla.geckoview:geckoview:161.0.20261130185826`.
+- AAR: **238.16 MiB** (249,726,578 bytes).
+- Manifest `minSdkVersion`: **26**, compatible with the app API 29 floor.
+- Native ABI directories: `arm64-v8a`, `x86_64`, and `armeabi-v7a`; 45 JNI libraries and 499.3 MiB total uncompressed native payload across all three ABIs.
+- Manifest permissions: `INTERNET`, `ACCESS_NETWORK_STATE`, `WAKE_LOCK`, and `MODIFY_AUDIO_SETTINGS`.
+- POM lists 14 direct dependencies (Kotlin stdlib, AndroidX, Google Play Services FIDO, SnakeYAML, and Media3). Their resolved versions need review for app compatibility.
+- Artifact-only preflight: **PASS**.
+
+## Build-toolchain blocker found by APK probe
+
+The first isolated APK probe correctly stopped at AAR metadata validation. GeckoView 161 and its resolved `androidx.core:core-ktx/core:1.19.1` require `compileSdk` 37 and AGP 9.1.0 or newer. ExambroDX was still on compileSdk 36 / AGP 8.13.2 / Gradle 8.13. The dependency itself did not fail to download; the project toolchain was below the library metadata requirement.
+
+A follow-up compatibility branch upgrades the build toolchain to AGP 9.1.1, Gradle 9.3.1, and compileSdk 37, while keeping `minSdk` 29 and `targetSdk` 36. It also migrates Kotlin compilation to AGP built-in Kotlin and the typed `compilerOptions` DSL. This is a draft compatibility change and must pass the existing unit/lint/API 29/API 36 checks before the size probe is trusted.
+
+## Safe Browsing parity research
+
+The pinned 161 API line includes `ContentBlocking.Settings` and `ContentBlocking.SafeBrowsingProvider`. The settings expose phishing and malware blocking categories, provider configuration, and the built-in Google legacy/current/V5 provider constants. This is a native Safe Browsing surface, not merely tracking protection. The migration can therefore map WebView unsafe-resource handling to GeckoView content-blocking events, but the selected provider/version, update behavior, offline behavior, and blocked-navigation UX still require runtime tests.
+
+## Why the dependency is not added yet
 
 The candidate AAR is reported at approximately 238.2 MB before APK packaging and ABI filtering. Adding it immediately would introduce a large binary and transitive dependency surface before the project has measured the actual ARM64 APK delta, checked the x86_64 CI package, and verified the AAR's manifest and native libraries. A dependency-only commit would therefore make the project heavier without proving the renderer can safely replace WebView.
 
@@ -39,6 +59,11 @@ The follow-up branch adds `.github/workflows/geckoview-artifact-preflight.yml` a
 5. Define a Safe Browsing/content-blocking policy equivalent or explicitly document the gap and block release until an acceptable control exists.
 6. Run API 29/API 36 emulator smoke tests on both ABI flavors and compare APK size against the WebView baseline.
 7. Switch the production renderer only after parity tests and the security gate pass.
+
+- [Android Gradle Plugin 9.1.0/9.1.1 release notes](https://developer.android.com/build/releases/agp-9-1-0-release-notes)
+- [Migrate to AGP built-in Kotlin](https://developer.android.com/build/migrate-to-built-in-kotlin)
+- [GeckoView ContentBlocking.Settings](https://mozilla.github.io/geckoview/javadoc/mozilla-central/org/mozilla/geckoview/ContentBlocking.Settings.html)
+- [GeckoView SafeBrowsingProvider](https://mozilla.github.io/geckoview/javadoc/mozilla-central/org/mozilla/geckoview/ContentBlocking.SafeBrowsingProvider.html)
 
 ## Stable candidate and references
 
