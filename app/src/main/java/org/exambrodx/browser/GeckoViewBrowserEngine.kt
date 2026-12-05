@@ -32,7 +32,8 @@ class GeckoViewBrowserEngine(context: Context) : BrowserEngine {
     private var session: GeckoSession? = null
     private var destroyed = false
     private var canBack = false
-    private var canForward = false\n    private var currentUrl: String = ""
+    private var canForward = false
+    private var currentUrl: String = ""
     private var pendingFilePrompt: GeckoSession.PromptDelegate.FilePrompt? = null
 
     override val view: View
@@ -136,7 +137,8 @@ class GeckoViewBrowserEngine(context: Context) : BrowserEngine {
 
         next.setProgressDelegate(object : GeckoSession.ProgressDelegate {
             override fun onPageStart(session: GeckoSession, url: String) {
-                currentUrl = url\n                client?.onPageStarted(url)
+                currentUrl = url
+                client?.onPageStarted(url)
             }
 
             override fun onProgressChange(session: GeckoSession, progress: Int) {
