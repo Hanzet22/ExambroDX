@@ -21,7 +21,7 @@ ExambroDX is an open-source Android application intended to provide a focused br
 | Item | Target |
 |---|---|
 | Platform | Android |
-| Minimum SDK | 31 (Android 12) |
+| Minimum SDK | 29 (Android 10) |
 | Native ABI | `arm64-v8a` |
 | Distribution target | Standalone APK |
 | UI | Kotlin + Java, native Android |
@@ -34,7 +34,7 @@ ExambroDX is an open-source Android application intended to provide a focused br
 ## Current implementation
 
 - Native Android Activity with URL entry and browser navigation controls.
-- Android System WebView configured with safer defaults.
+- Android System WebView configured with safer defaults (current renderer; GeckoView migration remains a separate integration step).
 - HTTPS-only top-level navigation policy with exact-host allowlisting.
 - Local allowlist management; no ExambroDX account or server is required.
 - Initial unit tests for URL parsing and allowlist decisions.
