@@ -19,11 +19,12 @@ This is intentional: `adb shell am crash <package>` may select an isolated WebVi
 1. Installs the freshly built x86_64 CI APK (`org.exambrodx.ci`).
 2. Launches ExambroDX and triggers two controlled uncaught exceptions in the app's main process, verifying a distinct process PID for each launch.
 3. On API 30+, saves Android's `dumpsys activity exit-info` output and verifies two distinct PIDs with Java/native crash reasons. On API 29, verifies that one persisted uncaught-exception marker does not show the recovery prompt, then that the second marker does. API 29 fallback coverage is limited to uncaught Java/Kotlin exceptions; it cannot detect native crashes, ANRs, force-stops, or OS process kills.
+4. Launches ExambroDX after the second crash so the launcher router can open the recovery UI.
 5. Dumps the UI hierarchy and verifies the recovery dialog title plus **View logs** and **Continue** actions.
-7. Taps **View logs** and verifies that the diagnostic log viewer appears.
-8. Returns to the recovery dialog, clears the intentional-crash Logcat entries, and taps **Continue**.
-9. Checks that the application process remains alive, `MainActivity` is present, its **Diagnostic logs** tab is visible, and the post-Continue Logcat contains no fatal crash signature.
-10. Captures Logcat, crash-buffer output, activity state, exit-info, UI hierarchy, and screenshots. The workflow uploads these as an artifact even when the test fails.
+6. Taps **View logs** and verifies that the diagnostic log viewer appears.
+7. Returns to the recovery dialog, clears the intentional-crash Logcat entries, and taps **Continue**.
+8. Checks that the application process remains alive, `MainActivity` is present, its **Diagnostic logs** tab is visible, and the post-Continue Logcat contains no fatal crash signature.
+9. Captures Logcat, crash-buffer output, activity state, exit-info, UI hierarchy, and screenshots. The workflow uploads these as an artifact even when the test fails.
 
 ## CI environment
 
