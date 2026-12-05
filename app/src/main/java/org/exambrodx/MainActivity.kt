@@ -323,6 +323,20 @@ class MainActivity : ComponentActivity() {
                     browserBackCallback.isEnabled = canGoBack
                 }
 
+                override fun onLoadError(uri: String?, category: Int, code: Int) {
+                    val securityFailure = category == org.mozilla.geckoview.WebRequestError.ERROR_CATEGORY_SECURITY
+                    statusText.text = if (securityFailure) {
+                        "Secure connection failed. Navigation was stopped."
+                    } else {
+                        "Page load failed. Check the Logs tab for details."
+                    }
+                    DiagnosticLogStore.warn(
+                        applicationContext,
+                        "GeckoView",
+                        "Navigation load failed (category=$category, code=$code)"
+                    )
+                }
+
                 override fun onNavigationBlocked(uri: String) {
                     statusText.text = "Blocked host or insecure top-level navigation."
                     DiagnosticLogStore.warn(

@@ -14,6 +14,7 @@ import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoView
+import org.mozilla.geckoview.WebRequestError
 import org.mozilla.geckoview.StorageController
 
 /**
@@ -53,6 +54,7 @@ internal class GeckoViewHost(
         fun onLocationChanged(uri: String?)
         fun onProgressChanged(progress: Int)
         fun onPageStopped(success: Boolean)
+        fun onLoadError(uri: String?, category: Int, code: Int)
         fun onNavigationCapabilities(canGoBack: Boolean, canGoForward: Boolean)
         fun onNavigationBlocked(uri: String)
         fun onExternalResponseBlocked()
@@ -150,6 +152,16 @@ internal class GeckoViewHost(
                 hasUserGesture: Boolean
             ) {
                 listener.onLocationChanged(url)
+            }
+
+            override fun onLoadError(
+                session: GeckoSession,
+                uri: String?,
+                error: WebRequestError
+            ): GeckoResult<String>? {
+                listener.onLoadError(uri, error.category, error.code)
+                // Returning null prevents loading a network-provided error page.
+                return null
             }
 
             override fun onCanGoBack(session: GeckoSession, canGoBack: Boolean) {
