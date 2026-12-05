@@ -1,7 +1,7 @@
 # GeckoView preflight checkpoint
 
 **Checkpoint date:** 2026-12-06  
-**Status:** Artifact preflight passed; GeckoView adapter is implemented in the x86_64 CI source set only. The corrected APK-size comparison is running. The shipping ARM64 device flavor remains WebView-only.  
+**Status:** Artifact preflight, corrected APK-size comparison, ARM64/x86_64 build, ABI isolation, and API 29/API 36 x86_64 crash-recovery smoke tests passed. GeckoView remains CI-only; the shipping ARM64 device flavor remains WebView-only.  
 **Current production renderer:** Android System WebView through `BrowserEngine`.
 
 ## Verified baseline
@@ -11,7 +11,7 @@
 | App Java compatibility | App compiles Java/Kotlin at target 17 | Ready |
 | Android baseline | ExambroDX minimum is API 29 | Ready for artifact verification |
 | Stable artifact | `org.mozilla.geckoview:geckoview:161.0.20261130185826` | Pinned in CI-only flavor |
-| Artifact footprint | AAR is 238.16 MiB (249,726,578 bytes); 45 JNI libraries, 499.3 MiB uncompressed across three ABIs | CI-only packaging; final APK delta report pending |
+| Artifact footprint | AAR is 238.16 MiB; ARM64 baseline APK 12.40 MiB; ARM64 with GeckoView 211.34 MiB | +198.94 MiB on ARM64; CI-only packaging |
 | Runtime model | One process-lifetime `GeckoRuntime`, explicit `GeckoSession` objects, and `GeckoView` display | Architecture confirmed |
 | Navigation | Top-level and subframe navigation delegates; back/forward capability callbacks | API mapping available |
 | Data clearing | `StorageController.clearData` requires sessions to be closed first | Lifecycle requirement |
@@ -36,17 +36,17 @@ GeckoView 161 and its resolved `androidx.core:core/core-ktx:1.19.1` require comp
 
 The first post-upgrade injected build then exposed Kotlin stdlib 2.4.21 metadata that the AGP built-in Kotlin compiler 2.2.0 could not read. The size-probe-only Gradle init script now aligns the injected app compile classpath to Kotlin stdlib 2.2.0; runtime classpaths remain unchanged. This does not add GeckoView to production dependencies.
 
-## Latest APK probe failure and correction
+## APK probe result and correction
 
-On the latest size-probe run, all four APK builds completed. The comparison step then rejected the baseline CI APK because the validator's allowed-value tuple was accidentally constructed as two empty ABI lists when `require_native` was false. The CI baseline legitimately contains its own `x86_64` native ABI, so the validator rejected a valid baseline.
+The first corrected size-probe run exposed a validator bug: the baseline CI APK legitimately contains its declared `x86_64` native ABI, but the baseline condition rejected that valid set. The validator was corrected to accept an empty baseline or the flavor's declared ABI, while requiring GeckoView-injected APKs to contain exactly the expected ABI and `libxul.so`.
 
-The validator is now corrected:
-- Baseline APKs may contain no JNI libraries or only the ABI declared by that flavor (`arm64-v8a` for device, `x86_64` for CI).
-- GeckoView-injected APKs must contain exactly the expected ABI.
-- Each injected APK must contain `libxul.so` under the expected ABI directory.
-- Size deltas are calculated only after those checks pass.
+The successful corrected report records:
+- ARM64 WebView baseline: **12.40 MiB**.
+- ARM64 with GeckoView injected: **211.34 MiB**.
+- ARM64 incremental GeckoView payload: **+198.94 MiB (+1604.74%)**.
+- The x86_64 CI flavor already includes GeckoView: **229.55 MiB** before and after probe injection. Its zero incremental delta is expected because GeckoView is already a declared CI dependency, not because GeckoView is small.
 
-The corrected size-probe workflow has been triggered again. No new size deltas are claimed until its report is uploaded.
+This confirms why GeckoView must remain excluded from the shipping ARM64 flavor.
 
 ## Safe Browsing parity research
 
@@ -56,15 +56,15 @@ The pinned 161 API line includes `ContentBlocking.Settings` and `ContentBlocking
 
 The renderer-independent `BrowserEngine` contract, WebView adapter, and MainActivity integration exist. The GeckoView adapter is implemented under `src/ci`; `src/device` selects WebView. The GeckoView dependency and adapter are excluded from the shipping ARM64 device APK.
 
-The next checkpoint is to complete the corrected size comparison and the API 29/API 36 x86_64 crash-recovery smoke tests. The adapter must keep production selection on WebView until navigation, TLS, Safe Browsing, file picker, permissions, storage clearing, lifecycle, and crash handling have parity evidence.
+The next checkpoint is feature-parity validation for navigation, TLS, Safe Browsing, file picker, default-deny permissions, storage clearing, lifecycle, accessibility, and crash handling. The adapter must keep production selection on WebView until those checks and a deliberate APK-size acceptance decision have evidence.
 
 ## Required implementation and release gates
 
-1. Confirm the corrected isolated ARM64/x86_64 APK-size probe and record actual size deltas.
-2. Complete API 29/API 36 x86_64 crash-recovery smoke tests using the GeckoView CI flavor.
-3. Validate navigation, TLS/security errors, Safe Browsing, file prompts, default-deny permissions, and storage/session lifecycle.
-4. Keep the ARM64 device flavor WebView-only and verify the APK contains no GeckoView classes or native payload.
-5. Switch the production renderer only after size, security, compatibility, and parity gates pass.
+1. **Passed:** corrected isolated ARM64/x86_64 APK-size probe and measured deltas.
+2. **Passed:** API 29/API 36 x86_64 crash-recovery smoke tests using the GeckoView CI flavor.
+3. **Pending:** validate navigation, TLS/security errors, Safe Browsing, file prompts, default-deny permissions, and storage/session lifecycle against production parity requirements.
+4. **Passed:** ARM64 device flavor is WebView-only and ABI verification excludes GeckoView from the shipping APK.
+5. Switch the production renderer only after the remaining size, security, compatibility, accessibility, and parity gates pass.
 
 - [Android Gradle Plugin 9.1 release notes](https://developer.android.com/build/releases/agp-9-1-0-release-notes)
 - [AGP compileSdk API](https://developer.android.com/reference/tools/gradle-api/9.1/com/android/build/api/dsl/CompileSdkSpec)
