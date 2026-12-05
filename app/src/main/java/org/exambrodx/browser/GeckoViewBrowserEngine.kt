@@ -260,14 +260,14 @@ class GeckoViewBrowserEngine(context: Context) : BrowserEngine {
                                 .onFailure { onComplete(Result.failure(it)) }
                         }
                     }
-                    null
+                    Unit
                 }
-                .exceptionally { error ->
+                .exceptionally { error: Throwable ->
                     mainHandler.post {
                         if (!destroyed && session == null) runCatching { openSession() }
                         onComplete(Result.failure(error))
                     }
-                    null
+                    Unit
                 }
         } catch (error: Exception) {
             if (!destroyed && session == null) runCatching { openSession() }
