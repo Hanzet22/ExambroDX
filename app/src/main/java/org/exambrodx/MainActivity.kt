@@ -338,11 +338,11 @@ class MainActivity : ComponentActivity() {
                 }
 
                 override fun onNavigationBlocked(uri: String) {
-                    statusText.text = "Blocked host or insecure top-level navigation."
+                    statusText.text = "Blocked host or insecure frame navigation."
                     DiagnosticLogStore.warn(
                         applicationContext,
                         "GeckoView",
-                        "Blocked top-level navigation by URL policy"
+                        "Blocked frame navigation by URL policy"
                     )
                     Toast.makeText(
                         this@MainActivity,
