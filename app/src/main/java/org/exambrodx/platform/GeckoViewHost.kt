@@ -47,7 +47,8 @@ internal object GeckoRuntimeOwner {
 internal class GeckoViewHost(
     context: Context,
     private val allowedHosts: () -> Set<String>,
-    private val listener: Listener
+    private val listener: Listener,
+    restoredState: GeckoSession.SessionState? = null
 ) : FrameLayout(context) {
 
     interface Listener {
@@ -73,6 +74,8 @@ internal class GeckoViewHost(
     private var pendingFilePrompt: GeckoSession.PromptDelegate.FilePrompt? = null
     private var isClosed = false
     private var isClearingData = false
+    private var latestSessionState: GeckoSession.SessionState? =
+        restoredState?.let { GeckoSession.SessionState(it) }
 
     init {
         addView(
@@ -200,10 +203,19 @@ internal class GeckoViewHost(
             override fun onPageStop(session: GeckoSession, success: Boolean) {
                 listener.onPageStopped(success)
             }
+
+            override fun onSessionStateChange(
+                session: GeckoSession,
+                sessionState: GeckoSession.SessionState
+            ) {
+                // Keep this only in memory. SessionState may contain form data.
+                latestSessionState = GeckoSession.SessionState(sessionState)
+            }
         }
 
         session.open(runtime)
         geckoView.setSession(session)
+        restoredState?.let(session::restoreState)
     }
 
     private fun launchFilePicker(
@@ -299,6 +311,10 @@ internal class GeckoViewHost(
 
     fun canGoForward(): Boolean = canGoForward
 
+    /** Returns an in-memory copy for configuration-change retention only. */
+    fun retainedSessionState(): GeckoSession.SessionState? =
+        latestSessionState?.let { GeckoSession.SessionState(it) }
+
     fun goBack() {
         if (canGoBack) session.goBack()
     }
@@ -329,6 +345,7 @@ internal class GeckoViewHost(
             return
         }
         isClearingData = true
+        latestSessionState = null
         val flags = StorageController.ClearFlags.SITE_DATA or
             StorageController.ClearFlags.SITE_SETTINGS
         geckoView.releaseSession()
