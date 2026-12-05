@@ -290,7 +290,7 @@ internal class GeckoViewHost(
     fun clearWebsiteData(onComplete: (Boolean) -> Unit) {
         val flags = StorageController.ClearFlags.SITE_DATA or
             StorageController.ClearFlags.SITE_SETTINGS
-        geckoView.setSession(null)
+        geckoView.releaseSession()
         session.close()
         runtime.storageController.clearData(flags).accept(
             { _ ->
@@ -320,7 +320,7 @@ internal class GeckoViewHost(
         pendingFileResult = null
         pendingFilePrompt = null
         session.setActive(false)
-        geckoView.setSession(null)
+        geckoView.releaseSession()
         session.close()
     }
 
