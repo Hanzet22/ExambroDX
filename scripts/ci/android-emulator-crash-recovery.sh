@@ -39,6 +39,36 @@ wait_for_app_process() {
     if adb shell pidof "$PACKAGE" 2>/dev/null | tr -d '\r' | grep -q '[0-9]'; then
       return 0
     fi
+    # The Android 16 launcher can transiently show its own ANR dialog while
+    # ExambroDX remains RESUMED. Dismiss only that system dialog with "Wait",
+    # then continue looking for the requested app control.
+    if [[ -s "$output" ]] && python3 - "$output" <<'PY' > "$coordinates"
+import html
+import re
+import sys
+from pathlib import Path
+
+xml = Path(sys.argv[1]).read_text(errors="replace")
+if not re.search(r"isn't responding", html.unescape(xml), re.IGNORECASE):
+    raise SystemExit(1)
+for node in re.findall(r'<node[^>]*>', xml):
+    text_match = re.search(r'\btext="([^"]*)"', node)
+    if not text_match or html.unescape(text_match.group(1)).strip().casefold() != "wait":
+        continue
+    bounds = re.search(r'\bbounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+    if bounds:
+        x1, y1, x2, y2 = map(int, bounds.groups())
+        print((x1 + x2) // 2, (y1 + y2) // 2)
+        raise SystemExit(0)
+raise SystemExit(1)
+PY
+    then
+      read -r tap_x tap_y < "$coordinates"
+      adb shell input tap "$tap_x" "$tap_y"
+      echo "Dismissed transient system ANR dialog with Wait; ExambroDX remained the foreground activity."
+      sleep 2
+      continue
+    fi
     sleep 1
   done
   echo "Timed out waiting for $PACKAGE process."
