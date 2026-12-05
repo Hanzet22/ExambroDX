@@ -121,6 +121,8 @@ internal object DiagnosticLogStore {
 
     @RequiresApi(Build.VERSION_CODES.R)
     private fun persistSystemTrace(context: Context, exit: ApplicationExitInfo): String? {
+        // Keep this guard local to the API call so lint can prove API 29 never reaches it.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
         val input = runCatching { exit.traceInputStream }.getOrNull() ?: return null
         val extension = if (exit.reason == ApplicationExitInfo.REASON_CRASH_NATIVE) "pb" else "trace"
         val directory = File(context.filesDir, TRACE_DIRECTORY)
