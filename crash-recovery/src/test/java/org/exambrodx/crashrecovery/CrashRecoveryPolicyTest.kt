@@ -157,9 +157,9 @@ class CrashRecoveryPolicyTest {
     @Test fun api29FallbackDeduplicatesTimestamps() {
         assertNull(
             CrashRecoveryPolicy.newestFallbackCrash(
-                timestamps = listOf(800L, 800L, 900L),
+                timestamps = listOf(800L, 800L),
                 baselineTimestamp = 700L,
-                lastNotifiedTimestamp = 850L,
+                lastNotifiedTimestamp = 700L,
                 nowTimestamp = 1_000L,
                 maxAgeMs = 500L
             )
