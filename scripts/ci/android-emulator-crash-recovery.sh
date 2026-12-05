@@ -49,6 +49,39 @@ get_app_pids() {
   adb shell pidof "$PACKAGE" 2>/dev/null | tr -d '\r' || true
 }
 
+dismiss_api29_crash_dialog() {
+  local xml="$OUT/window-system-crash-dialog.xml"
+  local coordinates="$OUT/system-crash-dialog-tap.txt"
+
+  adb shell uiautomator dump /sdcard/window-system-crash-dialog.xml >/dev/null 2>&1 || return 1
+  adb pull /sdcard/window-system-crash-dialog.xml "$xml" >/dev/null 2>&1 || return 1
+  if python3 - "$xml" <<'PY' > "$coordinates"
+import re
+import sys
+from pathlib import Path
+
+xml = Path(sys.argv[1]).read_text(errors="replace")
+for node in re.findall(r'<node[^>]*>', xml):
+    if not re.search(r'text="Close app"', node, re.I):
+        continue
+    bounds = re.search(r'bounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"', node)
+    if bounds:
+        x1, y1, x2, y2 = map(int, bounds.groups())
+        print((x1 + x2) // 2, (y1 + y2) // 2)
+        raise SystemExit(0)
+raise SystemExit(1)
+PY
+  then
+    local tap_x tap_y
+    read -r tap_x tap_y < "$coordinates"
+    echo "API 29 displayed Android's crash dialog; selecting Close app to finish the crashed process."
+    adb shell input tap "$tap_x" "$tap_y"
+    sleep 2
+    return 0
+  fi
+  return 1
+}
+
 wait_for_pid_exit() {
   local crashed_pid="$1"
   local current_pids
@@ -59,6 +92,9 @@ wait_for_pid_exit() {
       echo "Confirmed crashed process PID $crashed_pid has exited; current PID(s): ${current_pids:-none}"
       sleep 2
       return 0
+    fi
+    if [[ "${API_LEVEL:-0}" -lt 30 && "$attempt" -ge 3 ]]; then
+      dismiss_api29_crash_dialog || true
     fi
     sleep 1
   done
