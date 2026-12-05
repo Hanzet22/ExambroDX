@@ -32,9 +32,9 @@
 
 ## Build-toolchain blocker found by APK probe
 
-The first isolated APK probe correctly stopped at AAR metadata validation. GeckoView 161 and its resolved `androidx.core:core-ktx/core:1.19.1` require `compileSdk` 37 and AGP 9.1.0 or newer. ExambroDX was still on compileSdk 36 / AGP 8.13.2 / Gradle 8.13. The dependency itself did not fail to download; the project toolchain was below the library metadata requirement.
+The first isolated APK probe correctly stopped at AAR metadata validation. GeckoView 161 and its resolved `androidx.core:core-ktx/core:1.19.1` require `compileSdk` 37 and AGP 9.1.0 or newer. Android publishes the platform package as `platforms;android-37.0`, so the build uses AGP's minor-level DSL (`compileSdk { version = release(37) { minorApiLevel = 0 } }`) rather than the ambiguous integer-only form. ExambroDX was still on compileSdk 36 / AGP 8.13.2 / Gradle 8.13. The dependency itself did not fail to download; the project toolchain was below the library metadata requirement.
 
-A follow-up compatibility branch upgrades the build toolchain to AGP 9.1.1, Gradle 9.3.1, and compileSdk 37, while keeping `minSdk` 29 and `targetSdk` 36. It also migrates Kotlin compilation to AGP built-in Kotlin and the typed `compilerOptions` DSL. This is a draft compatibility change and must pass the existing unit/lint/API 29/API 36 checks before the size probe is trusted.
+A follow-up compatibility branch upgrades the build toolchain to AGP 9.1.1, Gradle 9.3.1, and compileSdk 37.0, while keeping `minSdk` 29 and `targetSdk` 36. It also migrates Kotlin compilation to AGP built-in Kotlin and the typed `compilerOptions` DSL. This is a draft compatibility change and must pass the existing unit/lint/API 29/API 36 checks before the size probe is trusted.
 
 ## Safe Browsing parity research
 
