@@ -23,7 +23,7 @@ This change adds the first GeckoView implementation of the renderer-independent 
 - File prompt requests routed to the existing document picker callback, restricted to content URIs.
 - Android, content, and media site permissions explicitly denied by default; no camera, microphone, location, notifications, or persistent-storage grant is made without a future product policy and user-facing flow.
 - Website-data clearing closes the active session before clearing GeckoView runtime storage, then reopens a clean session.
-- Kotlin stdlib forced to 2.2.0 in the app dependency graph to align with the AGP 9.1 built-in Kotlin compiler.
+- Kotlin stdlib 2.2.0 is forced only on compile classpaths to align with the AGP 9.1 built-in Kotlin compiler; the GeckoView-declared runtime dependency graph remains intact.
 
 ## Renderer selection boundary
 

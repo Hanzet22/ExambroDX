@@ -19,8 +19,8 @@ import org.mozilla.geckoview.WebRequestError
 /**
  * GeckoView implementation of BrowserEngine.
  *
- * This adapter is intentionally available behind BrowserEngineFactory's opt-in switch.
- * The app continues to select WebView until GeckoView parity and device validation are complete.
+ * This adapter is compiled only in the x86_64 CI source set. The shipping ARM64
+ * device source set contains only the WebView factory and does not package GeckoView.
  */
 class GeckoViewBrowserEngine(context: Context) : BrowserEngine {
     private val appContext = context.applicationContext
