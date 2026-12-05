@@ -266,6 +266,10 @@ internal class GeckoViewHost(
         return true
     }
 
+    fun canGoBack(): Boolean = canGoBack
+
+    fun canGoForward(): Boolean = canGoForward
+
     fun goBack() {
         if (canGoBack) session.goBack()
     }
