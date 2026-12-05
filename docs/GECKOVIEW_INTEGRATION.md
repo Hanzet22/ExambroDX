@@ -56,10 +56,11 @@ Implemented in the current branch:
 4. User-confirmed clearing of Gecko profile site data and site settings.
 5. HTTPS exact-host validation for app-initiated, top-level, and iframe navigations, including redirects.
 6. Native Back/Forward/Reload/Stop controls, page progress, location updates, and navigation capability updates.
-7. Session activation/deactivation with Activity foreground/background lifecycle; the owned session is closed when the Activity is destroyed.
+7. Session activation/deactivation with Activity foreground/background and Browser/Logs tab visibility.
+8. Gecko session state is retained in memory across Activity configuration changes and restored into the replacement session. It is not written to a Bundle, preferences, files, or other persistent storage because GeckoSession state can contain form data.
 
 Outstanding before release:
-1. Preserve or deliberately restore session state across configuration changes and process recreation. The current Activity destruction path closes the session and does not restore the current page.
+1. Process-death restoration is intentionally not persisted yet. A fresh process starts a clean browser session; adding durable restoration requires a separate privacy review because GeckoSession state can include form data.
 2. Surface GeckoView load and TLS/certificate failures as distinct, user-readable native states and verify fail-closed behavior.
 3. Validate document-picker grants, accepted MIME types, multi-select behavior, and upload flows on physical API 29–36 devices.
 4. Exercise website-data clearing under success, failure, Activity recreation, and asynchronous completion; confirm calls obey the GeckoView `StorageController` threading contract.
