@@ -125,8 +125,8 @@ from pathlib import Path
 xml = Path(sys.argv[1]).read_text(errors="replace")
 label = sys.argv[2]
 for node in re.findall(r'<node[^>]*>', xml):
-    text_match = re.search(r'\\btext="([^"]*)"', node)
-    desc_match = re.search(r'\\bcontent-desc="([^"]*)"', node)
+    text_match = re.search(r'\btext="([^"]*)"', node)
+    desc_match = re.search(r'\bcontent-desc="([^"]*)"', node)
     values = [
         html.unescape(match.group(1)).strip()
         for match in (text_match, desc_match)
@@ -134,7 +134,7 @@ for node in re.findall(r'<node[^>]*>', xml):
     ]
     if not any(value.casefold() == label.casefold() for value in values):
         continue
-    bounds = re.search(r'\\bbounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"', node)
+    bounds = re.search(r'\bbounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"', node)
     if bounds:
         x1, y1, x2, y2 = map(int, bounds.groups())
         print((x1 + x2) // 2, (y1 + y2) // 2)
