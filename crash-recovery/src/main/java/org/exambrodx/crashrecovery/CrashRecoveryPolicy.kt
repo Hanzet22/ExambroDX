@@ -1,6 +1,8 @@
 package org.exambrodx.crashrecovery
 
+import android.annotation.TargetApi
 import android.app.ApplicationExitInfo
+import android.os.Build
 
 internal object CrashRecoveryPolicy {
     internal data class ExitRecord(
@@ -16,6 +18,7 @@ internal object CrashRecoveryPolicy {
      * for the same PID within seconds. Reconcile near-adjacent records for one
      * PID before evaluating exit order, retaining a crash reason when present.
      */
+    @TargetApi(Build.VERSION_CODES.R)
     fun newestConsecutiveCrash(
         records: List<ExitRecord>,
         processName: String,
@@ -83,6 +86,7 @@ internal object CrashRecoveryPolicy {
         return eligible.last()
     }
 
+    @TargetApi(Build.VERSION_CODES.R)
     private fun isCrash(reason: Int): Boolean =
         reason == ApplicationExitInfo.REASON_CRASH ||
             reason == ApplicationExitInfo.REASON_CRASH_NATIVE
