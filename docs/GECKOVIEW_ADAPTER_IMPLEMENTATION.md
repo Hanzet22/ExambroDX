@@ -8,7 +8,8 @@ This change adds the first GeckoView implementation of the renderer-independent 
 - Shipping ABI: `arm64-v8a` only, through the existing `device` flavor.
 - CI ABI: `x86_64` only, through the existing `ci` flavor.
 - No 32-bit ABI is a target or build flavor.
-- WebView remains the selected production renderer in `BrowserEngineFactory`.
+- `device` ARM64 builds keep WebView selected.
+- `ci` x86_64 builds select GeckoView so emulator CI exercises the adapter instead of only compiling it.
 
 ## Implemented in this checkpoint
 
@@ -24,9 +25,13 @@ This change adds the first GeckoView implementation of the renderer-independent 
 - Website-data clearing closes the active session before clearing GeckoView runtime storage, then reopens a clean session.
 - Kotlin stdlib forced to 2.2.0 in the app dependency graph to align with the AGP 9.1 built-in Kotlin compiler.
 
-## Intentionally not enabled yet
+## Renderer selection boundary
 
-`BrowserEngineFactory.ENABLE_GECKOVIEW_RENDERER` remains `false`. This keeps WebView as the production renderer while the adapter receives the first compile and integration pass. The flag should only be enabled after manual API 29/API 36 checks of navigation policy, TLS handling, Safe Browsing, file uploads, storage clearing, accessibility, and crash recovery.
+The renderer selection is flavor-specific through `BuildConfig.ENABLE_GECKOVIEW_RENDERER`:
+- `device` = `false`: shipping ARM64 remains on Android System WebView.
+- `ci` = `true`: x86_64 emulator CI runs the GeckoView adapter through the real Activity UI and crash-recovery flow.
+
+The CI flavor is not a shipping target. Production selection must remain on WebView until physical ARM64 API 29/API 36 parity checks cover navigation policy, TLS handling, Safe Browsing, file uploads, storage clearing, accessibility, and crash recovery.
 
 ## ABI policy
 
