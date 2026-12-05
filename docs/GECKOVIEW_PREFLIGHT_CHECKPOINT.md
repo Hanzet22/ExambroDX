@@ -48,6 +48,10 @@ The successful corrected report records:
 
 This confirms why GeckoView must remain excluded from the shipping ARM64 flavor.
 
+## Emulator recovery harness
+
+The emulator harness now retries recovery-dialog, diagnostic-viewer, and post-Continue hierarchy capture instead of assuming the Activity is fully drawn after a fixed sleep. It clears the remote and local XML before each attempt so a stale hierarchy cannot satisfy a later UI assertion.
+
 ## Safe Browsing parity research
 
 The pinned 161 API line includes `ContentBlocking.Settings` and `ContentBlocking.SafeBrowsingProvider`. These expose phishing and malware blocking categories and provider configuration, including Google provider constants. This is a native Safe Browsing surface, not merely tracking protection. Runtime behavior, selected provider/version, update behavior, offline behavior, and blocked-navigation UX still need validation.
