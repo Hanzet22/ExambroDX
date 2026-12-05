@@ -113,7 +113,10 @@ tap_ui_text() {
 
   # Android 16 may briefly return a null UiTestAutomationBridge root while
   # MainActivity is still drawing. Retry hierarchy capture for this transient.
+  rm -f "$output"
   for attempt in $(seq 1 15); do
+    # Never parse a stale hierarchy from a previous UI state if dump fails.
+    adb shell rm -f "$remote_xml" >/dev/null 2>&1 || true
     adb shell uiautomator dump "$remote_xml" >/dev/null 2>&1 || true
     adb pull "$remote_xml" "$output" >/dev/null 2>&1 || true
     if [[ -s "$output" ]] && python3 - "$output" "$label" <<'PY' > "$coordinates"
