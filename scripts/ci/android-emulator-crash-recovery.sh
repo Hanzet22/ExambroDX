@@ -64,7 +64,7 @@ xml = Path(sys.argv[1]).read_text(errors="replace")
 for node in re.findall(r'<node[^>]*>', xml):
     if not re.search(r'text="Close app"', node, re.I):
         continue
-    bounds = re.search(r'bounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"', node)
+    bounds = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
     if bounds:
         x1, y1, x2, y2 = map(int, bounds.groups())
         print((x1 + x2) // 2, (y1 + y2) // 2)
