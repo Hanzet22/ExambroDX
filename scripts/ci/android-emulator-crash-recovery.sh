@@ -380,12 +380,12 @@ lines = Path(sys.argv[1]).read_text(errors="replace").splitlines()
 package = re.escape(sys.argv[2])
 for index, line in enumerate(lines):
     if "FATAL EXCEPTION" in line:
-        block = "\\n".join(lines[index:index + 50])
+        block = "\n".join(lines[index:index + 50])
         if re.search(rf"Process:\\s*{package}(?:\\s|$)", block):
             raise SystemExit("App process recorded a Java/Kotlin fatal exception after Continue.")
-    if re.search(rf"Fatal signal.*\\b{package}\\b", line):
+    if re.search(rf"Fatal signal.*\b{package}\b", line):
         raise SystemExit("App process recorded a native fatal signal after Continue.")
-    if re.search(rf"Process\\s+{package}(?::[^ ]+)?\\s+\\(pid\\s+\\d+\\)\\s+has died", line):
+    if re.search(rf"Process\s+{package}(?::[^ ]+)?\s+\(pid\s+\d+\)\s+has died", line):
         raise SystemExit("App process died after Continue.")
 PY
 
