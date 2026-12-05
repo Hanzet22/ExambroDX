@@ -17,23 +17,19 @@ Toolchain:
 - Gradle 8.13 provisioned by `gradle/actions/setup-gradle`
 - Android Gradle Plugin 8.13.2
 - Kotlin Android plugin 2.2.21
-- Compile / target SDK 36; minimum SDK 31
+- Compile / target SDK 36; minimum SDK 29
 
 The project currently does not commit a Gradle Wrapper. The workflow therefore provisions Gradle 8.13 and invokes `gradle` directly. When a verified Gradle Wrapper is added, update the workflow to validate and use that wrapper.
 
 ## Validation tasks
 
-The workflow runs:
+The workflow runs app unit tests, crash-recovery unit tests, device-flavor lint, and builds both ABI-isolated debug variants. It verifies that the ARM64 device APK and x86_64 CI APK do not contain unexpected native ABIs.
 
-```sh
-gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --no-daemon --stacktrace
-```
-
-On every run, test and lint reports are uploaded when present. A successful build also uploads the unsigned debug APK as the `exambrodx-debug-apk` artifact.
+The x86_64 emulator runtime test runs on Android API 29 and API 36. API 29 validates the persisted uncaught-exception fallback; API 36 validates Android's historical process-exit API. Reports, APKs, and per-API emulator diagnostics are uploaded as separate artifacts.
 
 ## Current boundaries
 
-- This workflow builds the Android debug variant only.
+- This workflow builds separate ARM64 device and x86_64 CI debug variants.
 - It does not sign a release APK, publish to an app store, or deploy to a server.
 - It does not claim physical-device validation or complete exam-site compatibility.
 - Native Rust, C++, and Go compilation will be added to CI when those modules have real build targets and integration points.
