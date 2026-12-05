@@ -250,7 +250,7 @@ class GeckoViewBrowserEngine(context: Context) : BrowserEngine {
             canForward = false
 
             runtime.storageController.clearData(StorageController.ClearFlags.ALL)
-                .then { _: Void? ->
+                .then<Void> { _: Void? ->
                     mainHandler.post {
                         if (destroyed) {
                             onComplete(Result.failure(IllegalStateException("Browser engine was destroyed.")))
