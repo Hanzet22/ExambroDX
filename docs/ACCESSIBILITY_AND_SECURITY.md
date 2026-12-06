@@ -1,7 +1,7 @@
 # ExambroDX — Accessibility and WebView Security Baseline
 
 **Status:** Engineering baseline  
-**Applies to:** Android 10+ (API 29), `arm64-v8a`, native Kotlin/Java UI with the current Android System WebView renderer  
+**Applies to:** Android 12+ (API 31), `arm64-v8a`, native Kotlin/Java UI with Android System WebView  
 **Scope:** ExambroDX application shell and its handling of external examination websites
 
 This document converts current Android, W3C, and scholarly guidance into implementation and test requirements. It does not certify third-party exam websites as accessible.
@@ -44,7 +44,7 @@ ExambroDX must not claim that an accessible native shell makes every loaded exam
 - Keep navigation and settings predictable; do not add unnecessary animations, countdown effects, or decorative motion.
 - Respect system animation/reduced-motion preferences where applicable.
 
-## 3. Web-renderer accessibility requirements
+## 3. WebView accessibility requirements
 
 - Do not disable user zoom or text scaling as a blanket compatibility shortcut.
 - Test text resizing, reflow, orientation changes, and narrow screen layouts on actual supported WebView providers.
@@ -73,7 +73,7 @@ WCAG 2.2 is the normative web-content reference. W3C's WCAG2Mobile document is i
 
 Automated scanners are useful, but they do not replace manual assistive-technology testing.
 
-## 5. Embedded-renderer security baseline
+## 5. WebView security baseline
 
 ### Navigation and transport
 - Accept only explicitly supported schemes; the default in-WebView scheme is HTTPS.

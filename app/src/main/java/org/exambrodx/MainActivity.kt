@@ -3,52 +3,167 @@ package org.exambrodx
 import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.database.Cursor
+import android.provider.OpenableColumns
 import android.net.Uri
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.text.InputType
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
-import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import java.io.ByteArrayOutputStream
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+import org.exambrodx.security.EdxPackageCodec
+import org.exambrodx.security.EdxExamDocument
+import org.exambrodx.security.EdxOption
+import org.exambrodx.security.EdxQuestion
+import org.exambrodx.security.EdxQuestionType
 import androidx.activity.ComponentActivity
-import androidx.core.content.res.ResourcesCompat
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.activity.OnBackPressedCallback
-import org.exambrodx.platform.AppPinning
-import org.exambrodx.platform.ObscuredTouchPolicy
-import org.exambrodx.browser.BrowserEngine
-import org.exambrodx.browser.FileChooserRequest
-import org.exambrodx.browser.NavigationDecision
-import org.exambrodx.browser.BrowserEngineFactory
 import org.exambrodx.security.ExamOrigin
 import org.exambrodx.security.ExamUrlPolicy
-
-private const val EXTRA_OPEN_DIAGNOSTIC_LOGS = "org.exambrodx.OPEN_DIAGNOSTIC_LOGS"
+import org.exambrodx.security.NativeExamUrlPolicy
+import org.exambrodx.browser.BrowserEngine
+import org.exambrodx.browser.BrowserEngineFactory
+import org.exambrodx.browser.FileChooserRequest
+import org.exambrodx.browser.NavigationDecision
+import org.exambrodx.browser.NavigationRequest
+import org.exambrodx.platform.AppPinning
+import org.exambrodx.platform.ObscuredTouchPolicy
 
 class MainActivity : ComponentActivity() {
-    private lateinit var addressBar: EditText
-    private lateinit var statusText: TextView
-    private lateinit var progressBar: ProgressBar
     private lateinit var browserEngine: BrowserEngine
-    private lateinit var logsPanel: LinearLayout
-    private lateinit var logOutput: TextView
+    private fun ui(key: String): String = AppLanguage.fromTag(appLanguageValue).text(key)
+    private var addressValue by androidx.compose.runtime.mutableStateOf("")
+    private var statusValue by androidx.compose.runtime.mutableStateOf("Ready. Enter an HTTPS examination URL.")
+    private var progressValue by androidx.compose.runtime.mutableStateOf(0)
+    private var canGoBackValue by androidx.compose.runtime.mutableStateOf(false)
+    private var canGoForwardValue by androidx.compose.runtime.mutableStateOf(false)
+    private var isLoadingValue by androidx.compose.runtime.mutableStateOf(false)
+    private var selectedTabValue by androidx.compose.runtime.mutableStateOf(ExamTab.Home)
+    private var appearanceProfileValue by androidx.compose.runtime.mutableStateOf(AppearanceProfile.FOLLOW_APP_DEFAULT)
+    private var nativeTypefaceProfileValue by androidx.compose.runtime.mutableStateOf(NativeTypefaceProfile.SYSTEM_DEFAULT)
+    private var appLanguageValue by androidx.compose.runtime.mutableStateOf(AppLanguage.EN_US.tag)
+    private var userAgentValue by androidx.compose.runtime.mutableStateOf("")
+    private var importedFileNameValue by androidx.compose.runtime.mutableStateOf("No file selected")
+    private var importedExamTitleValue by androidx.compose.runtime.mutableStateOf("No .edx package imported")
+    private var importedExam: EdxExamDocument? = null
+    private var pendingEdxExam: EdxExamDocument? = null
+    private var pendingEdxBytes: ByteArray? = null
+    private val createEdxDocument = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("application/vnd.exambrodx.edx")
+    ) { uri ->
+        val bytes = pendingEdxBytes
+        pendingEdxBytes = null
+        if (uri == null || bytes == null) {
+            bytes?.fill(0)
+            pendingEdxExam = null
+            statusValue = "EDX package creation cancelled."
+        } else {
+            runCatching {
+                contentResolver.openOutputStream(uri, "w")?.use { it.write(bytes) }
+                    ?: error("Unable to open destination.")
+            }.onSuccess {
+                importedFileNameValue = uri.lastPathSegment ?: "Created .edx package"
+                importedExam = pendingEdxExam
+                importedExamTitleValue = pendingEdxExam?.let { "${it.title} · ${it.questions.size} questions" }
+                    ?: "Package saved"
+                statusValue = "Encrypted .edx package created successfully."
+            }.onFailure {
+                statusValue = "Could not save .edx package: ${it.message ?: "storage error"}"
+            }
+            bytes.fill(0)
+            pendingEdxExam = null
+        }
+    }
+    private val webFileChooserLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val data = result.data
+        val selectedUris = if (result.resultCode == RESULT_OK && data != null) {
+            val candidates = buildList {
+                data.clipData?.let { clip ->
+                    for (index in 0 until clip.itemCount) add(clip.getItemAt(index).uri)
+                } ?: data.data?.let { add(it) }
+            }
+            candidates.filter { it.scheme == "content" }
+                .distinct()
+                .toTypedArray()
+                .takeIf { it.isNotEmpty() }
+        } else null
+        pendingFileCallback?.invoke(selectedUris?.toList())
+        pendingFileCallback = null
+        statusValue = if (selectedUris == null) {
+            "File selection cancelled."
+        } else {
+            "Selected " + selectedUris.size + " attachment(s)."
+        }
+    }
+    private val importExamDocument = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) {
+            statusValue = ".edx import cancelled."
+        } else {
+            importedExam = null
+            importedExamTitleValue = "No package unlocked"
+            runCatching {
+                contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            importedFileNameValue = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+                ?: uri.lastPathSegment ?: "Selected file"
+            if (!importedFileNameValue.endsWith(".edx", ignoreCase = true)) {
+                statusValue = "Unsupported file. ExambroDX imports .edx packages only."
+            } else {
+                promptEdxPassword(uri)
+            }
+        }
+    }
     private var examOrigin: ExamOrigin? = null
     private var allowedHosts: Set<String> = emptySet()
     private var pendingFileCallback: ((List<Uri>?) -> Unit)? = null
+    private var currentUrlValue by androidx.compose.runtime.mutableStateOf("")
     private lateinit var browserBackCallback: OnBackPressedCallback
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        DiagnosticLogStore.info(applicationContext, "MainActivity", "Activity created")
+        ObscuredTouchPolicy.enablePlatformFiltering(window.decorView)
+        DiagnosticLogStore.info(applicationContext, "Activity", "MainActivity created")
+        if (intent.getBooleanExtra(EXTRA_OPEN_DIAGNOSTIC_LOGS, false)) {
+            startActivity(Intent(this, DiagnosticLogsActivity::class.java))
+            finish()
+            return
+        }
+        appearanceProfileValue = getSharedPreferences(PREFERENCES, MODE_PRIVATE)
+            .getString(APPEARANCE_PROFILE_KEY, AppearanceProfile.FOLLOW_APP_DEFAULT.name)
+            ?.let { stored -> runCatching { AppearanceProfile.valueOf(stored) }.getOrNull() }
+            ?: AppearanceProfile.FOLLOW_APP_DEFAULT
+        nativeTypefaceProfileValue = getSharedPreferences(PREFERENCES, MODE_PRIVATE)
+            .getString(NATIVE_TYPEFACE_PROFILE_KEY, NativeTypefaceProfile.SYSTEM_DEFAULT.name)
+            ?.let { stored -> runCatching { NativeTypefaceProfile.valueOf(stored) }.getOrNull() }
+            ?: NativeTypefaceProfile.SYSTEM_DEFAULT
+        appLanguageValue = getSharedPreferences(PREFERENCES, MODE_PRIVATE)
+            .getString(APP_LANGUAGE_KEY, AppLanguage.EN_US.tag)?.let { AppLanguage.fromTag(it).tag } ?: AppLanguage.EN_US.tag
         browserEngine = BrowserEngineFactory.createProduction(this)
+        userAgentValue = browserEngine.defaultUserAgent
+        configureBrowser()
         browserBackCallback = object : OnBackPressedCallback(false) {
             override fun handleOnBackPressed() {
                 if (browserEngine.canGoBack) {
@@ -60,269 +175,122 @@ class MainActivity : ComponentActivity() {
         }
         onBackPressedDispatcher.addCallback(this, browserBackCallback)
         buildNativeInterface()
-        configureBrowser()
-        if (intent.getBooleanExtra(EXTRA_OPEN_DIAGNOSTIC_LOGS, false)) {
-            DiagnosticLogStore.info(applicationContext, "Recovery", "Opened diagnostic logs after crash recovery")
-            showLogsTab(true)
+        savedInstanceState?.getString(SELECTED_TAB_KEY)?.let { savedTab ->
+            selectedTabValue = runCatching { ExamTab.valueOf(savedTab) }.getOrDefault(ExamTab.Home)
         }
+        savedInstanceState?.getString(CURRENT_URL_KEY)?.takeIf { it.isNotBlank() }?.let { savedUrl ->
+            currentUrlValue = savedUrl
+            addressValue = savedUrl
+            browserEngine.loadUrl(savedUrl)
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString(CURRENT_URL_KEY, browserEngine.currentUrl.orEmpty())
+        outState.putString(SELECTED_TAB_KEY, selectedTabValue.name)
+        super.onSaveInstanceState(outState)
     }
 
     private fun buildNativeInterface() {
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.rgb(248, 249, 252))
-            setPadding(dp(12), dp(10), dp(12), dp(8))
-        }
-        val tabBar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        tabBar.addView(actionButton("Browser") { showLogsTab(false) }, weightedButton())
-        tabBar.addView(actionButton("Logs") { showLogsTab(true) }, weightedButton())
-
-        val browserPanel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.rgb(248, 249, 252))
-        }
-        val heading = TextView(this).apply {
-            text = "ExambroDX"
-            textSize = 22f
-            setTextColor(Color.rgb(20, 31, 50))
-            contentDescription = "ExambroDX exam browser"
-        }
-        browserPanel.addView(heading, matchWrap())
-
-        addressBar = EditText(this).apply {
-            hint = "https://exam.example"
-            setSingleLine(true)
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
-            imeOptions = EditorInfo.IME_ACTION_GO
-            contentDescription = "Examination website address"
-            setOnEditorActionListener { _, actionId, _ ->
-                if (actionId == EditorInfo.IME_ACTION_GO) {
-                    openAddress()
-                    true
-                } else false
-            }
-        }
-        browserPanel.addView(addressBar, matchWrap())
-
-        val actions = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        actions.addView(actionButton("Open") { openAddress() }, weightedButton())
-        actions.addView(actionButton("Back") {
-            if (browserEngine.canGoBack) browserEngine.goBack()
-        }, weightedButton())
-        actions.addView(actionButton("Forward") {
-            if (browserEngine.canGoForward) browserEngine.goForward()
-        }, weightedButton())
-        actions.addView(actionButton("Reload") { browserEngine.reload() }, weightedButton())
-        browserPanel.addView(actions, matchWrap())
-
-        browserPanel.addView(actionButton("Allowed hosts") { editAllowedHosts() }, matchWrap())
-        browserPanel.addView(actionButton("Pin app") {
-            statusText.text = when (AppPinning.request(this)) {
-                AppPinning.Result.Requested -> "Android pinning requested. Follow the system prompt; this remains user-exitable."
-                AppPinning.Result.Unavailable -> "Screen pinning is unavailable on this device or profile."
-            }
-        }, matchWrap())
-        browserPanel.addView(actionButton("Typography") { chooseTypeface() }, matchWrap())
-        browserPanel.addView(actionButton("Clear website data") { confirmClearWebsiteData() }, matchWrap())
-
-        progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-            max = 100
-            visibility = View.GONE
-            contentDescription = "Page loading progress"
-        }
-        browserPanel.addView(progressBar, matchWrap())
-
-        statusText = TextView(this).apply {
-            text = "Ready. Enter an HTTPS examination URL."
-            textSize = 13f
-            setTextColor(Color.rgb(55, 65, 81))
-            setPadding(0, dp(5), 0, dp(5))
-            contentDescription = "Browser status"
-            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-        }
-        browserPanel.addView(statusText, matchWrap())
-
-        browserPanel.addView(browserEngine.view, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
-        ))
-
-        val content = FrameLayout(this)
-        content.addView(browserPanel, FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
-        ))
-        logsPanel = buildLogsPanel()
-        logsPanel.visibility = View.GONE
-        content.addView(logsPanel, FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
-        ))
-        root.addView(tabBar, matchWrap())
-        root.addView(content, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
-        ))
-        setContentView(root)
-        applyNativeTypeface(root, selectedTypefaceResource())
-    }
-
-    private fun showLogsTab(showLogs: Boolean) {
-        if (!::logsPanel.isInitialized) return
-        logsPanel.visibility = if (showLogs) View.VISIBLE else View.GONE
-        val browser = (logsPanel.parent as? ViewGroup)?.getChildAt(0)
-        if (browser != null) browser.visibility = if (showLogs) View.GONE else View.VISIBLE
-        if (showLogs) refreshLogs()
-    }
-
-    private fun buildLogsPanel(): LinearLayout {
-        val panel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), dp(8), dp(12), dp(8))
-            setBackgroundColor(Color.rgb(15, 23, 42))
-        }
-        val heading = TextView(this).apply {
-            text = "Diagnostic logs"
-            textSize = 20f
-            setTextColor(Color.WHITE)
-            contentDescription = "Diagnostic logs tab"
-        }
-        panel.addView(heading, matchWrap())
-        val description = TextView(this).apply {
-            text = "Local ExambroDX events and saved crash reports. This is not the full Android system Logcat."
-            textSize = 12f
-            setTextColor(Color.LTGRAY)
-        }
-        panel.addView(description, matchWrap())
-        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        actions.addView(actionButton("Refresh") { refreshLogs() }, weightedButton())
-        actions.addView(actionButton("Clear") {
-            AlertDialog.Builder(this@MainActivity)
-                .setTitle("Clear diagnostic logs?")
-                .setMessage("This deletes locally saved ExambroDX diagnostic entries.")
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton("Clear") { _, _ ->
-                    DiagnosticLogStore.clear(applicationContext)
-                    refreshLogs()
+        setContent {
+            ExambroBrowserScreen(
+                address = addressValue,
+                onAddressChange = { addressValue = it },
+                status = statusValue,
+                progress = progressValue,
+                canGoBack = canGoBackValue,
+                canGoForward = canGoForwardValue,
+                isLoading = isLoadingValue,
+                browserView = browserEngine.view,
+                currentUrl = currentUrlValue,
+                selectedTab = selectedTabValue,
+                onTabSelected = { selectedTabValue = it },
+                userAgent = userAgentValue,
+                onUserAgentApply = { requested ->
+                    browserEngine.setUserAgentOverride(requested.ifBlank { null })
+                    userAgentValue = requested.ifBlank { browserEngine.defaultUserAgent }
+                    statusValue = if (requested.isBlank()) "System default User-Agent restored." else "Custom User-Agent applied. Reload the page to use it."
+                },
+                importedFileName = importedFileNameValue,
+                onImportFile = { importExamDocument.launch(arrayOf("*/*")) },
+                onScanQr = { scanExamQr() },
+                onCreateEdx = { promptCreateEdx() },
+                importedExamTitle = importedExamTitleValue,
+                importedQuestionCount = importedExam?.questions?.size ?: 0,
+                onStartExam = { startImportedExam() },
+                onCreateShortcut = {
+                    val candidate = addressValue.trim()
+                    if (ExamUrlPolicy.parseInitialUrl(candidate) != null) {
+                        val prefs = getSharedPreferences(PREFERENCES, MODE_PRIVATE)
+                        val shortcuts = prefs.getStringSet(EXAM_SHORTCUTS_KEY, emptySet()).orEmpty().toMutableSet()
+                        shortcuts.add(candidate)
+                        prefs.edit().putStringSet(EXAM_SHORTCUTS_KEY, shortcuts).apply()
+                        statusValue = "Exam shortcut saved locally."
+                    } else {
+                        statusValue = "Enter a valid HTTPS exam address before saving a shortcut."
+                    }
+                },
+                onOpen = { openAddress(addressValue) },
+                onBack = { if (browserEngine.canGoBack) browserEngine.goBack() },
+                onForward = { if (browserEngine.canGoForward) browserEngine.goForward() },
+                onReload = { browserEngine.reload() },
+                onStop = {
+                    browserEngine.stopLoading()
+                    isLoadingValue = false
+                    statusValue = "Page loading stopped by user."
+                },
+                onAllowedHosts = { editAllowedHosts() },
+                onClearWebsiteData = { confirmClearWebsiteData() },
+                showFlutterTools = BuildConfig.FLUTTER_TOOLS_ENABLED,
+                onOpenFlutterTools = {
+                    if (BuildConfig.FLUTTER_TOOLS_ENABLED) {
+                        startActivity(Intent().setClassName(this, "org.exambrodx.FlutterToolsActivity"))
+                    } else {
+                        statusValue = "Flutter diagnostics are excluded from the lightweight debug build."
+                    }
+                },
+                onPinApp = {
+                    statusValue = when (AppPinning.request(this)) {
+                        AppPinning.Result.Requested -> "Android screen pinning requested. Follow the system prompt to pin or exit."
+                        AppPinning.Result.Unavailable -> "Screen pinning is unavailable for this device or profile."
+                    }
+                },
+                onOpenDiagnosticLogs = {
+                    startActivity(Intent(this, DiagnosticLogsActivity::class.java))
+                },
+                appearanceProfile = appearanceProfileValue,
+                onAppearanceProfileChange = { profile ->
+                    appearanceProfileValue = profile
+                    getSharedPreferences(PREFERENCES, MODE_PRIVATE).edit()
+                        .putString(APPEARANCE_PROFILE_KEY, profile.name)
+                        .apply()
+                },
+                nativeTypefaceProfile = nativeTypefaceProfileValue,
+                onNativeTypefaceProfileChange = { profile ->
+                    nativeTypefaceProfileValue = profile
+                    getSharedPreferences(PREFERENCES, MODE_PRIVATE).edit()
+                        .putString(NATIVE_TYPEFACE_PROFILE_KEY, profile.name)
+                        .apply()
+                },
+                language = appLanguageValue,
+                onLanguageChange = { language ->
+                    appLanguageValue = AppLanguage.fromTag(language).tag
+                    getSharedPreferences(PREFERENCES, MODE_PRIVATE).edit()
+                        .putString(APP_LANGUAGE_KEY, appLanguageValue)
+                        .apply()
                 }
-                .show()
-        }, weightedButton())
-        actions.addView(actionButton("Export") { exportLogs() }, weightedButton())
-        panel.addView(actions, matchWrap())
-
-        val scroll = ScrollView(this)
-        logOutput = TextView(this).apply {
-            text = "No diagnostic entries yet."
-            textSize = 11f
-            typeface = android.graphics.Typeface.MONOSPACE
-            setTextColor(Color.rgb(226, 232, 240))
-            setTextIsSelectable(true)
-            setPadding(dp(8), dp(8), dp(8), dp(8))
-            contentDescription = "Scrollable diagnostic log output"
-        }
-        scroll.addView(logOutput, ViewGroup.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        ))
-        panel.addView(scroll, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
-        ))
-        return panel
-    }
-
-    private fun refreshLogs() {
-        if (::logOutput.isInitialized) {
-            logOutput.text = DiagnosticLogStore.read(applicationContext)
-                .ifBlank { "No diagnostic entries yet." }
-        }
-    }
-
-    private fun exportLogs() {
-        val content = DiagnosticLogStore.read(applicationContext)
-        if (content.isBlank()) {
-            Toast.makeText(this, "No logs to export.", Toast.LENGTH_SHORT).show()
-            return
-        }
-        val share = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(Intent.EXTRA_SUBJECT, "ExambroDX diagnostic logs")
-            putExtra(Intent.EXTRA_TEXT, content)
-        }
-        startActivity(Intent.createChooser(share, "Export diagnostic logs"))
-    }
-
-    private fun chooseTypeface() {
-        val labels = arrayOf("SimpleX Sans", "Amarna", "Paperlogy", "Old Newspaper", "Orbix", "Toronto", "HS Luna Obscura")
-        val resources = intArrayOf(
-            R.font.simplex_sans, R.font.amarna, R.font.paperlogy,
-            R.font.old_newspaper, R.font.orbix, R.font.toronto, R.font.hs_luna_obscura
-        )
-        val preferences = getSharedPreferences(PREFERENCES, MODE_PRIVATE)
-        val selected = preferences.getInt(TYPEFACE_INDEX_KEY, 0).coerceIn(labels.indices)
-        AlertDialog.Builder(this)
-            .setTitle("Native interface font")
-            .setSingleChoiceItems(labels, selected) { dialog, which ->
-                preferences.edit().putInt(TYPEFACE_INDEX_KEY, which).apply()
-                applyNativeTypeface(findViewById(android.R.id.content), resources[which])
-                dialog.dismiss()
-                Toast.makeText(this, labels[which] + " applied to the native interface.", Toast.LENGTH_SHORT).show()
-            }
-            .setNegativeButton("Cancel", null)
-            .show()
-    }
-
-    private fun selectedTypefaceResource(): Int {
-        val resources = intArrayOf(
-            R.font.simplex_sans, R.font.amarna, R.font.paperlogy,
-            R.font.old_newspaper, R.font.orbix, R.font.toronto, R.font.hs_luna_obscura
-        )
-        val index = getSharedPreferences(PREFERENCES, MODE_PRIVATE)
-            .getInt(TYPEFACE_INDEX_KEY, 0).coerceIn(resources.indices)
-        return resources[index]
-    }
-
-    private fun applyNativeTypeface(root: View, fontResource: Int) {
-        val typeface = try {
-            ResourcesCompat.getFont(this, fontResource)
-                ?: throw android.content.res.Resources.NotFoundException("Font resource $fontResource resolved to null")
-        } catch (error: android.content.res.Resources.NotFoundException) {
-            val resourceName = runCatching { resources.getResourceName(fontResource) }
-                .getOrDefault("0x" + fontResource.toString(16))
-            DiagnosticLogStore.error(
-                applicationContext,
-                "Typography",
-                "Unable to load native font resource $resourceName; using the system default.",
-                error
             )
-            android.graphics.Typeface.DEFAULT
         }
-
-        fun apply(view: View) {
-            if (view is TextView) view.typeface = typeface
-            if (view is ViewGroup) {
-                for (index in 0 until view.childCount) apply(view.getChildAt(index))
-            }
-        }
-        apply(root)
     }
 
     private fun configureBrowser() {
         browserEngine.setClient(object : BrowserEngine.Client {
-            override fun onNavigationRequest(
-                request: org.exambrodx.browser.NavigationRequest
-            ): NavigationDecision {
+            override fun onNavigationRequest(request: NavigationRequest): NavigationDecision {
                 if (!request.isMainFrame) return NavigationDecision.ALLOW
-                if (ExamUrlPolicy.allowsMainFrameNavigation(
+                if (NativeExamUrlPolicy.allowsMainFrameNavigation(
                         request.uri.toString(), allowedHosts
                     )) return NavigationDecision.ALLOW
-
-                statusText.text = "Blocked host or insecure top-level navigation."
-                DiagnosticLogStore.warn(
-                    applicationContext,
-                    "BrowserEngine",
-                    "Blocked top-level navigation by URL policy"
-                )
+                statusValue = "Blocked host or insecure top-level navigation."
                 Toast.makeText(
                     this@MainActivity,
                     "Host not allowlisted. Review Allowed hosts to add an exact hostname.",
@@ -332,62 +300,63 @@ class MainActivity : ComponentActivity() {
             }
 
             override fun onPageStarted(url: String) {
-                statusText.text = "Loading examination page."
+                currentUrlValue = url
+                addressValue = url
+                DiagnosticLogStore.info(applicationContext, "Browser", "Navigation started for host " + (Uri.parse(url).host ?: "unknown"))
+                isLoadingValue = true
+                progressValue = 0
+                statusValue = "Loading examination page…"
+                canGoBackValue = browserEngine.canGoBack
+                canGoForwardValue = browserEngine.canGoForward
+                browserBackCallback.isEnabled = browserEngine.canGoBack
             }
 
             override fun onProgressChanged(progress: Int) {
-                progressBar.progress = progress
-                progressBar.visibility = if (progress in 1..99) View.VISIBLE else View.GONE
-                if (progress in 1..99) statusText.text = "Loading: " + progress + "%"
+                progressValue = progress.coerceIn(0, 100)
+                isLoadingValue = progressValue < 100
+                canGoBackValue = browserEngine.canGoBack
+                canGoForwardValue = browserEngine.canGoForward
+                browserBackCallback.isEnabled = browserEngine.canGoBack
             }
 
             override fun onPageFinished(url: String) {
-                statusText.text = "Page loaded. Exam website is hosted externally."
-                DiagnosticLogStore.info(applicationContext, "BrowserEngine", "Main frame finished loading")
+                currentUrlValue = url
+                addressValue = url
+                DiagnosticLogStore.info(applicationContext, "Browser", "Navigation finished for host " + (Uri.parse(url).host ?: "unknown"))
+                isLoadingValue = false
+                progressValue = 100
+                statusValue = "Page loaded. Exam website is hosted externally."
+                canGoBackValue = browserEngine.canGoBack
+                canGoForwardValue = browserEngine.canGoForward
                 browserBackCallback.isEnabled = browserEngine.canGoBack
             }
 
             override fun onLoadError(url: String, code: Int, description: String) {
-                statusText.text = "Page load failed. Check the Logs tab for details."
-                DiagnosticLogStore.error(
-                    applicationContext,
-                    "BrowserEngine",
-                    "Main-frame load failed with code $code: $description"
-                )
+                isLoadingValue = false
+                DiagnosticLogStore.warn(applicationContext, "Browser", "Load failed for host " + (Uri.parse(url).host ?: "unknown") + " with code $code")
+                statusValue = "Page load failed ($code): $description"
             }
 
             override fun onHttpError(url: String, statusCode: Int) {
-                DiagnosticLogStore.warn(
-                    applicationContext,
-                    "BrowserEngine",
-                    "Main-frame HTTP response status: $statusCode"
-                )
+                if (statusCode >= 400) statusValue = "The exam site returned HTTP $statusCode."
             }
 
             override fun onTlsError(url: String) {
-                statusText.text = "Secure connection failed. Navigation was cancelled."
-                DiagnosticLogStore.warn(applicationContext, "BrowserEngine", "TLS error; navigation cancelled")
+                isLoadingValue = false
+                DiagnosticLogStore.warn(applicationContext, "TLS", "Secure connection failed for host " + (Uri.parse(url).host ?: "unknown"))
+                statusValue = "Secure connection failed. Navigation was cancelled."
             }
 
             override fun onUnsafeResource(url: String) {
-                DiagnosticLogStore.warn(applicationContext, "SafeBrowsing", "Unsafe destination blocked")
-                statusText.text = "Unsafe destination blocked by Safe Browsing."
-            }
-
-            override fun onExternalNavigationRequest(uri: Uri) {
-                statusText.text = "External navigation was blocked."
-                DiagnosticLogStore.warn(
-                    applicationContext,
-                    "Navigation",
-                    "External navigation blocked: " + uri.scheme.orEmpty()
-                )
+                isLoadingValue = false
+                DiagnosticLogStore.warn(applicationContext, "SafeBrowsing", "Unsafe destination blocked for host " + (Uri.parse(url).host ?: "unknown"))
+                statusValue = "Unsafe destination blocked by Safe Browsing."
             }
 
             override fun onFileChooser(
                 request: FileChooserRequest,
                 callback: (List<Uri>?) -> Unit
             ) {
-                // The engine cancels any prior renderer callback before issuing a new request.
                 pendingFileCallback = callback
                 launchDocumentPicker(request)
             }
@@ -403,90 +372,396 @@ class MainActivity : ComponentActivity() {
             putExtra(Intent.EXTRA_ALLOW_MULTIPLE, request.allowMultiple)
         }
         try {
-            startActivityForResult(
-                Intent.createChooser(picker, "Choose exam attachment"),
-                FILE_CHOOSER_REQUEST
+            webFileChooserLauncher.launch(
+                Intent.createChooser(picker, "Choose exam attachment")
             )
         } catch (_: ActivityNotFoundException) {
-            completePendingFileSelection(null)
-            statusText.text = "No compatible document picker is available."
+            pendingFileCallback?.invoke(null)
+            pendingFileCallback = null
+            statusValue = "No compatible document picker is available."
         }
     }
 
-    @Deprecated("Required for the platform document-picker result on this Activity base class.")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != FILE_CHOOSER_REQUEST) return
-        val selectedUris = if (resultCode == RESULT_OK && data != null) {
-            val candidates = buildList {
-                data.clipData?.let { clip ->
-                    for (index in 0 until clip.itemCount) add(clip.getItemAt(index).uri)
-                } ?: data.data?.let { add(it) }
+    private fun promptCreateEdx() {
+        val title = EditText(this).apply {
+            hint = ui("native.exam_title")
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        }
+        val description = EditText(this).apply {
+            hint = ui("native.description_optional")
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            minLines = 2
+        }
+        val instructions = EditText(this).apply {
+            hint = ui("native.instructions_optional")
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            minLines = 2
+        }
+        val durationMinutes = EditText(this).apply {
+            hint = ui("native.time_limit")
+            inputType = InputType.TYPE_CLASS_NUMBER
+        }
+        val password = EditText(this).apply {
+            hint = ui("native.password_12")
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        val confirmPassword = EditText(this).apply {
+            hint = ui("native.confirm_password")
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        val questions = mutableListOf<EdxQuestion>()
+        val addQuestionButton = Button(this).apply {
+            text = ui("native.add_question")
+            setOnClickListener {
+                promptQuestionEditor { question ->
+                    questions.add(question)
+                    text = "Questions added: ${questions.size}"
+                }
             }
-            candidates.filter { it.scheme == "content" }
-                .distinct()
-                .toTypedArray()
-                .takeIf { it.isNotEmpty() }
-        } else null
-        completePendingFileSelection(selectedUris?.toList())
-        statusText.text = if (selectedUris == null) {
-            "File selection cancelled."
-        } else {
-            "Selected " + selectedUris.size + " attachment(s)."
         }
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), 0)
+            addView(title, matchWrap())
+            addView(description, matchWrap())
+            addView(instructions, matchWrap())
+            addView(durationMinutes, matchWrap())
+            addView(addQuestionButton, matchWrap())
+            addView(password, matchWrap())
+            addView(confirmPassword, matchWrap())
+        }
+        AlertDialog.Builder(this)
+            .setTitle(ui("native.create_title"))
+            .setMessage(ui("native.create_help"))
+            .setView(ScrollView(this).apply { addView(container) })
+            .setNegativeButton(ui("native.cancel")) { _, _ ->
+                password.text.clear()
+                confirmPassword.text.clear()
+            }
+            .setOnCancelListener {
+                password.text.clear()
+                confirmPassword.text.clear()
+            }
+            .setPositiveButton(ui("native.create_button")) { _, _ ->
+                val passwordChars = password.takePasswordChars()
+                val confirmationChars = confirmPassword.takePasswordChars()
+                if (!passwordChars.contentEquals(confirmationChars)) {
+                    statusValue = ui("native.password_mismatch")
+                    passwordChars.fill('\u0000')
+                    confirmationChars.fill('\u0000')
+                    return@setPositiveButton
+                }
+                confirmationChars.fill('\u0000')
+                if (passwordChars.size < 12) {
+                    statusValue = ui("native.password_min")
+                    passwordChars.fill('\u0000')
+                    return@setPositiveButton
+                }
+                val durationText = durationMinutes.text.toString().trim()
+                val durationSeconds = if (durationText.isBlank()) {
+                    null
+                } else {
+                    durationText.toIntOrNull()?.takeIf { it in 1..1_440 }?.times(60)
+                }
+                if (durationText.isNotBlank() && durationSeconds == null) {
+                    statusValue = ui("native.duration_error")
+                    passwordChars.fill('\u0000')
+                    return@setPositiveButton
+                }
+                val exam = EdxExamDocument(
+                    title = title.text.toString().trim(),
+                    description = description.text.toString().trim(),
+                    instructions = instructions.text.toString().trim(),
+                    durationSeconds = durationSeconds,
+                    questions = questions.toList()
+                )
+                val validation = runCatching { exam.validate(allowDraft = false) }
+                if (validation.isFailure) {
+                    statusValue = validation.exceptionOrNull()?.message ?: ui("native.question_needed")
+                    passwordChars.fill('\u0000')
+                    return@setPositiveButton
+                }
+                statusValue = ui("native.building")
+                Thread {
+                    val result = runCatching { EdxPackageCodec.create(exam, passwordChars) }
+                    passwordChars.fill('\u0000')
+                    runOnUiThread {
+                        result.onSuccess { bytes ->
+                            pendingEdxBytes?.fill(0)
+                            pendingEdxBytes = bytes
+                            pendingEdxExam = exam
+                            val safeName = exam.title.replace(Regex("[^A-Za-z0-9._-]+"), "_")
+                                .trim('_').take(64).ifBlank { "exam" }
+                            createEdxDocument.launch("$safeName.edx")
+                        }.onFailure {
+                            statusValue = "EDX creation failed: ${it.message ?: "invalid package data"}"
+                        }
+                    }
+                }.start()
+            }
+            .show()
     }
 
-    private fun completePendingFileSelection(uris: List<Uri>?) {
-        val callback = pendingFileCallback
-        pendingFileCallback = null
-        callback?.invoke(uris)
+    private fun promptQuestionEditor(onSave: (EdxQuestion) -> Unit) {
+        val types = arrayOf(
+            ui("native.single"),
+            ui("native.multiple"),
+            ui("native.true_false"),
+            ui("native.short")
+        )
+        val questionTypes = arrayOf(
+            EdxQuestionType.SINGLE_CHOICE,
+            EdxQuestionType.MULTIPLE_CHOICE,
+            EdxQuestionType.TRUE_FALSE,
+            EdxQuestionType.SHORT_ANSWER
+        )
+        AlertDialog.Builder(this)
+            .setTitle(ui("native.choose_type"))
+            .setItems(types) { _, selected ->
+                showQuestionEditor(questionTypes[selected], onSave)
+            }
+            .setNegativeButton(ui("native.cancel"), null)
+            .show()
+    }
+
+    private fun showQuestionEditor(type: EdxQuestionType, onSave: (EdxQuestion) -> Unit) {
+        val prompt = EditText(this).apply {
+            hint = ui("native.prompt")
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            minLines = 2
+        }
+        val options = EditText(this).apply {
+            hint = ui("native.options")
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            minLines = 4
+            setText("Option A\nOption B")
+        }
+        val points = EditText(this).apply {
+            hint = ui("native.points")
+            inputType = InputType.TYPE_CLASS_NUMBER
+            setText("1")
+        }
+        val required = CheckBox(this).apply {
+            text = ui("native.required")
+            isChecked = true
+        }
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), 0)
+            addView(prompt, matchWrap())
+            if (type == EdxQuestionType.SINGLE_CHOICE || type == EdxQuestionType.MULTIPLE_CHOICE) {
+                addView(options, matchWrap())
+            }
+            addView(points, matchWrap())
+            addView(required, matchWrap())
+        }
+        val title = when (type) {
+            EdxQuestionType.SINGLE_CHOICE -> ui("native.add_single")
+            EdxQuestionType.MULTIPLE_CHOICE -> ui("native.add_multiple")
+            EdxQuestionType.TRUE_FALSE -> ui("native.add_true_false")
+            EdxQuestionType.SHORT_ANSWER -> ui("native.add_short")
+        }
+        AlertDialog.Builder(this)
+            .setTitle(title)
+            .setView(ScrollView(this).apply { addView(container) })
+            .setNegativeButton(ui("native.cancel"), null)
+            .setPositiveButton(ui("native.add")) { _, _ ->
+                val optionTexts = when (type) {
+                    EdxQuestionType.SHORT_ANSWER -> emptyList()
+                    EdxQuestionType.TRUE_FALSE -> listOf("True", "False")
+                    else -> options.text.toString().lineSequence()
+                        .map(String::trim).filter(String::isNotBlank).toList()
+                }
+                val validOptionCount = when (type) {
+                    EdxQuestionType.SHORT_ANSWER -> optionTexts.isEmpty()
+                    EdxQuestionType.TRUE_FALSE -> optionTexts.size == 2
+                    else -> optionTexts.size in 2..10
+                }
+                if (prompt.text.isNullOrBlank() || !validOptionCount) {
+                    statusValue = if (type == EdxQuestionType.SHORT_ANSWER) {
+                        ui("native.short_error")
+                    } else {
+                        ui("native.choice_error")
+                    }
+                    return@setPositiveButton
+                }
+                val pointValue = points.text.toString().toIntOrNull()?.takeIf { it in 1..100 }
+                if (pointValue == null) {
+                    statusValue = ui("native.points_error")
+                    return@setPositiveButton
+                }
+                onSave(
+                    EdxQuestion(
+                        id = "q_${java.util.UUID.randomUUID().toString().replace("-", "")}",
+                        prompt = prompt.text.toString().trim(),
+                        type = type,
+                        required = required.isChecked,
+                        points = pointValue,
+                        options = optionTexts.mapIndexed { index, text ->
+                            EdxOption(
+                                id = if (type == EdxQuestionType.TRUE_FALSE) {
+                                    if (index == 0) "true" else "false"
+                                } else "o${index + 1}",
+                                text = text
+                            )
+                        }
+                    )
+                )
+            }
+            .show()
+    }
+
+    private fun startImportedExam() {
+        val exam = importedExam
+        if (exam == null) {
+            statusValue = ui("native.import_first")
+            return
+        }
+        val validation = runCatching { exam.validate(allowDraft = false) }
+        if (validation.isFailure) {
+            statusValue = validation.exceptionOrNull()?.message ?: ui("native.no_questions")
+            return
+        }
+        startActivity(
+            Intent(this, ExamSessionActivity::class.java)
+                .putExtra(ExamSessionActivity.EXTRA_EXAM_JSON, exam.toJson())
+                .putExtra(ExamSessionActivity.EXTRA_LANGUAGE, appLanguageValue)
+                .putExtra(ExamSessionActivity.EXTRA_APPEARANCE_PROFILE, appearanceProfileValue.name)
+                .putExtra(ExamSessionActivity.EXTRA_NATIVE_TYPEFACE_PROFILE, nativeTypefaceProfileValue.name)
+        )
+    }
+
+    private fun EditText.takePasswordChars(): CharArray {
+        val editable = text
+        val result = CharArray(editable.length)
+        TextUtils.getChars(editable, 0, editable.length, result, 0)
+        editable.clear()
+        return result
+    }
+
+    private fun promptEdxPassword(uri: Uri) {
+        val password = EditText(this).apply {
+            hint = "Package password"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        AlertDialog.Builder(this)
+            .setTitle(ui("native.unlock"))
+            .setMessage(ui("native.unlock_help"))
+            .setView(password)
+            .setNegativeButton(ui("native.cancel")) { _, _ -> password.text.clear() }
+            .setOnCancelListener { password.text.clear() }
+            .setPositiveButton(ui("native.unlock_action")) { _, _ ->
+                val passwordChars = password.takePasswordChars()
+                statusValue = "Authenticating and validating .edx package…"
+                Thread {
+                    val result = runCatching {
+                        val bytes = contentResolver.openInputStream(uri)?.use { readEdxBytes(it) }
+                            ?: error("Unable to read selected file.")
+                        try { EdxPackageCodec.inspect(bytes, passwordChars) }
+                        finally { bytes.fill(0) }
+                    }
+                    passwordChars.fill('\u0000')
+                    runOnUiThread {
+                        result.onSuccess { info ->
+                            importedExam = info.exam
+                            importedExamTitleValue = "${info.title} · ${info.exam.questions.size} questions"
+                            statusValue = "EDX package authenticated. ${info.exam.questions.size} questions are ready."
+                        }.onFailure {
+                            importedExam = null
+                            importedExamTitleValue = "Package not unlocked"
+                            statusValue = "EDX import rejected: ${it.message ?: "invalid package"}"
+                        }
+                    }
+                }.start()
+            }
+            .show()
+    }
+
+    private fun readEdxBytes(input: java.io.InputStream): ByteArray {
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(8 * 1024)
+        try {
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                require(output.size() + count <= MAX_EDX_PACKAGE_BYTES) {
+                    ".edx file exceeds the 64 MiB limit."
+                }
+                output.write(buffer, 0, count)
+            }
+            return output.toByteArray()
+        } finally {
+            buffer.fill(0)
+            output.reset()
+        }
     }
 
     private fun confirmClearWebsiteData() {
         AlertDialog.Builder(this)
-            .setTitle("Clear website data?")
+            .setTitle(ui("native.clear_title"))
             .setMessage(
-                "This removes WebView cookies, cached files, form data, site storage, and session history. " +
-                    "You may be signed out of exam websites. Your locally saved allowed-host list will remain."
+                ui("native.clear_help")
             )
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton("Clear data") { _, _ -> clearWebsiteData() }
+            .setNegativeButton(ui("native.cancel"), null)
+            .setPositiveButton(ui("native.clear")) { _, _ -> clearWebsiteData() }
             .show()
     }
 
     private fun clearWebsiteData() {
+        browserEngine.stopLoading()
+        isLoadingValue = false
         browserEngine.clearWebsiteData { result ->
             runOnUiThread {
                 result.onSuccess {
-                    statusText.text = "Website data cleared. Allowed hosts were kept."
+                    currentUrlValue = ""
+                    statusValue = "Website data cleared. Allowed hosts were kept."
                     Toast.makeText(this, "Website data cleared.", Toast.LENGTH_SHORT).show()
                 }.onFailure { error ->
-                    statusText.text = "Unable to clear all website data. Check the Logs tab."
-                    DiagnosticLogStore.error(
-                        applicationContext,
-                        "BrowserEngine",
-                        "Website-data clearing failed",
-                        error
-                    )
+                    statusValue = "Could not clear website data: ${error.message ?: "unknown error"}"
                 }
             }
         }
     }
 
-    private fun openAddress() {
-        val parsed = ExamUrlPolicy.parseInitialUrl(addressBar.text.toString())
+    private fun scanExamQr() {
+        val options = GmsBarcodeScannerOptions.Builder()
+            .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+            .enableAutoZoom()
+            .build()
+        statusValue = AppLanguage.fromTag(appLanguageValue).text("status.qr_opening")
+        GmsBarcodeScanning.getClient(this, options)
+            .startScan()
+            .addOnSuccessListener { barcode ->
+                val scannedValue = barcode.rawValue?.trim()
+                if (scannedValue.isNullOrEmpty()) {
+                    statusValue = AppLanguage.fromTag(appLanguageValue).text("status.qr_empty")
+                } else {
+                    addressValue = scannedValue
+                    openAddress(scannedValue)
+                }
+            }
+            .addOnCanceledListener {
+                statusValue = AppLanguage.fromTag(appLanguageValue).text("status.qr_cancelled")
+            }
+            .addOnFailureListener {
+                statusValue = AppLanguage.fromTag(appLanguageValue).text("status.qr_unavailable")
+            }
+    }
+
+    private fun openAddress(rawAddress: String) {
+        val parsed = ExamUrlPolicy.parseInitialUrl(rawAddress)
         if (parsed == null) {
-            statusText.text = "Invalid address. Use a valid HTTPS URL on the default port."
-            addressBar.error = "HTTPS URL required"
+            statusValue = AppLanguage.fromTag(appLanguageValue).text("status.invalid_https")
             return
         }
-        addressBar.error = null
         examOrigin = parsed.second
         val saved = getSharedPreferences(PREFERENCES, MODE_PRIVATE)
             .getStringSet(ALLOWED_HOSTS_KEY, emptySet()).orEmpty()
         allowedHosts = saved.toSet() + parsed.second.host
-        statusText.text = "Opening " + parsed.second.host
-        DiagnosticLogStore.info(applicationContext, "Navigation", "Opening HTTPS host: " + parsed.second.host)
+        statusValue = AppLanguage.fromTag(appLanguageValue).text("status.opening_host") + parsed.second.host
+        progressValue = 0
+        isLoadingValue = true
         browserEngine.loadUrl(parsed.first.toString())
     }
 
@@ -499,15 +774,15 @@ class MainActivity : ComponentActivity() {
             inputType = InputType.TYPE_CLASS_TEXT or
                 InputType.TYPE_TEXT_FLAG_MULTI_LINE or
                 InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-            hint = "login.example.com\nexam-cdn.example.com"
+            hint = ui("native.host_hint")
             setText(saved.sorted().joinToString("\n"))
-            contentDescription = "Exact HTTPS hostnames, one per line"
+            contentDescription = ui("native.host_desc")
         }
         AlertDialog.Builder(this)
-            .setTitle("Allowed HTTPS hosts")
-            .setMessage("Add exact hostnames only, one per line. Wildcards, URL paths, ports, and HTTP are not accepted. Only add hosts you trust for this exam.")
+            .setTitle(ui("native.allowed"))
+            .setMessage(ui("native.allowed_help"))
             .setView(editor)
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(ui("native.cancel"), null)
             .setPositiveButton("Save") { _, _ ->
                 val parsedHosts = editor.text.toString()
                     .lineSequence()
@@ -517,26 +792,37 @@ class MainActivity : ComponentActivity() {
                     .putStringSet(ALLOWED_HOSTS_KEY, parsedHosts)
                     .apply()
                 allowedHosts = parsedHosts + listOfNotNull(examOrigin?.host)
-                statusText.text = "Saved " + parsedHosts.size + " exact allowed host(s)."
+                statusValue = "Saved " + parsedHosts.size + " exact allowed host(s)."
             }
             .show()
     }
 
-    private fun actionButton(label: String, action: () -> Unit): Button =
-        Button(this).apply {
-            text = label
-            textSize = 12f
-            minHeight = dp(48)
-            contentDescription = label
-            setOnTouchListener { _, event ->
-                val blocked = event.actionMasked == android.view.MotionEvent.ACTION_DOWN &&
-                    ObscuredTouchPolicy.isObscured(event)
-                if (blocked && ::statusText.isInitialized) {
-                    statusText.text = "Touch ignored because Android marked it as obscured by another window."
-                }
-                blocked
-            }
-            setOnClickListener { action() }
+    private fun styledButton(
+        label: String,
+        primary: Boolean = false,
+        action: () -> Unit
+    ): Button = Button(this).apply {
+        text = label
+        textSize = 12f
+        isAllCaps = false
+        minHeight = dp(48)
+        minimumHeight = dp(48)
+        setPadding(dp(8), 0, dp(8), 0)
+        contentDescription = label
+        setTextColor(if (primary) Color.WHITE else getColor(R.color.exambrodx_ink))
+        background = roundedBackground(
+            if (primary) "#2457C5" else "#FFFFFF",
+            if (primary) "#2457C5" else "#D7DEEA",
+            10
+        )
+        setOnClickListener { action() }
+    }
+
+    private fun roundedBackground(fill: String, stroke: String, radiusDp: Int): GradientDrawable =
+        GradientDrawable().apply {
+            setColor(Color.parseColor(fill))
+            cornerRadius = dp(radiusDp).toFloat()
+            setStroke(dp(1), Color.parseColor(stroke))
         }
 
     private fun matchWrap() = LinearLayout.LayoutParams(
@@ -550,17 +836,38 @@ class MainActivity : ComponentActivity() {
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()
 
+    override fun onPause() {
+        if (::browserEngine.isInitialized) {
+            ExamBridgeSnapshot.update(statusValue, browserEngine.currentUrl, allowedHosts.size)
+            browserEngine.onPause()
+        }
+        super.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::browserEngine.isInitialized) browserEngine.onResume()
+    }
+
     override fun onDestroy() {
-        // BrowserEngine.destroy() cancels its outstanding renderer callback.
+        pendingEdxBytes?.fill(0)
+        pendingEdxBytes = null
         pendingFileCallback = null
+        DiagnosticLogStore.info(applicationContext, "Activity", "MainActivity destroyed")
         if (::browserEngine.isInitialized) browserEngine.destroy()
         super.onDestroy()
     }
 
     companion object {
         private const val PREFERENCES = "exambrodx_local_preferences"
+        private const val APPEARANCE_PROFILE_KEY = "appearance_profile"
+        private const val NATIVE_TYPEFACE_PROFILE_KEY = "native_typeface_profile"
+        private const val APP_LANGUAGE_KEY = "app_language"
         private const val ALLOWED_HOSTS_KEY = "allowed_exact_https_hosts"
-        private const val TYPEFACE_INDEX_KEY = "native_typeface_index"
-        private const val FILE_CHOOSER_REQUEST = 4102
+        private const val EXAM_SHORTCUTS_KEY = "local_exam_shortcuts"
+        private const val MAX_EDX_PACKAGE_BYTES = 64 * 1024 * 1024
+        private const val CURRENT_URL_KEY = "exambrodx_current_url"
+        private const val EXTRA_OPEN_DIAGNOSTIC_LOGS = "org.exambrodx.OPEN_DIAGNOSTIC_LOGS"
+        private const val SELECTED_TAB_KEY = "exambrodx_selected_tab"
     }
 }

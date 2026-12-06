@@ -25,6 +25,7 @@ class WebViewBrowserEngine(context: Context) : BrowserEngine {
         WebViewSettingsAdapter.configure(this)
     }
 
+    private val defaultUserAgentValue: String = webView.settings.userAgentString.orEmpty()
     private var client: BrowserEngine.Client? = null
     private var destroyed = false
     private var pendingFileResult: ((List<Uri>?) -> Unit)? = null
@@ -37,6 +38,25 @@ class WebViewBrowserEngine(context: Context) : BrowserEngine {
 
     override val canGoForward: Boolean
         get() = !destroyed && webView.canGoForward()
+
+    override val currentUrl: String?
+        get() = if (destroyed) null else webView.url?.takeUnless { it == "about:blank" }
+
+    override val defaultUserAgent: String
+        get() = defaultUserAgentValue
+
+    override fun setUserAgentOverride(userAgent: String?) {
+        checkAlive()
+        webView.settings.userAgentString = userAgent?.takeIf { it.isNotBlank() } ?: defaultUserAgentValue
+    }
+
+    override fun onPause() {
+        if (!destroyed) webView.onPause()
+    }
+
+    override fun onResume() {
+        if (!destroyed) webView.onResume()
+    }
 
     init {
         webView.webViewClient = object : WebViewClient() {
@@ -77,10 +97,12 @@ class WebViewBrowserEngine(context: Context) : BrowserEngine {
             }
 
             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                if (url == "about:blank") return
                 client?.onPageStarted(url)
             }
 
             override fun onPageFinished(view: WebView, url: String) {
+                if (url == "about:blank") return
                 client?.onPageFinished(url)
             }
 
@@ -199,6 +221,8 @@ class WebViewBrowserEngine(context: Context) : BrowserEngine {
 
     override fun clearWebsiteData(onComplete: (Result<Unit>) -> Unit) {
         checkAlive()
+        pendingFileResult?.invoke(null)
+        pendingFileResult = null
         try {
             webView.stopLoading()
             webView.clearCache(true)
@@ -208,6 +232,8 @@ class WebViewBrowserEngine(context: Context) : BrowserEngine {
             android.webkit.WebStorage.getInstance().deleteAllData()
             CookieManager.getInstance().removeAllCookies {
                 CookieManager.getInstance().flush()
+                // Clear the visible document too; the Activity resets its current-URL state.
+                webView.loadDataWithBaseURL("about:blank", "", "text/html", "UTF-8", null)
                 onComplete(Result.success(Unit))
             }
         } catch (error: Exception) {
