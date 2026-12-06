@@ -111,11 +111,8 @@ tap_ui_text() {
   local remote_xml="/sdcard/window-font-smoke.xml"
   local coordinates="$OUT/tap-coordinates.txt"
 
-  # Android 16 may briefly return a null UiTestAutomationBridge root while
-  # MainActivity is still drawing. Retry hierarchy capture for this transient.
   rm -f "$output"
-  for attempt in $(seq 1 15); do
-    # Never parse a stale hierarchy from a previous UI state if dump fails.
+  for attempt in $(seq 1 20); do
     adb shell rm -f "$remote_xml" >/dev/null 2>&1 || true
     adb shell uiautomator dump "$remote_xml" >/dev/null 2>&1 || true
     adb pull "$remote_xml" "$output" >/dev/null 2>&1 || true
@@ -150,12 +147,90 @@ PY
       sleep 1
       return 0
     fi
+    if [[ -s "$output" ]] && python3 - "$output" <<'PY' > "$coordinates"
+import html
+import re
+import sys
+from pathlib import Path
+
+xml = Path(sys.argv[1]).read_text(errors="replace")
+if not re.search(r"isn't responding", html.unescape(xml), re.IGNORECASE):
+    raise SystemExit(1)
+for node in re.findall(r'<node[^>]*>', xml):
+    text_match = re.search(r'\btext="([^"]*)"', node)
+    if not text_match or html.unescape(text_match.group(1)).strip().casefold() != "wait":
+        continue
+    bounds = re.search(r'\bbounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+    if bounds:
+        x1, y1, x2, y2 = map(int, bounds.groups())
+        print((x1 + x2) // 2, (y1 + y2) // 2)
+        raise SystemExit(0)
+raise SystemExit(1)
+PY
+    then
+      read -r tap_x tap_y < "$coordinates"
+      echo "Android launcher ANR dialog detected while waiting for $label; selecting Wait."
+      adb shell input tap "$tap_x" "$tap_y"
+      sleep 2
+      continue
+    fi
     sleep 1
   done
 
-  echo "Unable to locate UI label after 15 hierarchy retries: $label"
+  echo "Unable to locate UI label after 20 hierarchy retries: $label"
   return 1
 }
+
+wait_ui_text() {
+  local label="$1"
+  local output="$2"
+  local remote_xml="$3"
+  local attempt
+  local tap_x
+  local tap_y
+  local coordinates="$OUT/wait-ui-coordinates.txt"
+
+  rm -f "$output"
+  for attempt in $(seq 1 20); do
+    adb shell rm -f "$remote_xml" >/dev/null 2>&1 || true
+    adb shell uiautomator dump "$remote_xml" >/dev/null 2>&1 || true
+    adb pull "$remote_xml" "$output" >/dev/null 2>&1 || true
+    if [[ -s "$output" ]] && grep -Fqi "$label" "$output"; then
+      return 0
+    fi
+    if [[ -s "$output" ]] && python3 - "$output" <<'PY' > "$coordinates"
+import html
+import re
+import sys
+from pathlib import Path
+
+xml = Path(sys.argv[1]).read_text(errors="replace")
+if not re.search(r"isn't responding", html.unescape(xml), re.IGNORECASE):
+    raise SystemExit(1)
+for node in re.findall(r'<node[^>]*>', xml):
+    text_match = re.search(r'\btext="([^"]*)"', node)
+    if not text_match or html.unescape(text_match.group(1)).strip().casefold() != "wait":
+        continue
+    bounds = re.search(r'\bbounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+    if bounds:
+        x1, y1, x2, y2 = map(int, bounds.groups())
+        print((x1 + x2) // 2, (y1 + y2) // 2)
+        raise SystemExit(0)
+raise SystemExit(1)
+PY
+    then
+      read -r tap_x tap_y < "$coordinates"
+      echo "Android launcher ANR dialog detected while waiting for $label; selecting Wait."
+      adb shell input tap "$tap_x" "$tap_y"
+      sleep 2
+      continue
+    fi
+    sleep 1
+  done
+  echo "Unable to locate UI text after 20 hierarchy retries: $label"
+  return 1
+}
+
 smoke_test_native_fonts() {
   local fonts=("SimpleX Sans" "Amarna" "Paperlogy" "Old Newspaper" "Orbix" "Toronto" "HS Luna Obscura")
   local index=0
@@ -287,9 +362,7 @@ fi
 
 echo "Launch app after two consecutive main-process crashes; recovery dialog should appear"
 launch_app
-sleep 2
-adb shell uiautomator dump /sdcard/window-recovery.xml >/dev/null
-adb pull /sdcard/window-recovery.xml "$OUT/window-recovery.xml" >/dev/null
+wait_ui_text "Unexpectedly Crash Happened" "$OUT/window-recovery.xml" /sdcard/window-recovery.xml
 adb exec-out screencap -p > "$OUT/screenshot-recovery-dialog.png"
 
 python3 - "$OUT/window-recovery.xml" <<'PY'
@@ -319,9 +392,7 @@ else:
 PY
 read -r LOG_X LOG_Y < "$OUT/view-logs-tap.txt"
 adb shell input tap "$LOG_X" "$LOG_Y"
-sleep 2
-adb shell uiautomator dump /sdcard/window-logs.xml >/dev/null
-adb pull /sdcard/window-logs.xml "$OUT/window-logs.xml" >/dev/null
+wait_ui_text "Diagnostic logs" "$OUT/window-logs.xml" /sdcard/window-logs.xml
 adb exec-out screencap -p > "$OUT/screenshot-logs-viewer.png"
 grep -qi "diagnostic logs" "$OUT/window-logs.xml" || {
   echo "Diagnostic log viewer did not open."
@@ -330,9 +401,7 @@ grep -qi "diagnostic logs" "$OUT/window-logs.xml" || {
 
 echo "Return to recovery dialog and press Continue"
 adb shell input keyevent 4
-sleep 1
-adb shell uiautomator dump /sdcard/window-continue.xml >/dev/null
-adb pull /sdcard/window-continue.xml "$OUT/window-continue.xml" >/dev/null
+wait_ui_text "Continue" "$OUT/window-continue.xml" /sdcard/window-continue.xml
 python3 - "$OUT/window-continue.xml" <<'PY' > "$OUT/continue-tap.txt"
 import re, sys
 xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
@@ -356,8 +425,7 @@ adb logcat -d -v threadtime > "$OUT/logcat-after-continue.txt"
 adb exec-out screencap -p > "$OUT/screenshot-after-continue.png"
 adb shell dumpsys activity activities > "$OUT/activity-after-continue.txt"
 adb shell dumpsys activity exit-info "$PACKAGE" > "$OUT/exit-info-after-continue.txt" 2>&1 || true
-adb shell uiautomator dump /sdcard/window-after-continue.xml >/dev/null
-adb pull /sdcard/window-after-continue.xml "$OUT/window-after-continue.xml" >/dev/null
+wait_ui_text "Diagnostic logs" "$OUT/window-after-continue.xml" /sdcard/window-after-continue.xml
 
 if ! adb shell pidof "$PACKAGE" 2>/dev/null | tr -d '\r' | grep -q '[0-9]'; then
   echo "App process is not alive after pressing Continue."
