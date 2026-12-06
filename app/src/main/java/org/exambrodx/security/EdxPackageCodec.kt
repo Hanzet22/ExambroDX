@@ -187,7 +187,13 @@ object EdxPackageCodec {
                     accumulator[index] = (accumulator[index].toInt() xor u[index].toInt()).toByte()
                 }
             }
-            return SecretKeySpec(accumulator.copyOf(KEY_BITS / 8), "AES")
+            val derivedKey = accumulator.copyOf(KEY_BITS / 8)
+            try {
+                // SecretKeySpec copies its input; clear the temporary key material immediately.
+                SecretKeySpec(derivedKey, "AES")
+            } finally {
+                derivedKey.fill(0)
+            }
         } finally {
             passwordBytes.fill(0)
             blockInput.fill(0)
@@ -197,19 +203,26 @@ object EdxPackageCodec {
     }
 
     private fun readBounded(input: java.io.InputStream, limit: Int): ByteArray {
-        val output = ByteArrayOutputStream()
-        val buffer = ByteArray(8 * 1024)
+        // Avoid ByteArrayOutputStream: reset() leaves its internal plaintext buffer intact.
+        // The extra byte lets us detect an oversized ZIP entry without trusting ZIP metadata.
+        val scratch = ByteArray(limit + 1)
+        var size = 0
         try {
-            while (true) {
-                val count = input.read(buffer)
+            while (size < scratch.size) {
+                val count = input.read(scratch, size, scratch.size - size)
                 if (count < 0) break
-                require(output.size() + count <= limit) { "Package entry exceeds the size limit." }
-                output.write(buffer, 0, count)
+                if (count == 0) {
+                    val single = input.read()
+                    if (single < 0) break
+                    scratch[size++] = single.toByte()
+                } else {
+                    size += count
+                }
             }
-            return output.toByteArray()
+            require(size <= limit) { "Package entry exceeds the size limit." }
+            return scratch.copyOf(size)
         } finally {
-            buffer.fill(0)
-            output.reset()
+            scratch.fill(0)
         }
     }
 
