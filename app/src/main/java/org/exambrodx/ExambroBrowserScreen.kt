@@ -1,6 +1,6 @@
 package org.exambrodx
 
-import android.webkit.WebView
+import android.view.View
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -65,7 +65,8 @@ internal fun ExambroBrowserScreen(
     canGoBack: Boolean,
     canGoForward: Boolean,
     isLoading: Boolean,
-    webView: WebView,
+    browserView: View,
+    currentUrl: String?,
     selectedTab: ExamTab,
     onTabSelected: (ExamTab) -> Unit,
     userAgent: String,
@@ -121,7 +122,7 @@ internal fun ExambroBrowserScreen(
             ) {
                 when (selectedTab) {
                     ExamTab.Home -> HomePage(
-                        address, onAddressChange, status, progress, canGoBack, canGoForward, isLoading, webView,
+                        address, onAddressChange, status, progress, canGoBack, canGoForward, isLoading, browserView, currentUrl,
                         onOpen, onBack, onForward, onReload, onStop, onImportFile, onScanQr,
                         onShowRequirements = { onTabSelected(ExamTab.Requirements) }, language = language
                     )
@@ -151,7 +152,8 @@ private fun HomePage(
     canGoBack: Boolean,
     canGoForward: Boolean,
     isLoading: Boolean,
-    webView: WebView,
+    browserView: View,
+    currentUrl: String?,
     onOpen: () -> Unit,
     onBack: () -> Unit,
     onForward: () -> Unit,
@@ -242,7 +244,7 @@ private fun HomePage(
                 }
             }
         }
-        if (!webView.url.isNullOrBlank()) {
+        if (!currentUrl.isNullOrBlank()) {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (progress in 1..99) {
@@ -262,7 +264,7 @@ private fun HomePage(
                     }
                 }
             }
-            AndroidView(factory = { webView },
+            AndroidView(factory = { browserView },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 360.dp),
                 update = { it.contentDescription = "Examination website" })
         }
