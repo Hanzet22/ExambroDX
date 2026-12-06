@@ -22,7 +22,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: android-ci-${{ github.workflow }}-${{ github.ref }}
+  group: android-ci-${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
@@ -141,7 +141,7 @@ jobs:
           from pathlib import Path
           import os
 
-          output_dir = Path("app/build/outputs/apk/device/tools/release")
+          output_dir = Path("app/build/outputs/apk/deviceTools/release")
           candidates = sorted(path for path in output_dir.rglob("*.apk") if path.is_file())
           if len(candidates) != 1:
               listing = sorted(str(path) for path in output_dir.rglob("*") if path.is_file())
@@ -180,7 +180,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: exambrodx-device-debug-apk
-          path: app/build/outputs/apk/device/standard/debug/app-device-standard-debug.apk
+          path: app/build/outputs/apk/deviceStandard/debug/app-device-standard-debug.apk
           if-no-files-found: error
           retention-days: 14
       - name: Upload x86_64 CI debug APK
@@ -188,7 +188,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: exambrodx-ci-debug-apk
-          path: app/build/outputs/apk/ci/standard/debug/app-ci-standard-debug.apk
+          path: app/build/outputs/apk/ciStandard/debug/app-ci-standard-debug.apk
           if-no-files-found: error
           retention-days: 14
 
@@ -208,7 +208,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: exambrodx-ci-debug-apk
-          path: app/build/outputs/apk/ci/standard/debug
+          path: app/build/outputs/apk/ciStandard/debug
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
