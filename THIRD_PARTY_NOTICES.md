@@ -16,6 +16,7 @@
 | Kotlin | Application language and runtime support | Apache License 2.0 |
 | Flutter SDK | Separate diagnostics surface | BSD 3-Clause (Flutter project license) |
 | Android System WebView | External exam-page renderer | Supplied and updated by the Android device/provider; consult the installed provider's notices |
+| ZXing Core 3.5.4 | Local QR decoding from a user-selected image | Apache License 2.0; `third_party/licenses/zxing-core-3.5.4-LICENSE.txt` |
 
 ## Bundled native typefaces
 
