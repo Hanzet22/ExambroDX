@@ -16,7 +16,7 @@ It is not an examination content platform, learning-management system, proctorin
 |---|---|
 | Repository visibility | Public |
 | Distribution | Standalone APK target |
-| Minimum Android version | API 29 / Android 10 |
+| Minimum Android version | API 31 / Android 12 |
 | Native ABI | arm64-v8a |
 | UI technology | Kotlin + Jetpack Compose; Java only for Android framework adapters where needed |
 | Web rendering | Embedded Android System WebView component |
@@ -121,7 +121,7 @@ The presence of multiple technologies is not a reason to duplicate responsibilit
 
 ## 9. Acceptance criteria for the first release
 
-- Installs and launches on Android 10 / API 29 or later on arm64-v8a.
+- Installs and launches on Android 12 / API 31 or later on arm64-v8a.
 - Native navigation and settings work without a network connection.
 - A valid HTTPS exam page can load and navigate.
 - Invalid schemes and disallowed navigation are handled safely.
