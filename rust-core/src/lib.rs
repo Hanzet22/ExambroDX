@@ -126,7 +126,9 @@ fn validated_domain(url: &Url) -> Option<String> {
     if final_label.bytes().all(|byte| byte.is_ascii_digit())
         || (final_label.starts_with("0x")
             && final_label.len() > 2
-            && final_label[2..].bytes().all(|byte| byte.is_ascii_hexdigit()))
+            && final_label[2..]
+                .bytes()
+                .all(|byte| byte.is_ascii_hexdigit()))
     {
         return None;
     }
@@ -209,9 +211,13 @@ mod tests {
 
     #[test]
     fn preserves_query_and_fragment_while_normalizing_dot_segments() {
-        let parsed = parse_initial_url("https://EXAM.example:443/a/../paper?attempt=7#section").unwrap();
+        let parsed =
+            parse_initial_url("https://EXAM.example:443/a/../paper?attempt=7#section").unwrap();
         assert_eq!(parsed.origin.host, "exam.example");
-        assert_eq!(parsed.normalized_url, "https://exam.example/paper?attempt=7#section");
+        assert_eq!(
+            parsed.normalized_url,
+            "https://exam.example/paper?attempt=7#section"
+        );
     }
 
     #[test]
@@ -234,14 +240,34 @@ mod tests {
 
     #[test]
     fn validates_hostname_only_allowlist_entries() {
-        assert_eq!(parse_allowed_host("EXAMPLE.com"), Some("example.com".into()));
-        assert_eq!(parse_allowed_host("login.example.com"), Some("login.example.com".into()));
+        assert_eq!(
+            parse_allowed_host("EXAMPLE.com"),
+            Some("example.com".into())
+        );
+        assert_eq!(
+            parse_allowed_host("login.example.com"),
+            Some("login.example.com".into())
+        );
         for input in [
-            "", "https://example.com", "example.com/path", "example.com:443",
-            "*.example.com", ".example.com", "example.com.", "user@example.com",
-            "example.com?x=1", "example.com#fragment", "%65xample.com", "127.0.0.1",
-            "2130706433", "0x7f000001", "example.123", "[::1]", "example..com",
-            "-bad.example", "bad-.example",
+            "",
+            "https://example.com",
+            "example.com/path",
+            "example.com:443",
+            "*.example.com",
+            ".example.com",
+            "example.com.",
+            "user@example.com",
+            "example.com?x=1",
+            "example.com#fragment",
+            "%65xample.com",
+            "127.0.0.1",
+            "2130706433",
+            "0x7f000001",
+            "example.123",
+            "[::1]",
+            "example..com",
+            "-bad.example",
+            "bad-.example",
         ] {
             assert!(parse_allowed_host(input).is_none(), "accepted: {input}");
         }
@@ -259,25 +285,45 @@ mod tests {
     fn rejects_idna2003_sharp_s_mapping_when_it_disagrees_with_whatwg() {
         let java_idna2003_host = hosts(&["fass.de"]);
         let whatwg_host = hosts(&["xn--fa-hia.de"]);
-        assert!(!allows_main_frame_navigation("https://faß.de/", &java_idna2003_host));
-        assert!(allows_main_frame_navigation("https://faß.de/", &whatwg_host));
+        assert!(!allows_main_frame_navigation(
+            "https://faß.de/",
+            &java_idna2003_host
+        ));
+        assert!(allows_main_frame_navigation(
+            "https://faß.de/",
+            &whatwg_host
+        ));
     }
 
     #[test]
     fn exact_host_matching_does_not_trust_subdomains() {
         let allowed = hosts(&["example.com"]);
-        assert!(allows_main_frame_navigation("https://example.com/exam", &allowed));
-        assert!(!allows_main_frame_navigation("https://login.example.com/exam", &allowed));
-        assert!(!allows_main_frame_navigation("https://example.com.evil.test/", &allowed));
+        assert!(allows_main_frame_navigation(
+            "https://example.com/exam",
+            &allowed
+        ));
+        assert!(!allows_main_frame_navigation(
+            "https://login.example.com/exam",
+            &allowed
+        ));
+        assert!(!allows_main_frame_navigation(
+            "https://example.com.evil.test/",
+            &allowed
+        ));
         assert!(!allows_main_frame_navigation("http://example.com/", &allowed));
     }
 
     #[test]
     fn rejects_ip_literals_and_malformed_domains() {
         for input in [
-            "https://127.0.0.1/", "https://2130706433/", "https://0x7f000001/",
-            "https://example.123/", "https://[::1]/", "https://-bad.example/",
-            "https://bad-.example/", "https://bad..example/",
+            "https://127.0.0.1/",
+            "https://2130706433/",
+            "https://0x7f000001/",
+            "https://example.123/",
+            "https://[::1]/",
+            "https://-bad.example/",
+            "https://bad-.example/",
+            "https://bad..example/",
         ] {
             assert!(parse_initial_url(input).is_none(), "accepted: {input}");
         }
