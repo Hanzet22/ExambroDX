@@ -231,6 +231,7 @@ mod tests {
             "https://example.com\\@evil.test/",
             "https://example.com/white space",
             "https://%65xample.com/",
+            "https://example.0x/",
             "",
         ] {
             assert!(parse_initial_url(input).is_none(), "accepted: {input}");
