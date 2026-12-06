@@ -7,6 +7,7 @@ import android.database.Cursor
 import android.provider.OpenableColumns
 import android.net.Uri
 import android.net.ConnectivityManager
+import android.net.Network
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
@@ -57,6 +58,25 @@ class MainActivity : ComponentActivity() {
     private var addressValue by androidx.compose.runtime.mutableStateOf("")
     private var statusValue by androidx.compose.runtime.mutableStateOf("Ready. Enter an HTTPS examination URL.")
     private var privateDnsStatusValue by androidx.compose.runtime.mutableStateOf("Private DNS status unavailable.")
+    private var privateDnsCallbackRegistered = false
+    private val privateDnsNetworkCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) {
+            refreshPrivateDnsStatus()
+        }
+
+        override fun onLost(network: Network) {
+            refreshPrivateDnsStatus()
+        }
+
+        override fun onLinkPropertiesChanged(
+            network: Network,
+            linkProperties: android.net.LinkProperties
+        ) {
+            runOnUiThread {
+                privateDnsStatusValue = SystemDnsStatus.from(linkProperties).description
+            }
+        }
+    }
     private var progressValue by androidx.compose.runtime.mutableStateOf(0)
     private var canGoBackValue by androidx.compose.runtime.mutableStateOf(false)
     private var canGoForwardValue by androidx.compose.runtime.mutableStateOf(false)
@@ -853,6 +873,30 @@ class MainActivity : ComponentActivity() {
         val manager = getSystemService(ConnectivityManager::class.java)
         val properties = manager?.activeNetwork?.let { manager.getLinkProperties(it) }
         privateDnsStatusValue = SystemDnsStatus.from(properties).description
+    }
+
+    override fun onStart() {
+        super.onStart()
+        val manager = getSystemService(ConnectivityManager::class.java) ?: return
+        if (!privateDnsCallbackRegistered) {
+            runCatching { manager.registerDefaultNetworkCallback(privateDnsNetworkCallback) }
+                .onSuccess { privateDnsCallbackRegistered = true }
+                .onFailure {
+                    privateDnsStatusValue = "Private DNS status unavailable; Android network callback could not be registered."
+                }
+        }
+        refreshPrivateDnsStatus()
+    }
+
+    override fun onStop() {
+        if (privateDnsCallbackRegistered) {
+            runCatching {
+                getSystemService(ConnectivityManager::class.java)
+                    ?.unregisterNetworkCallback(privateDnsNetworkCallback)
+            }
+            privateDnsCallbackRegistered = false
+        }
+        super.onStop()
     }
 
     override fun onResume() {
