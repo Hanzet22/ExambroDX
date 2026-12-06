@@ -41,6 +41,8 @@ interface BrowserEngine {
         fun onHttpError(url: String, statusCode: Int) {}
         fun onTlsError(url: String) {}
         fun onUnsafeResource(url: String) {}
+        /** External-scheme or explicitly external navigation; the renderer must cancel it. */
+        fun onExternalNavigationRequest(uri: Uri) {}
 
         /** The host must complete the callback with selected content URIs or null. */
         fun onFileChooser(
