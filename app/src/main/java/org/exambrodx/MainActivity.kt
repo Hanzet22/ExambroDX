@@ -447,10 +447,8 @@ class MainActivity : ComponentActivity() {
                 confirmPassword.text.clear()
             }
             .setPositiveButton(ui("native.create_button")) { _, _ ->
-                val passwordChars = password.text.toString().toCharArray()
-                val confirmationChars = confirmPassword.text.toString().toCharArray()
-                password.text.clear()
-                confirmPassword.text.clear()
+                val passwordChars = password.takePasswordChars()
+                val confirmationChars = confirmPassword.takePasswordChars()
                 if (!passwordChars.contentEquals(confirmationChars)) {
                     statusValue = ui("native.password_mismatch")
                     passwordChars.fill('\u0000')
@@ -638,6 +636,14 @@ class MainActivity : ComponentActivity() {
         )
     }
 
+    private fun EditText.takePasswordChars(): CharArray {
+        val editable = text
+        val result = CharArray(editable.length)
+        editable.getChars(0, editable.length, result, 0)
+        editable.clear()
+        return result
+    }
+
     private fun promptEdxPassword(uri: Uri) {
         val password = EditText(this).apply {
             hint = "Package password"
@@ -650,8 +656,7 @@ class MainActivity : ComponentActivity() {
             .setNegativeButton(ui("native.cancel")) { _, _ -> password.text.clear() }
             .setOnCancelListener { password.text.clear() }
             .setPositiveButton(ui("native.unlock_action")) { _, _ ->
-                val passwordChars = password.text.toString().toCharArray()
-                password.text.clear()
+                val passwordChars = password.takePasswordChars()
                 statusValue = "Authenticating and validating .edx package…"
                 Thread {
                     val result = runCatching {
