@@ -57,7 +57,9 @@ object ExamUrlPolicy {
     }
 
     private fun rawAuthority(raw: String): String? {
-        val afterScheme = raw.substringAfter("://", missingDelimiterValue = "")
+        val separator = raw.indexOf("://")
+        if (separator <= 0) return null
+        val afterScheme = raw.substring(separator + 3)
         if (afterScheme.isEmpty()) return null
         return afterScheme.substringBefore('/').substringBefore('?').substringBefore('#')
             .takeIf { it.isNotBlank() }
