@@ -77,6 +77,7 @@ internal fun ExambroBrowserScreen(
     importedQuestionCount: Int,
     onImportFile: () -> Unit,
     onScanQr: () -> Unit,
+    onImportQrImage: () -> Unit,
     onCreateEdx: () -> Unit,
     onStartExam: () -> Unit,
     onCreateShortcut: () -> Unit,
@@ -126,7 +127,7 @@ internal fun ExambroBrowserScreen(
                 when (selectedTab) {
                     ExamTab.Home -> HomePage(
                         address, onAddressChange, status, progress, canGoBack, canGoForward, isLoading, browserView, currentUrl,
-                        onOpen, onBack, onForward, onReload, onStop, onImportFile, onScanQr,
+                        onOpen, onBack, onForward, onReload, onStop, onImportFile, onScanQr, onImportQrImage,
                         onShowRequirements = { onTabSelected(ExamTab.Requirements) }, language = language
                     )
                     ExamTab.Setting -> SettingsPage(
@@ -164,6 +165,7 @@ private fun HomePage(
     onStop: () -> Unit,
     onImportFile: () -> Unit,
     onScanQr: () -> Unit,
+    onImportQrImage: () -> Unit,
     onShowRequirements: () -> Unit,
     language: String
 ) {
@@ -231,6 +233,12 @@ private fun HomePage(
             Button(onClick = onScanQr, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
                 Text(locale.text("home.scan_qr"))
             }
+        }
+        Button(
+            onClick = onImportQrImage,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
+        ) {
+            Text(locale.text("home.import_qr_image"))
         }
         Button(onClick = { onAddressChange(linkDraft); onShowRequirements() },
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
