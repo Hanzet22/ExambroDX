@@ -34,7 +34,7 @@ Owns UI, Activity lifecycle, user preferences, Android permissions, intents, doc
 
 `app/src/main/java/org/exambrodx/browser/BrowserEngine.kt` defines the renderer-independent surface and event contract. It covers navigation decisions, loading state, page errors, TLS/Safe Browsing signals, file chooser requests, history controls, website-data clearing, and lifecycle release.
 
-The contract is an architectural seam, not a claim that the migration is complete. The current `MainActivity` still configures and calls Android System WebView directly. The next step is to move those callbacks and operations into a WebView adapter, then make the Activity consume only `BrowserEngine`. GeckoView will implement the same contract only after callback semantics and security behavior have been mapped and tested.
+The contract is an architectural seam. `WebViewBrowserEngine` now owns the current renderer's setup, callbacks, navigation decisions, file chooser, website-data clearing, and destruction. `MainActivity` consumes `BrowserEngine` and owns the URL allowlist policy and native UI state. GeckoView will implement the same contract only after callback semantics and security behavior have been mapped and tested.
 
 ### Rust core
 
