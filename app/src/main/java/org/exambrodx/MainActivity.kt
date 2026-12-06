@@ -872,7 +872,8 @@ class MainActivity : ComponentActivity() {
     private fun refreshPrivateDnsStatus() {
         val manager = getSystemService(ConnectivityManager::class.java)
         val properties = manager?.activeNetwork?.let { manager.getLinkProperties(it) }
-        privateDnsStatusValue = SystemDnsStatus.from(properties).description
+        val description = SystemDnsStatus.from(properties).description
+        runOnUiThread { privateDnsStatusValue = description }
     }
 
     override fun onStart() {
