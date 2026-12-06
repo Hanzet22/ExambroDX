@@ -32,7 +32,7 @@ cp "$SOURCE/pigeons/messages.dart" "$MODULE/pigeons/messages.dart"
 
 (cd "$MODULE" && flutter pub get)
 
-# Generate both sides from one contract. Kotlin output lives under app/build
+# Generate both sides from one contract. Kotlin output lives in the tools source set
 # and is intentionally regenerated rather than committed as generated source.
 mkdir -p "$(dirname "$PIGEON_KOTLIN_OUT")" "$MODULE/lib/src/pigeon"
 (

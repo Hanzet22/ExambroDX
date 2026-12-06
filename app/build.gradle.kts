@@ -131,6 +131,7 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
+    implementation("com.google.zxing:core:3.5.4")
     implementation("androidx.fragment:fragment:1.9.1")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
     if (providers.gradleProperty("includeFlutterTools").orNull == "true") {

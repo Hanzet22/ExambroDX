@@ -61,6 +61,7 @@ internal fun ExambroBrowserScreen(
     address: String,
     onAddressChange: (String) -> Unit,
     status: String,
+    privateDnsStatus: String,
     progress: Int,
     canGoBack: Boolean,
     canGoForward: Boolean,
@@ -76,6 +77,7 @@ internal fun ExambroBrowserScreen(
     importedQuestionCount: Int,
     onImportFile: () -> Unit,
     onScanQr: () -> Unit,
+    onImportQrImage: () -> Unit,
     onCreateEdx: () -> Unit,
     onStartExam: () -> Unit,
     onCreateShortcut: () -> Unit,
@@ -125,11 +127,11 @@ internal fun ExambroBrowserScreen(
                 when (selectedTab) {
                     ExamTab.Home -> HomePage(
                         address, onAddressChange, status, progress, canGoBack, canGoForward, isLoading, browserView, currentUrl,
-                        onOpen, onBack, onForward, onReload, onStop, onImportFile, onScanQr,
+                        onOpen, onBack, onForward, onReload, onStop, onImportFile, onScanQr, onImportQrImage,
                         onShowRequirements = { onTabSelected(ExamTab.Requirements) }, language = language
                     )
                     ExamTab.Setting -> SettingsPage(
-                        status, onAllowedHosts, onClearWebsiteData, showFlutterTools, onOpenFlutterTools,
+                        status, privateDnsStatus, onAllowedHosts, onClearWebsiteData, showFlutterTools, onOpenFlutterTools,
                         onPinApp, onOpenDiagnosticLogs, appearanceProfile, onAppearanceProfileChange,
                         nativeTypefaceProfile, onNativeTypefaceProfileChange, language, onLanguageChange
                     )
@@ -163,6 +165,7 @@ private fun HomePage(
     onStop: () -> Unit,
     onImportFile: () -> Unit,
     onScanQr: () -> Unit,
+    onImportQrImage: () -> Unit,
     onShowRequirements: () -> Unit,
     language: String
 ) {
@@ -231,6 +234,12 @@ private fun HomePage(
                 Text(locale.text("home.scan_qr"))
             }
         }
+        Button(
+            onClick = onImportQrImage,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
+        ) {
+            Text(locale.text("home.import_qr_image"))
+        }
         Button(onClick = { onAddressChange(linkDraft); onShowRequirements() },
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
             Text(locale.text("home.device_requirements"))
@@ -276,6 +285,7 @@ private fun HomePage(
 @Composable
 private fun SettingsPage(
     status: String,
+    privateDnsStatus: String,
     onAllowedHosts: () -> Unit,
     onClearWebsiteData: () -> Unit,
     showFlutterTools: Boolean,
@@ -295,6 +305,15 @@ private fun SettingsPage(
     ) {
         Text(AppLanguage.fromTag(language).text("settings.title"), style = MaterialTheme.typography.headlineMedium)
         Text(AppLanguage.fromTag(language).text("settings.local_only"))
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Android network and Private DNS", style = MaterialTheme.typography.titleMedium)
+                Text(privateDnsStatus, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Hostname resolution remains owned by Android.", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp).selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(AppLanguage.fromTag(language).text("settings.language"), style = MaterialTheme.typography.titleMedium)

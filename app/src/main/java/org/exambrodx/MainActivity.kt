@@ -6,6 +6,10 @@ import android.content.Intent
 import android.database.Cursor
 import android.provider.OpenableColumns
 import android.net.Uri
+import android.net.ConnectivityManager
+import android.net.Network
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
@@ -24,6 +28,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import java.io.ByteArrayOutputStream
+import java.util.concurrent.Executors
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
@@ -38,6 +43,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.activity.OnBackPressedCallback
+import org.exambrodx.network.SystemDnsStatus
 import org.exambrodx.security.ExamOrigin
 import org.exambrodx.security.ExamUrlPolicy
 import org.exambrodx.security.NativeExamUrlPolicy
@@ -51,9 +57,30 @@ import org.exambrodx.platform.ObscuredTouchPolicy
 
 class MainActivity : ComponentActivity() {
     private lateinit var browserEngine: BrowserEngine
+    private val qrImageDecodeExecutor = Executors.newSingleThreadExecutor()
     private fun ui(key: String): String = AppLanguage.fromTag(appLanguageValue).text(key)
     private var addressValue by androidx.compose.runtime.mutableStateOf("")
     private var statusValue by androidx.compose.runtime.mutableStateOf("Ready. Enter an HTTPS examination URL.")
+    private var privateDnsStatusValue by androidx.compose.runtime.mutableStateOf("Private DNS status unavailable.")
+    private var privateDnsCallbackRegistered = false
+    private val privateDnsNetworkCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) {
+            refreshPrivateDnsStatus()
+        }
+
+        override fun onLost(network: Network) {
+            refreshPrivateDnsStatus()
+        }
+
+        override fun onLinkPropertiesChanged(
+            network: Network,
+            linkProperties: android.net.LinkProperties
+        ) {
+            runOnUiThread {
+                privateDnsStatusValue = SystemDnsStatus.from(linkProperties).description
+            }
+        }
+    }
     private var progressValue by androidx.compose.runtime.mutableStateOf(0)
     private var canGoBackValue by androidx.compose.runtime.mutableStateOf(false)
     private var canGoForwardValue by androidx.compose.runtime.mutableStateOf(false)
@@ -136,6 +163,9 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+    private val importQrImage = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        handleQrImageSelection(uri)
+    }
     private var examOrigin: ExamOrigin? = null
     private var allowedHosts: Set<String> = emptySet()
     private var pendingFileCallback: ((List<Uri>?) -> Unit)? = null
@@ -164,6 +194,7 @@ class MainActivity : ComponentActivity() {
         browserEngine = BrowserEngineFactory.createProduction(this)
         userAgentValue = browserEngine.defaultUserAgent
         configureBrowser()
+        refreshPrivateDnsStatus()
         browserBackCallback = object : OnBackPressedCallback(false) {
             override fun handleOnBackPressed() {
                 if (browserEngine.canGoBack) {
@@ -197,6 +228,7 @@ class MainActivity : ComponentActivity() {
                 address = addressValue,
                 onAddressChange = { addressValue = it },
                 status = statusValue,
+                privateDnsStatus = privateDnsStatusValue,
                 progress = progressValue,
                 canGoBack = canGoBackValue,
                 canGoForward = canGoForwardValue,
@@ -214,6 +246,7 @@ class MainActivity : ComponentActivity() {
                 importedFileName = importedFileNameValue,
                 onImportFile = { importExamDocument.launch(arrayOf("*/*")) },
                 onScanQr = { scanExamQr() },
+                onImportQrImage = { importQrImage.launch("image/*") },
                 onCreateEdx = { promptCreateEdx() },
                 importedExamTitle = importedExamTitleValue,
                 importedQuestionCount = importedExam?.questions?.size ?: 0,
@@ -729,30 +762,113 @@ class MainActivity : ComponentActivity() {
             .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
             .enableAutoZoom()
             .build()
-        statusValue = AppLanguage.fromTag(appLanguageValue).text("status.qr_opening")
+        statusValue = ui("status.qr_opening")
         GmsBarcodeScanning.getClient(this, options)
             .startScan()
             .addOnSuccessListener { barcode ->
                 val scannedValue = barcode.rawValue?.trim()
-                if (scannedValue.isNullOrEmpty()) {
-                    statusValue = AppLanguage.fromTag(appLanguageValue).text("status.qr_empty")
-                } else {
-                    addressValue = scannedValue
-                    openAddress(scannedValue)
+                val parsed = scannedValue?.let(ExamUrlPolicy::parseInitialUrl)
+                when {
+                    parsed == null -> statusValue = ui("status.invalid_https")
+                    !NativeExamUrlPolicy.allowsMainFrameNavigation(
+                        parsed.first.toString(), setOf(parsed.second.host)
+                    ) -> statusValue = ui("status.invalid_https")
+                    else -> {
+                        addressValue = parsed.first.toString()
+                        statusValue = ui("status.qr_review")
+                    }
                 }
             }
             .addOnCanceledListener {
-                statusValue = AppLanguage.fromTag(appLanguageValue).text("status.qr_cancelled")
+                statusValue = ui("status.qr_cancelled")
             }
             .addOnFailureListener {
-                statusValue = AppLanguage.fromTag(appLanguageValue).text("status.qr_unavailable")
+                statusValue = ui("status.qr_unavailable")
             }
+    }
+
+    private fun handleQrImageSelection(uri: Uri?) {
+        if (uri == null) {
+            statusValue = ui("status.qr_image_cancelled")
+            return
+        }
+        if (!uri.scheme.equals("content", ignoreCase = true)) {
+            statusValue = ui("status.qr_image_unreadable")
+            return
+        }
+
+        statusValue = ui("status.qr_image_decoding")
+        qrImageDecodeExecutor.submit {
+            val decoded = runCatching { decodeQrImage(uri) }.getOrNull()
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (decoded.isNullOrBlank()) {
+                    statusValue = ui("status.qr_image_no_code")
+                    return@runOnUiThread
+                }
+                val parsed = ExamUrlPolicy.parseInitialUrl(decoded.trim())
+                if (parsed == null) {
+                    statusValue = ui("status.qr_image_invalid")
+                    return@runOnUiThread
+                }
+                val normalizedUrl = parsed.first.toString()
+                if (!NativeExamUrlPolicy.allowsMainFrameNavigation(
+                        normalizedUrl, setOf(parsed.second.host)
+                    )
+                ) {
+                    statusValue = ui("status.qr_image_invalid")
+                    return@runOnUiThread
+                }
+                addressValue = normalizedUrl
+                statusValue = ui("status.qr_review")
+            }
+        }
+    }
+
+    private fun decodeQrImage(uri: Uri): String? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        contentResolver.openInputStream(uri)?.use {
+            BitmapFactory.decodeStream(it, null, bounds)
+        } ?: return null
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+
+        var sampleSize = 1
+        while (maxOf(bounds.outWidth / sampleSize, bounds.outHeight / sampleSize) > 2048) {
+            sampleSize *= 2
+        }
+        val options = BitmapFactory.Options().apply {
+            inSampleSize = sampleSize
+            inPreferredConfig = Bitmap.Config.RGB_565
+        }
+        val bitmap = contentResolver.openInputStream(uri)?.use {
+            BitmapFactory.decodeStream(it, null, options)
+        } ?: return null
+
+        try {
+            val width = bitmap.width
+            val height = bitmap.height
+            if (width <= 0 || height <= 0 || width.toLong() * height.toLong() > 4_194_304L) {
+                return null
+            }
+            val pixels = IntArray(width * height)
+            bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
+            return org.exambrodx.security.QrCodeDecoder.decodePixels(width, height, pixels)
+        } finally {
+            bitmap.recycle()
+        }
     }
 
     private fun openAddress(rawAddress: String) {
         val parsed = ExamUrlPolicy.parseInitialUrl(rawAddress)
         if (parsed == null) {
-            statusValue = AppLanguage.fromTag(appLanguageValue).text("status.invalid_https")
+            statusValue = ui("status.invalid_https")
+            return
+        }
+        if (!NativeExamUrlPolicy.allowsMainFrameNavigation(
+                parsed.first.toString(), setOf(parsed.second.host)
+            )
+        ) {
+            statusValue = ui("status.invalid_https")
             return
         }
         examOrigin = parsed.second
@@ -844,8 +960,40 @@ class MainActivity : ComponentActivity() {
         super.onPause()
     }
 
+    private fun refreshPrivateDnsStatus() {
+        val manager = getSystemService(ConnectivityManager::class.java)
+        val properties = manager?.activeNetwork?.let { manager.getLinkProperties(it) }
+        val description = SystemDnsStatus.from(properties).description
+        runOnUiThread { privateDnsStatusValue = description }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        val manager = getSystemService(ConnectivityManager::class.java) ?: return
+        if (!privateDnsCallbackRegistered) {
+            runCatching { manager.registerDefaultNetworkCallback(privateDnsNetworkCallback) }
+                .onSuccess { privateDnsCallbackRegistered = true }
+                .onFailure {
+                    privateDnsStatusValue = "Private DNS status unavailable; Android network callback could not be registered."
+                }
+        }
+        refreshPrivateDnsStatus()
+    }
+
+    override fun onStop() {
+        if (privateDnsCallbackRegistered) {
+            runCatching {
+                getSystemService(ConnectivityManager::class.java)
+                    ?.unregisterNetworkCallback(privateDnsNetworkCallback)
+            }
+            privateDnsCallbackRegistered = false
+        }
+        super.onStop()
+    }
+
     override fun onResume() {
         super.onResume()
+        refreshPrivateDnsStatus()
         if (::browserEngine.isInitialized) browserEngine.onResume()
     }
 
@@ -855,6 +1003,7 @@ class MainActivity : ComponentActivity() {
         pendingFileCallback = null
         DiagnosticLogStore.info(applicationContext, "Activity", "MainActivity destroyed")
         if (::browserEngine.isInitialized) browserEngine.destroy()
+        qrImageDecodeExecutor.shutdownNow()
         super.onDestroy()
     }
 
