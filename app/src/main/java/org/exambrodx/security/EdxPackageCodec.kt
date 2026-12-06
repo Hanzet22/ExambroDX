@@ -175,7 +175,7 @@ object EdxPackageCodec {
         val blockInput = ByteBuffer.allocate(salt.size + 4).put(salt).putInt(1).array()
         var u = ByteArray(0)
         val accumulator = ByteArray(32)
-        try {
+        return try {
             val mac = Mac.getInstance("HmacSHA256")
             mac.init(SecretKeySpec(passwordBytes, "HmacSHA256"))
             u = mac.doFinal(blockInput)
