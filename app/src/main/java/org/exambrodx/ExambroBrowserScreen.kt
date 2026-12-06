@@ -61,6 +61,7 @@ internal fun ExambroBrowserScreen(
     address: String,
     onAddressChange: (String) -> Unit,
     status: String,
+    privateDnsStatus: String,
     progress: Int,
     canGoBack: Boolean,
     canGoForward: Boolean,
@@ -129,7 +130,7 @@ internal fun ExambroBrowserScreen(
                         onShowRequirements = { onTabSelected(ExamTab.Requirements) }, language = language
                     )
                     ExamTab.Setting -> SettingsPage(
-                        status, onAllowedHosts, onClearWebsiteData, showFlutterTools, onOpenFlutterTools,
+                        status, privateDnsStatus, onAllowedHosts, onClearWebsiteData, showFlutterTools, onOpenFlutterTools,
                         onPinApp, onOpenDiagnosticLogs, appearanceProfile, onAppearanceProfileChange,
                         nativeTypefaceProfile, onNativeTypefaceProfileChange, language, onLanguageChange
                     )
@@ -276,6 +277,7 @@ private fun HomePage(
 @Composable
 private fun SettingsPage(
     status: String,
+    privateDnsStatus: String,
     onAllowedHosts: () -> Unit,
     onClearWebsiteData: () -> Unit,
     showFlutterTools: Boolean,
@@ -295,6 +297,15 @@ private fun SettingsPage(
     ) {
         Text(AppLanguage.fromTag(language).text("settings.title"), style = MaterialTheme.typography.headlineMedium)
         Text(AppLanguage.fromTag(language).text("settings.local_only"))
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Android network and Private DNS", style = MaterialTheme.typography.titleMedium)
+                Text(privateDnsStatus, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Hostname resolution remains owned by Android.", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp).selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(AppLanguage.fromTag(language).text("settings.language"), style = MaterialTheme.typography.titleMedium)
