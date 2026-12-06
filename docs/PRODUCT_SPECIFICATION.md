@@ -16,10 +16,10 @@ It is not an examination content platform, learning-management system, proctorin
 |---|---|
 | Repository visibility | Public |
 | Distribution | Standalone APK target |
-| Minimum Android version | API 31 / Android 12 |
+| Minimum Android version | API 29 / Android 10 |
 | Native ABI | arm64-v8a |
 | UI technology | Native Android UI: Kotlin + Java |
-| Web rendering | Embedded Android System WebView component |
+| Web rendering | Current: Android System WebView; planned migration: Mozilla GeckoView |
 | Native modules | Rust + C++/NDK + Go integration only where justified |
 | ExambroDX backend | None |
 | ExambroDX accounts | None |
@@ -89,11 +89,11 @@ The initial release must not require an ExambroDX account, QR-code account bindi
 
 ## 6. Browser-engine decision
 
-The application shell, navigation controls, settings, dialogs, and lifecycle are native Android UI.
+The application shell, navigation controls, settings, dialogs, and lifecycle remain native Android UI.
 
-Web-based exam pages require a browser engine. The initial implementation will use Android System WebView as an embedded rendering component. This is not a WebView wrapper: the application is a native Android product that uses WebView only to render external web documents.
+The checked-in implementation currently uses Android System WebView. The target migration is Mozilla GeckoView because ExambroDX is a browser-oriented native application and needs a bundled, consistently versioned rendering engine. GeckoView is not a drop-in replacement: navigation delegates, runtime/session lifecycle, permissions, file selection, downloads, accessibility, and crash handling must be ported and tested explicitly.
 
-A separately bundled Chromium/Gecko engine is out of scope for the first release because it would materially increase APK size, update responsibility, and security-maintenance burden.
+The migration is staged. Do not remove the current renderer or claim GeckoView support until the GeckoView adapter passes feature-parity, security, accessibility, ABI, and API 29 runtime validation. Keep GeckoView on a pinned Stable channel release and maintain a security-update process; do not ship Nightly as the production engine.
 
 ## 7. Language responsibilities
 

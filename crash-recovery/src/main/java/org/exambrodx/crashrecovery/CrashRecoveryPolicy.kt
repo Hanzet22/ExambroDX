@@ -1,6 +1,8 @@
 package org.exambrodx.crashrecovery
 
+import android.annotation.TargetApi
 import android.app.ApplicationExitInfo
+import android.os.Build
 
 internal object CrashRecoveryPolicy {
     internal data class ExitRecord(
@@ -16,6 +18,7 @@ internal object CrashRecoveryPolicy {
      * for the same PID within seconds. Reconcile near-adjacent records for one
      * PID before evaluating exit order, retaining a crash reason when present.
      */
+    @TargetApi(Build.VERSION_CODES.R)
     fun newestConsecutiveCrash(
         records: List<ExitRecord>,
         processName: String,
@@ -56,6 +59,34 @@ internal object CrashRecoveryPolicy {
         return latestUnhandled[0].timestamp
     }
 
+    /**
+     * API 29 fallback: count two recent persisted uncaught Java/Kotlin crashes.
+     * This is deliberately narrower than ApplicationExitInfo: it cannot detect
+     * native crashes, ANRs, force-stops, or OS process kills.
+     */
+    fun newestFallbackCrash(
+        timestamps: List<Long>,
+        baselineTimestamp: Long,
+        lastNotifiedTimestamp: Long,
+        nowTimestamp: Long,
+        maxAgeMs: Long
+    ): Long? {
+        if (maxAgeMs <= 0L) return null
+        val eligible = timestamps.asSequence()
+            .filter {
+                it > baselineTimestamp &&
+                    it > lastNotifiedTimestamp &&
+                    it <= nowTimestamp &&
+                    nowTimestamp - it <= maxAgeMs
+            }
+            .distinct()
+            .sorted()
+            .toList()
+        if (eligible.size < 2) return null
+        return eligible.last()
+    }
+
+    @TargetApi(Build.VERSION_CODES.R)
     private fun isCrash(reason: Int): Boolean =
         reason == ApplicationExitInfo.REASON_CRASH ||
             reason == ApplicationExitInfo.REASON_CRASH_NATIVE
