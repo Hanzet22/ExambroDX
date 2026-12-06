@@ -15,6 +15,12 @@ interface BrowserEngine {
 
     val canGoBack: Boolean
     val canGoForward: Boolean
+    val currentUrl: String?
+    val defaultUserAgent: String
+
+    fun setUserAgentOverride(userAgent: String?)
+    fun onPause() {}
+    fun onResume() {}
 
     fun setClient(client: Client)
     fun loadUrl(url: String)
