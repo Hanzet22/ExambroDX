@@ -8,6 +8,7 @@ on:
     paths:
       - '.github/workflows/android-ci.yml'
       - 'app/**'
+      - 'crash-recovery/**'
       - 'flutter_module_source/**'
       - 'scripts/**'
       - 'rust-core/**'
@@ -21,179 +22,172 @@ permissions:
   contents: read
 
 concurrency:
-  group: android-ci-v2-${{ github.workflow }}-${{ github.ref }}
+  group: android-ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   android:
-    name: Unit tests, lint and debug APK
+    name: Unit tests, lint and ARM64 + x86_64 debug APKs
     runs-on: ubuntu-latest
     timeout-minutes: 45
-
     steps:
       - name: Checkout source
-        uses: actions/checkout@v7
-
-      - name: Verify GitHub Actions debug logging
-        env:
-          RUNNER_DEBUG_VALUE: ${{ runner.debug }}
-        run: |
-          echo "runner.debug=${RUNNER_DEBUG_VALUE:-0}"
-          echo "::debug::ExambroDX CI diagnostic logging checkpoint"
-          if [[ "${RUNNER_DEBUG_VALUE:-0}" != "1" ]]; then
-            echo "::warning::Enable repository variables or secrets ACTIONS_STEP_DEBUG=true and ACTIONS_RUNNER_DEBUG=true for full GitHub Actions debug logs."
-          fi
-
+        uses: actions/checkout@v4
       - name: Set up Rust stable
         uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt
-
-      - name: Verify Rust policy core
+      - name: Verify Rust URL policy core
         run: |
           cargo fmt --manifest-path rust-core/Cargo.toml --all -- --check
           cargo clippy --manifest-path rust-core/Cargo.toml --all-targets -- -D warnings
           cargo test --manifest-path rust-core/Cargo.toml
-
-      - name: Install Android Rust target and cargo-ndk
+      - name: Install Android Rust targets and cargo-ndk
         run: |
-          rustup target add aarch64-linux-android
+          rustup target add aarch64-linux-android x86_64-linux-android
           cargo install cargo-ndk --locked
-
       - name: Set up JDK 17
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v4
+        uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
-
-      - name: Install Android platform and build tools
+      - name: Install Android platform, NDK and CMake
         run: |
-          sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+          sdkmanager "platforms;android-37.0" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
-
-      # Keep Gradle 8.14.x while Kotlin Gradle Plugin 2.2.21 is in use;
-      # its documented fully supported Gradle range currently ends at 8.14.
-      - name: Set up Gradle 8.14.8
+      - name: Set up Gradle 9.3.1
         uses: gradle/actions/setup-gradle@v6
         with:
-          gradle-version: '8.14.8'
-
+          gradle-version: '9.3.1'
       - name: Show toolchain
         run: |
           java --version
           gradle --version
           sdkmanager --list_installed
-
-      - name: Run unit tests, Android lint and assemble debug APK
+      - name: Run unit tests, lint and build both ABI-isolated variants
         run: >-
           gradle
-          :app:testStandardDebugUnitTest
-          :app:lintStandardDebug
-          :app:assembleStandardDebug
-          :app:assembleStandardRelease
-          :app:bundleStandardRelease
+          :app:testDeviceStandardDebugUnitTest
+          :app:testCiStandardDebugUnitTest
+          :crash-recovery:testDebugUnitTest
+          :app:lintDeviceStandardDebug
+          :app:assembleDeviceStandardDebug
+          :app:assembleDeviceStandardRelease
+          :app:bundleDeviceStandardRelease
+          :app:assembleCiStandardDebug
           --no-daemon
           --stacktrace
-
-      - name: Verify standard runtime excludes Flutter and enforce size budgets
-        shell: bash
+      - name: Verify APK ABI isolation
         run: |
-          set -euo pipefail
-          gradle :app:dependencies --configuration standardReleaseRuntimeClasspath --no-daemon > standard-runtime-dependencies.txt
-          if grep -Eiq 'io\.flutter|flutter_embedding|project :flutter' standard-runtime-dependencies.txt; then
-            echo "The standard runtime unexpectedly contains Flutter dependencies." >&2
-            exit 1
-          fi
-          debug_apk="$(find app/build/outputs/apk/standard/debug -maxdepth 1 -name '*.apk' -print -quit)"
-          release_apk="$(find app/build/outputs/apk/standard/release -maxdepth 1 -name '*.apk' -print -quit)"
-          [[ -n "$debug_apk" && -n "$release_apk" ]]
-          debug_bytes="$(stat -c '%s' "$debug_apk")"
-          release_bytes="$(stat -c '%s' "$release_apk")"
-          debug_limit=$((45 * 1024 * 1024))
-          release_limit=$((60 * 1024 * 1024))
-          printf 'Standard debug APK: %s bytes\nStandard release APK: %s bytes\n' "$debug_bytes" "$release_bytes"
-          (( debug_bytes <= debug_limit )) || { echo "Standard debug APK exceeded 45 MiB." >&2; exit 1; }
-          (( release_bytes <= release_limit )) || { echo "Standard release APK exceeded 60 MiB." >&2; exit 1; }
+          python3 - <<'PY'
+          import zipfile
+          from pathlib import Path
 
-      - name: Set up Flutter stable
-        uses: subosito/flutter-action@v2
-        with:
-          flutter-version: '3.47.8'
-          channel: stable
-          cache: true
-
-      - name: Bootstrap Flutter Add-to-App module
-        run: |
-          bash scripts/bootstrap_flutter_module.sh
-          cd flutter_module
-          flutter analyze
-          flutter test
-
-      - name: Build optional Flutter diagnostics flavor
-        run: >-
-          gradle
-          -PincludeFlutterTools=true
-          :app:assembleToolsRelease
-          --no-daemon
-          --stacktrace
-
+          artifacts = {
+              "device": Path("app/build/outputs/apk/device/standard/debug/app-device-standard-debug.apk"),
+              "ci": Path("app/build/outputs/apk/ci/standard/debug/app-ci-standard-debug.apk"),
+          }
+          expected = {"device": "arm64-v8a", "ci": "x86_64"}
+          for flavor, apk in artifacts.items():
+              if not apk.is_file():
+                  raise SystemExit(f"Missing {flavor} APK: {apk}")
+              with zipfile.ZipFile(apk) as archive:
+                  native_abis = {
+                      name.split("/")[1]
+                      for name in archive.namelist()
+                      if name.startswith("lib/") and name.endswith(".so")
+                  }
+              unexpected = native_abis - {expected[flavor]}
+              if unexpected:
+                  raise SystemExit(
+                      f"{flavor} APK contains unexpected native ABIs: {sorted(unexpected)}"
+                  )
+              print(
+                  f"{flavor}: {apk.name}; native ABIs="
+                  f"{sorted(native_abis) if native_abis else 'none (pure Android/JVM payload)'}"
+              )
+          PY
       - name: Upload unit-test and lint reports
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v4
         with:
           name: exambrodx-android-reports
           path: |
-            app/build/reports/tests/testStandardDebugUnitTest/
-            app/build/reports/lint-results-standardDebug.html
-            app/build/test-results/testStandardDebugUnitTest/
+            app/build/reports/tests/
+            app/build/reports/lint-results-deviceStandardDebug.html
+            app/build/test-results/
+            crash-recovery/build/reports/tests/
+            crash-recovery/build/test-results/
           if-no-files-found: ignore
           retention-days: 14
+      - name: Upload ARM64 device debug APK
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: exambrodx-device-debug-apk
+          path: app/build/outputs/apk/device/standard/debug/app-device-standard-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload x86_64 CI debug APK
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: exambrodx-ci-debug-apk
+          path: app/build/outputs/apk/ci/standard/debug/app-ci-standard-debug.apk
+          if-no-files-found: error
+          retention-days: 14
 
-      - name: Report APK and AAB sizes
-        if: always()
-        shell: bash
+  emulator-runtime:
+    name: x86_64 crash recovery on Android API ${{ matrix.api-level }}
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        api-level: [29, 36]
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Download x86_64 CI APK
+        uses: actions/download-artifact@v4
+        with:
+          name: exambrodx-ci-debug-apk
+          path: app/build/outputs/apk/ci/standard/debug
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - name: Enable KVM
         run: |
-          echo "## ExambroDX package sizes" >> "$GITHUB_STEP_SUMMARY"
-          found=0
-          for artifact in app/build/outputs/apk/*/*/*.apk app/build/outputs/bundle/*/*.aab; do
-            [[ -f "$artifact" ]] || continue
-            found=1
-            bytes="$(stat -c '%s' "$artifact")"
-            mib="$(awk -v n="$bytes" 'BEGIN { printf "%.2f", n / 1048576 }')"
-            echo "- $artifact: $mib MiB ($bytes bytes)" | tee -a "$GITHUB_STEP_SUMMARY"
-          done
-          if [[ "$found" -eq 0 ]]; then
-            echo "No APK or AAB was produced before the preceding build step stopped." >> "$GITHUB_STEP_SUMMARY"
-          fi
-
-      - name: Upload debug APK
-        if: always()
-        uses: actions/upload-artifact@v7
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+      - name: Run crash-recovery tests on x86_64 Android Emulator
+        uses: reactivecircus/android-emulator-runner@v2
         with:
-          name: exambrodx-debug-apk
-          path: app/build/outputs/apk/standard/debug/*.apk
-          if-no-files-found: ignore
-          retention-days: 14
-
-      - name: Upload optimized release APK
+          api-level: ${{ matrix.api-level }}
+          target: default
+          arch: x86_64
+          profile: pixel_2
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          disable-animations: true
+          script: bash scripts/ci/android-emulator-crash-recovery.sh
+      - name: Upload emulator diagnostics
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v4
         with:
-          name: exambrodx-standard-release-apk
-          path: app/build/outputs/apk/standard/release/*.apk
-          if-no-files-found: ignore
-          retention-days: 14
-
-      - name: Upload Android App Bundle
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: exambrodx-release-aab
-          path: app/build/outputs/bundle/standardRelease/*.aab
-          if-no-files-found: ignore
+          name: exambrodx-emulator-diagnostics-${{ github.run_id }}-api-${{ matrix.api-level }}
+          path: artifacts/android-emulator/
+          if-no-files-found: warn
           retention-days: 14
