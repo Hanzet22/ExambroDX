@@ -6,6 +6,7 @@ import android.content.Intent
 import android.database.Cursor
 import android.provider.OpenableColumns
 import android.net.Uri
+import android.net.ConnectivityManager
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
@@ -38,6 +39,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.activity.OnBackPressedCallback
+import org.exambrodx.network.SystemDnsStatus
 import org.exambrodx.security.ExamOrigin
 import org.exambrodx.security.ExamUrlPolicy
 import org.exambrodx.security.NativeExamUrlPolicy
@@ -54,6 +56,7 @@ class MainActivity : ComponentActivity() {
     private fun ui(key: String): String = AppLanguage.fromTag(appLanguageValue).text(key)
     private var addressValue by androidx.compose.runtime.mutableStateOf("")
     private var statusValue by androidx.compose.runtime.mutableStateOf("Ready. Enter an HTTPS examination URL.")
+    private var privateDnsStatusValue by androidx.compose.runtime.mutableStateOf("Private DNS status unavailable.")
     private var progressValue by androidx.compose.runtime.mutableStateOf(0)
     private var canGoBackValue by androidx.compose.runtime.mutableStateOf(false)
     private var canGoForwardValue by androidx.compose.runtime.mutableStateOf(false)
@@ -164,6 +167,7 @@ class MainActivity : ComponentActivity() {
         browserEngine = BrowserEngineFactory.createProduction(this)
         userAgentValue = browserEngine.defaultUserAgent
         configureBrowser()
+        refreshPrivateDnsStatus()
         browserBackCallback = object : OnBackPressedCallback(false) {
             override fun handleOnBackPressed() {
                 if (browserEngine.canGoBack) {
@@ -197,6 +201,7 @@ class MainActivity : ComponentActivity() {
                 address = addressValue,
                 onAddressChange = { addressValue = it },
                 status = statusValue,
+                privateDnsStatus = privateDnsStatusValue,
                 progress = progressValue,
                 canGoBack = canGoBackValue,
                 canGoForward = canGoForwardValue,
@@ -844,8 +849,15 @@ class MainActivity : ComponentActivity() {
         super.onPause()
     }
 
+    private fun refreshPrivateDnsStatus() {
+        val manager = getSystemService(ConnectivityManager::class.java)
+        val properties = manager?.activeNetwork?.let { manager.getLinkProperties(it) }
+        privateDnsStatusValue = SystemDnsStatus.from(properties).description
+    }
+
     override fun onResume() {
         super.onResume()
+        refreshPrivateDnsStatus()
         if (::browserEngine.isInitialized) browserEngine.onResume()
     }
 
