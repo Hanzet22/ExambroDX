@@ -45,6 +45,8 @@ import org.exambrodx.browser.BrowserEngineFactory
 import org.exambrodx.browser.FileChooserRequest
 import org.exambrodx.browser.NavigationDecision
 import org.exambrodx.browser.NavigationRequest
+import org.exambrodx.platform.AppPinning
+import org.exambrodx.platform.ObscuredTouchPolicy
 
 class MainActivity : ComponentActivity() {
     private lateinit var browserEngine: BrowserEngine
@@ -141,6 +143,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ObscuredTouchPolicy.enablePlatformFiltering(window.decorView)
+        DiagnosticLogStore.info(applicationContext, "Activity", "MainActivity created")
+        if (intent.getBooleanExtra(EXTRA_OPEN_DIAGNOSTIC_LOGS, false)) {
+            startActivity(Intent(this, DiagnosticLogsActivity::class.java))
+            finish()
+            return
+        }
         appearanceProfileValue = getSharedPreferences(PREFERENCES, MODE_PRIVATE)
             .getString(APPEARANCE_PROFILE_KEY, AppearanceProfile.FOLLOW_APP_DEFAULT.name)
             ?.let { stored -> runCatching { AppearanceProfile.valueOf(stored) }.getOrNull() }
@@ -238,6 +247,15 @@ class MainActivity : ComponentActivity() {
                         statusValue = "Flutter diagnostics are excluded from the lightweight debug build."
                     }
                 },
+                onPinApp = {
+                    statusValue = when (AppPinning.request(this)) {
+                        AppPinning.Result.Requested -> "Android screen pinning requested. Follow the system prompt to pin or exit."
+                        AppPinning.Result.Unavailable -> "Screen pinning is unavailable for this device or profile."
+                    }
+                },
+                onOpenDiagnosticLogs = {
+                    startActivity(Intent(this, DiagnosticLogsActivity::class.java))
+                },
                 appearanceProfile = appearanceProfileValue,
                 onAppearanceProfileChange = { profile ->
                     appearanceProfileValue = profile
@@ -282,6 +300,7 @@ class MainActivity : ComponentActivity() {
             override fun onPageStarted(url: String) {
                 currentUrlValue = url
                 addressValue = url
+                DiagnosticLogStore.info(applicationContext, "Browser", "Navigation started for host " + (Uri.parse(url).host ?: "unknown"))
                 isLoadingValue = true
                 progressValue = 0
                 statusValue = "Loading examination page…"
@@ -301,6 +320,7 @@ class MainActivity : ComponentActivity() {
             override fun onPageFinished(url: String) {
                 currentUrlValue = url
                 addressValue = url
+                DiagnosticLogStore.info(applicationContext, "Browser", "Navigation finished for host " + (Uri.parse(url).host ?: "unknown"))
                 isLoadingValue = false
                 progressValue = 100
                 statusValue = "Page loaded. Exam website is hosted externally."
@@ -311,6 +331,7 @@ class MainActivity : ComponentActivity() {
 
             override fun onLoadError(url: String, code: Int, description: String) {
                 isLoadingValue = false
+                DiagnosticLogStore.warn(applicationContext, "Browser", "Load failed for host " + (Uri.parse(url).host ?: "unknown") + " with code $code")
                 statusValue = "Page load failed ($code): $description"
             }
 
@@ -320,11 +341,13 @@ class MainActivity : ComponentActivity() {
 
             override fun onTlsError(url: String) {
                 isLoadingValue = false
+                DiagnosticLogStore.warn(applicationContext, "TLS", "Secure connection failed for host " + (Uri.parse(url).host ?: "unknown"))
                 statusValue = "Secure connection failed. Navigation was cancelled."
             }
 
             override fun onUnsafeResource(url: String) {
                 isLoadingValue = false
+                DiagnosticLogStore.warn(applicationContext, "SafeBrowsing", "Unsafe destination blocked for host " + (Uri.parse(url).host ?: "unknown"))
                 statusValue = "Unsafe destination blocked by Safe Browsing."
             }
 
@@ -828,6 +851,7 @@ class MainActivity : ComponentActivity() {
         pendingEdxBytes?.fill(0)
         pendingEdxBytes = null
         pendingFileCallback = null
+        DiagnosticLogStore.info(applicationContext, "Activity", "MainActivity destroyed")
         if (::browserEngine.isInitialized) browserEngine.destroy()
         super.onDestroy()
     }
@@ -841,6 +865,7 @@ class MainActivity : ComponentActivity() {
         private const val EXAM_SHORTCUTS_KEY = "local_exam_shortcuts"
         private const val MAX_EDX_PACKAGE_BYTES = 64 * 1024 * 1024
         private const val CURRENT_URL_KEY = "exambrodx_current_url"
+        private const val EXTRA_OPEN_DIAGNOSTIC_LOGS = "org.exambrodx.OPEN_DIAGNOSTIC_LOGS"
         private const val SELECTED_TAB_KEY = "exambrodx_selected_tab"
     }
 }
