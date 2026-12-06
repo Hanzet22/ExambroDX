@@ -87,29 +87,30 @@ jobs:
           import zipfile
           from pathlib import Path
 
-          artifacts = {
-              "device": Path("app/build/outputs/apk/device/standard/debug/app-device-standard-debug.apk"),
-              "ci": Path("app/build/outputs/apk/ci/standard/debug/app-ci-standard-debug.apk"),
-          }
+          output_root = Path("app/build/outputs/apk")
           expected = {"device": "arm64-v8a", "ci": "x86_64"}
-          for flavor, apk in artifacts.items():
-              if not apk.is_file():
-                  raise SystemExit(f"Missing {flavor} APK: {apk}")
+          for flavor, abi in expected.items():
+              filename = f"app-{flavor}-standard-debug.apk"
+              matches = sorted(output_root.rglob(filename))
+              if len(matches) != 1:
+                  found = sorted(str(path) for path in output_root.rglob("*.apk"))
+                  raise SystemExit(
+                      f"Expected exactly one {filename}, found {len(matches)}. "
+                      f"APK outputs: {found}"
+                  )
+              apk = matches[0]
               with zipfile.ZipFile(apk) as archive:
                   native_abis = {
                       name.split("/")[1]
                       for name in archive.namelist()
                       if name.startswith("lib/") and name.endswith(".so")
                   }
-              unexpected = native_abis - {expected[flavor]}
-              if unexpected:
+              if native_abis != {abi}:
                   raise SystemExit(
-                      f"{flavor} APK contains unexpected native ABIs: {sorted(unexpected)}"
+                      f"{flavor} APK must contain only {abi}; "
+                      f"found {sorted(native_abis)}"
                   )
-              print(
-                  f"{flavor}: {apk.name}; native ABIs="
-                  f"{sorted(native_abis) if native_abis else 'none (pure Android/JVM payload)'}"
-              )
+              print(f"{flavor}: {apk}; native ABIs={sorted(native_abis)}")
           PY
       - name: Set up Flutter stable
         uses: subosito/flutter-action@v2
