@@ -83,7 +83,7 @@ object ExamUrlPolicy {
         // WHATWG treats a numeric final label as an IPv4 candidate, including
         // decimal and hexadecimal integer forms. Reject it in the fallback too.
         val finalLabel = labels.last()
-        if (finalLabel.matches(Regex("(?i)(0x[0-9a-f]+|[0-9]+)"))) return false
+        if (finalLabel.matches(Regex("(?i)(0x[0-9a-f]*|[0-9]+)"))) return false
         return true
     }
 }
