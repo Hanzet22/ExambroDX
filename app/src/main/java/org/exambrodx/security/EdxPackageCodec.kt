@@ -24,6 +24,13 @@ import kotlinx.serialization.json.int
  * magic[8] || salt[16] || nonce[12] || AES-256-GCM ciphertext+tag.
  * The encrypted plaintext is a ZIP package containing manifest.json and exam/questions.json.
  */
+private class WipingByteArrayOutputStream : ByteArrayOutputStream() {
+    fun wipe() {
+        buf.fill(0)
+        reset()
+    }
+}
+
 object EdxPackageCodec {
     private val MAGIC = "EDXPKG01".toByteArray(StandardCharsets.US_ASCII)
     private const val SALT_BYTES = 16
@@ -50,7 +57,8 @@ object EdxPackageCodec {
         val normalizedExam = exam.copy(title = exam.title.trim(), description = exam.description.trim())
         val safeTitle = normalizedExam.title
         val manifest = """{"format":"edx","version":1,"title":"${jsonEscape(safeTitle)}","description":"${jsonEscape(exam.description.trim())}","encryption":"AES-256-GCM","createdAt":"${java.time.Instant.now()}"}"""
-        val plainZip = ByteArrayOutputStream().use { output ->
+        val output = WipingByteArrayOutputStream()
+        val plainZip = try {
             ZipOutputStream(output).use { zip ->
                 zip.putNextEntry(ZipEntry("manifest.json"))
                 zip.write(manifest.toByteArray(StandardCharsets.UTF_8))
@@ -60,6 +68,8 @@ object EdxPackageCodec {
                 zip.closeEntry()
             }
             output.toByteArray()
+        } finally {
+            output.wipe()
         }
         val maximumPlaintextBytes = MAX_PACKAGE_BYTES - HEADER_BYTES - TAG_BYTES
         require(plainZip.size <= maximumPlaintextBytes) { "Package exceeds the size limit." }
