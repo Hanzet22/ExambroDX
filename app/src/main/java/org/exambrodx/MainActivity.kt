@@ -161,6 +161,7 @@ class MainActivity : ComponentActivity() {
         appLanguageValue = getSharedPreferences(PREFERENCES, MODE_PRIVATE)
             .getString(APP_LANGUAGE_KEY, AppLanguage.EN_US.tag)?.let { AppLanguage.fromTag(it).tag } ?: AppLanguage.EN_US.tag
         browserEngine = BrowserEngineFactory.createProduction(this)
+        userAgentValue = browserEngine.defaultUserAgent
         configureBrowser()
         browserBackCallback = object : OnBackPressedCallback(false) {
             override fun handleOnBackPressed() {
@@ -206,7 +207,7 @@ class MainActivity : ComponentActivity() {
                 userAgent = userAgentValue,
                 onUserAgentApply = { requested ->
                     browserEngine.setUserAgentOverride(requested.ifBlank { null })
-                    userAgentValue = requested
+                    userAgentValue = requested.ifBlank { browserEngine.defaultUserAgent }
                     statusValue = if (requested.isBlank()) "System default User-Agent restored." else "Custom User-Agent applied. Reload the page to use it."
                 },
                 importedFileName = importedFileNameValue,
