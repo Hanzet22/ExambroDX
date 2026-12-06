@@ -216,11 +216,12 @@ class GeckoViewBrowserEngine(context: Context) : BrowserEngine {
 
                 val result = GeckoResult<GeckoSession.PromptDelegate.PromptResponse>()
                 pendingFileResult = result
-                val deliver: (List<Uri>?) -> Unit = { selected ->
-                    if (pendingFilePrompt === prompt) {
-                        pendingFilePrompt = null
-                        pendingFileResult = null
-                    }
+                val deliver: (List<Uri>?) -> Unit = deliver@{ selected ->
+                    // The picker may return after the prompt was dismissed or the engine
+                    // was destroyed. Never complete a stale Gecko prompt or clear a newer one.
+                    if (pendingFilePrompt !== prompt) return@deliver
+                    pendingFilePrompt = null
+                    pendingFileResult = null
                     val safeUris = selected
                         ?.filter { it.scheme == "content" }
                         ?.distinct()
