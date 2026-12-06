@@ -111,6 +111,33 @@ jobs:
                   f"{sorted(native_abis) if native_abis else 'none (pure Android/JVM payload)'}"
               )
           PY
+      - name: Set up Flutter stable
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.8'
+          channel: stable
+          cache: true
+      - name: Bootstrap Flutter Add-to-App module
+        run: |
+          bash scripts/bootstrap_flutter_module.sh
+          cd flutter_module
+          flutter analyze
+          flutter test
+      - name: Build optional Flutter tools flavor
+        run: >-
+          gradle
+          -PincludeFlutterTools=true
+          :app:assembleDeviceToolsRelease
+          --no-daemon
+          --stacktrace
+      - name: Upload optional Flutter tools APK
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: exambrodx-device-tools-release-apk
+          path: app/build/outputs/apk/device/tools/release/app-device-tools-release.apk
+          if-no-files-found: error
+          retention-days: 14
       - name: Upload unit-test and lint reports
         if: always()
         uses: actions/upload-artifact@v4
