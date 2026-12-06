@@ -25,6 +25,7 @@ class WebViewBrowserEngine(context: Context) : BrowserEngine {
         WebViewSettingsAdapter.configure(this)
     }
 
+    private val defaultUserAgentValue: String = webView.settings.userAgentString.orEmpty()
     private var client: BrowserEngine.Client? = null
     private var destroyed = false
     private var pendingFileResult: ((List<Uri>?) -> Unit)? = null
@@ -37,6 +38,25 @@ class WebViewBrowserEngine(context: Context) : BrowserEngine {
 
     override val canGoForward: Boolean
         get() = !destroyed && webView.canGoForward()
+
+    override val currentUrl: String?
+        get() = if (destroyed) null else webView.url
+
+    override val defaultUserAgent: String
+        get() = defaultUserAgentValue
+
+    override fun setUserAgentOverride(userAgent: String?) {
+        checkAlive()
+        webView.settings.userAgentString = userAgent?.takeIf { it.isNotBlank() } ?: defaultUserAgentValue
+    }
+
+    override fun onPause() {
+        if (!destroyed) webView.onPause()
+    }
+
+    override fun onResume() {
+        if (!destroyed) webView.onResume()
+    }
 
     init {
         webView.webViewClient = object : WebViewClient() {
