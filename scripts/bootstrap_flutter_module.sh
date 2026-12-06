@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 MODULE="$ROOT/flutter_module"
 SOURCE="$ROOT/flutter_module_source"
-PIGEON_KOTLIN_OUT="$ROOT/app/build/generated/source/pigeon/tools/kotlin/org/exambrodx/PigeonMessages.g.kt"
+PIGEON_KOTLIN_OUT="$ROOT/app/src/tools/java/org/exambrodx/PigeonMessages.g.kt"
 
 command -v flutter >/dev/null 2>&1 || {
   echo "Flutter SDK is required. Install Flutter stable and retry." >&2
@@ -32,7 +32,7 @@ cp "$SOURCE/pigeons/messages.dart" "$MODULE/pigeons/messages.dart"
 
 (cd "$MODULE" && flutter pub get)
 
-# Generate both sides from one contract. Kotlin output lives under app/build
+# Generate both sides from one contract. Kotlin output lives in the tools source set
 # and is intentionally regenerated rather than committed as generated source.
 mkdir -p "$(dirname "$PIGEON_KOTLIN_OUT")" "$MODULE/lib/src/pigeon"
 (
@@ -59,6 +59,13 @@ if [[ ! -f "$PIGEON_KOTLIN_OUT" || ! -f "$MODULE/lib/src/pigeon/messages.g.dart"
   echo "Pigeon did not generate both Kotlin and Dart bindings." >&2
   exit 1
 fi
+
+for api in ExambroHostApi ExambroFlutterApi; do
+  if ! grep -q "$api" "$PIGEON_KOTLIN_OUT"; then
+    echo "Pigeon Kotlin output is missing expected API: $api" >&2
+    exit 1
+  fi
+done
 
 echo "Verified Flutter Add-to-App include script: $FLUTTER_INCLUDE"
 echo "Verified Pigeon Dart bindings: $MODULE/lib/src/pigeon/messages.g.dart"
