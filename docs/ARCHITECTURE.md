@@ -8,15 +8,12 @@
 │                                                     │
 │  Kotlin UI / App State                              │
 │       │                                             │
-│       ├── Java Android Framework Adapters           │
+│       ├── BrowserEngine contract                    │
+│       │       ├── WebView adapter (current)         │
+│       │       └── GeckoView adapter (planned)       │
 │       │                                             │
-│       ├── Browser Host (Android System WebView)     │
-│       │       ├── WebViewClient                    │
-│       │       ├── WebChromeClient                  │
-│       │       ├── Download Policy                  │
-│       │       └── URL / Navigation Policy          │
-│       │                                             │
-│       └── Native Interop Facade                    │
+│       ├── Renderer-independent URL / host policy    │
+│       └── Native Interop Facade                     │
 │               ├── Rust Core (JNI/C ABI)            │
 │               ├── C++ NDK Module (JNI/C ABI)       │
 │               └── Go Local Module (gomobile/ABI)   │
@@ -31,11 +28,13 @@
 
 ### Android application
 
-Owns UI, activity lifecycle, user preferences, Android permissions, intents, document picker, fullscreen presentation, and browser-host lifecycle.
+Owns UI, Activity lifecycle, user preferences, Android permissions, intents, document picker, fullscreen presentation, and browser-host lifecycle. It should depend on the `BrowserEngine` contract rather than a concrete renderer.
 
-### Browser host
+### Browser engine boundary
 
-Owns the embedded renderer configuration, navigation callbacks, page-load state, security policy, file chooser mediation, and download policy. The current implementation uses Android System WebView; GeckoView is the planned renderer migration and is not a drop-in replacement. Keep engine-specific APIs behind a narrow adapter and do not expose arbitrary native methods to page JavaScript.
+`app/src/main/java/org/exambrodx/browser/BrowserEngine.kt` defines the renderer-independent surface and event contract. It covers navigation decisions, loading state, page errors, TLS/Safe Browsing signals, file chooser requests, history controls, website-data clearing, and lifecycle release.
+
+The contract is an architectural seam. `WebViewBrowserEngine` now owns the current renderer's setup, callbacks, navigation decisions, file chooser, website-data clearing, and destruction. `MainActivity` consumes `BrowserEngine` and owns the URL allowlist policy and native UI state. GeckoView will implement the same contract only after callback semantics and security behavior have been mapped and tested.
 
 ### Rust core
 
@@ -64,11 +63,11 @@ A local package only. It must not open a listening network service. Use gomobile
 - Validate every top-level navigation and handle redirects deliberately.
 - Keep JavaScript enabled only because modern exam sites require it; do not equate JavaScript support with a native bridge.
 - Do not enable file access from arbitrary local paths.
-- Use Android's system document picker for user-selected attachments; pass only user-granted content URIs to WebView.
+- Use Android's system document picker for user-selected attachments; pass only user-granted content URIs to the renderer.
 - Mediate camera/microphone permission requests through native UI and deny by default.
 - Handle downloads through an explicit policy and user-visible action.
 - Provide a confirmation-gated local website-data clearing action.
-- Clear WebView cookies, cache, and site data through a documented local control.
+- Keep website-data clearing behavior explicit and renderer-specific behind the engine contract.
 
 ## 5. Focus mode
 

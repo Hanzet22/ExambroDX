@@ -1,6 +1,6 @@
 # GeckoView migration plan
 
-**Status:** Research-backed implementation plan; GeckoView is not yet integrated.  
+**Status:** Renderer-independent contract, WebView adapter, and initial MainActivity integration are implemented on stacked draft branches. PR #21's combined API 29/API 36 CI is green. GeckoView preflight is recorded in [the preflight checkpoint](GECKOVIEW_PREFLIGHT_CHECKPOINT.md); GeckoView is not yet integrated.  
 **Target platform:** Android 10+ (API 29), shipping ABI `arm64-v8a`, CI ABI `x86_64`.  
 **Current renderer:** Android System WebView.
 
@@ -11,6 +11,16 @@ Move the browser renderer to Mozilla GeckoView while keeping the application she
 Mozilla describes GeckoView as a self-contained engine intended for browser-oriented Android applications. Its current upstream minimum SDK is API 26; ExambroDX's API 29 floor therefore has three API levels of headroom. Verify the exact pinned AAR's manifest and ABI contents before adding it to the app.
 
 Do not ship a Nightly dependency. Use a pinned Stable release, record the selected version and release date, and define a regular security-update cadence.
+
+## Migration sequence
+
+1. **Contract:** Add `org.exambrodx.browser.BrowserEngine` as the renderer-independent interface. This initial contract is now present on the working branch.
+2. **WebView adapter:** Implemented as `WebViewBrowserEngine`. It owns WebView setup, clients, navigation decisions, history, file chooser mediation, website-data clearing, and renderer destruction.
+3. **Activity decoupling:** Initial integration is implemented: `MainActivity` depends on `BrowserEngine` and its client callbacks; URL allowlist policy and native UI state remain in the Activity.
+4. **GeckoView preflight and adapter:** Preflight is documented. Before adding the Stable AAR, inspect its manifest, ABI contents, permissions, and APK-size impact; then implement the contract with `GeckoRuntime`, `GeckoSession`, and `GeckoView`.
+5. **Parity and release:** Run the security, accessibility, lifecycle, API 29/API 36, ABI, and APK-size gates below before considering WebView removal.
+
+Do not treat steps 1–3 as a completed GeckoView migration. The production path now uses the WebView adapter through `BrowserEngine`, but GeckoView is not integrated. The next step is the artifact-inspection and isolated adapter checkpoint in [GECKOVIEW_PREFLIGHT_CHECKPOINT.md](GECKOVIEW_PREFLIGHT_CHECKPOINT.md).
 
 ## API model
 
@@ -72,8 +82,4 @@ The API names above are taken from Mozilla's current JavaDoc. Confirm signatures
 - [GeckoSession.PromptDelegate](https://mozilla.github.io/geckoview/javadoc/mozilla-central/org/mozilla/geckoview/GeckoSession.PromptDelegate.html)
 - [GeckoSession.PermissionDelegate](https://mozilla.github.io/geckoview/javadoc/mozilla-central/org/mozilla/geckoview/GeckoSession.PermissionDelegate.html)
 - [Mozilla Bug 1982312: raise GeckoView minSdkVersion to 26](https://bugzilla.mozilla.org/show_bug.cgi?id=1982312)
-- [Mozilla Maven repository](https://maven.mozilla.org/maven2/org/mozilla/geckoview/)
-
-## Current blocker before implementation
-
-The current Activity directly owns Android WebView objects and their client callbacks. Before replacing the renderer, extract a narrow browser-engine contract and move URL policy, native toolbar state, and user-facing error handling out of WebView-specific callbacks. Then implement the GeckoView adapter against that contract and run the full parity matrix above.
+- [Mozilla Maven repository](https://maven.mozilla.org/maven2/org/geckoview/)
