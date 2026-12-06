@@ -17,7 +17,7 @@ android {
 
     defaultConfig {
         applicationId = "org.exambrodx"
-        minSdk = 29
+        minSdk = 31
         targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
