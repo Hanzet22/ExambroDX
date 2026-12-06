@@ -125,7 +125,6 @@ fn validated_domain(url: &Url) -> Option<String> {
     let final_label = domain.rsplit('.').next()?;
     if final_label.bytes().all(|byte| byte.is_ascii_digit())
         || (final_label.starts_with("0x")
-            && final_label.len() > 2
             && final_label[2..]
                 .bytes()
                 .all(|byte| byte.is_ascii_hexdigit()))
@@ -264,6 +263,7 @@ mod tests {
             "2130706433",
             "0x7f000001",
             "example.123",
+            "example.0x",
             "[::1]",
             "example..com",
             "-bad.example",
@@ -320,6 +320,7 @@ mod tests {
             "https://2130706433/",
             "https://0x7f000001/",
             "https://example.123/",
+            "https://example.0x/",
             "https://[::1]/",
             "https://-bad.example/",
             "https://bad-.example/",
