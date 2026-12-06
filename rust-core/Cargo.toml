@@ -11,4 +11,4 @@ path = "src/lib.rs"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-url = "=2.5.4"
+url = "=2.5.7"
