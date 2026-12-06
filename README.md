@@ -21,7 +21,7 @@ ExambroDX is an open-source Android application intended to provide a focused br
 | Item | Target |
 |---|---|
 | Platform | Android |
-| Minimum SDK | 29 (Android 10) |
+| Minimum SDK | 31 (Android 12) |
 | Native ABI | `arm64-v8a` |
 | Distribution target | Standalone APK |
 | UI | Kotlin + Java, native Android |
