@@ -27,7 +27,7 @@ import org.exambrodx.platform.ObscuredTouchPolicy
 import org.exambrodx.browser.BrowserEngine
 import org.exambrodx.browser.FileChooserRequest
 import org.exambrodx.browser.NavigationDecision
-import org.exambrodx.browser.WebViewBrowserEngine
+import org.exambrodx.browser.BrowserEngineFactory
 import org.exambrodx.security.ExamOrigin
 import org.exambrodx.security.ExamUrlPolicy
 
@@ -48,7 +48,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         DiagnosticLogStore.info(applicationContext, "MainActivity", "Activity created")
-        browserEngine = WebViewBrowserEngine(this)
+        browserEngine = BrowserEngineFactory.createProduction(this)
         browserBackCallback = object : OnBackPressedCallback(false) {
             override fun handleOnBackPressed() {
                 if (browserEngine.canGoBack) {

@@ -1,0 +1,77 @@
+name: GeckoView APK Size Probe
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/geckoview-apk-size-probe.yml"
+      - "scripts/ci/geckoview-size-probe.init.gradle"
+      - "scripts/ci/compare-geckoview-apk-size.py"
+      - "docs/GECKOVIEW_PREFLIGHT_CHECKPOINT.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: geckoview-apk-size-probe-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compare-apk-size:
+    name: Compare baseline and GeckoView APKs (ARM64 + x86_64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Install Android platform and build tools
+        run: sdkmanager "platforms;android-37.0" "build-tools;36.0.0"
+
+      - name: Set up Gradle 9.3.1
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: "9.3.1"
+
+      - name: Build baseline ARM64 and x86_64 APKs
+        run: |
+          gradle :app:assembleDeviceDebug :app:assembleCiDebug --no-daemon --stacktrace
+          mkdir -p artifacts/geckoview-size
+          cp app/build/outputs/apk/device/debug/app-device-debug.apk artifacts/geckoview-size/baseline-device.apk
+          cp app/build/outputs/apk/ci/debug/app-ci-debug.apk artifacts/geckoview-size/baseline-ci.apk
+
+      - name: Build isolated GeckoView-injected APKs
+        run: |
+          gradle -I scripts/ci/geckoview-size-probe.init.gradle \
+            :app:assembleDeviceDebug :app:assembleCiDebug --no-daemon --stacktrace
+          cp app/build/outputs/apk/device/debug/app-device-debug.apk artifacts/geckoview-size/probe-device.apk
+          cp app/build/outputs/apk/ci/debug/app-ci-debug.apk artifacts/geckoview-size/probe-ci.apk
+
+      - name: Compare APK footprint and verify packaged GeckoView ABI payloads
+        run: |
+          python scripts/ci/compare-geckoview-apk-size.py \
+            --baseline-device artifacts/geckoview-size/baseline-device.apk \
+            --probe-device artifacts/geckoview-size/probe-device.apk \
+            --baseline-ci artifacts/geckoview-size/baseline-ci.apk \
+            --probe-ci artifacts/geckoview-size/probe-ci.apk \
+            --report artifacts/geckoview-size/apk-size-report.json
+
+      - name: Upload APK size report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: geckoview-apk-size-comparison
+          path: artifacts/geckoview-size/apk-size-report.json
+          if-no-files-found: warn
+          retention-days: 30

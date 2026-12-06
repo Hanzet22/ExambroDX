@@ -1,10 +1,15 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
 }
 android {
     namespace = "org.exambrodx"
-    compileSdk = 36
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 0
+        }
+    }
     defaultConfig {
         applicationId = "org.exambrodx"
         minSdk = 29
@@ -30,10 +35,26 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
     testOptions { unitTests.isReturnDefaultValues = true }
 }
+kotlin {
+    compilerOptions {
+        jvmTarget = JvmTarget.JVM_17
+    }
+}
+
+configurations.configureEach {
+    // GeckoView 161 metadata advertises Kotlin stdlib 2.4.21, while AGP's
+    // built-in Kotlin compiler is 2.2.0. Align compile classpaths only;
+    // keep runtimeClasspath on the dependency's declared stdlib version.
+    if (name.lowercase().contains("compileclasspath")) {
+        resolutionStrategy.force("org.jetbrains.kotlin:kotlin-stdlib:2.2.0")
+    }
+}
+
 dependencies {
+    // GeckoView is a CI-only dependency; the shipping ARM64 APK stays WebView-only.
+    add("ciImplementation", "org.mozilla.geckoview:geckoview:161.0.20261130185826")
     implementation(project(":crash-recovery"))
     implementation("androidx.activity:activity-ktx:1.10.1")
     implementation("androidx.core:core:1.15.0")
