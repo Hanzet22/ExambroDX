@@ -37,6 +37,7 @@ class ExamUrlPolicyTest {
             "https://2130706433/",
             "https://0x7f000001/",
             "https://example.123/",
+            "https://example.0x/",
             "https://[::1]/",
             "https://faß.de/"
         )) {
