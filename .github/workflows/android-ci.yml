@@ -152,7 +152,7 @@ jobs:
           apk = candidates[0]
           print(f"Flutter tools APK: {apk}")
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-              output.write(f"path={apk.as_posix()}\\n")
+              output.write(f"path={apk.as_posix()}" + chr(10))
           PY
       - name: Upload optional Flutter tools APK
         if: success()
