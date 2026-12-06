@@ -1,13 +1,20 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
 }
+
 android {
     namespace = "org.exambrodx"
-    compileSdk = 36
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 0
+        }
+    }
     ndkVersion = "27.2.12479018"
+
     defaultConfig {
         applicationId = "org.exambrodx"
         minSdk = 29
@@ -15,10 +22,20 @@ android {
         versionCode = 1
         versionName = "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        ndk { abiFilters += listOf("arm64-v8a") }
     }
-    flavorDimensions += "diagnostics"
+
+    // Cross the renderer boundary only in CI; shipping devices remain ARM64/WebView.
+    flavorDimensions += listOf("abi", "diagnostics")
     productFlavors {
+        create("device") {
+            dimension = "abi"
+            ndk { abiFilters += "arm64-v8a" }
+        }
+        create("ci") {
+            dimension = "abi"
+            applicationIdSuffix = ".ci"
+            ndk { abiFilters += "x86_64" }
+        }
         create("standard") {
             dimension = "diagnostics"
             buildConfigField("boolean", "FLUTTER_TOOLS_ENABLED", "false")
@@ -28,23 +45,29 @@ android {
             buildConfigField("boolean", "FLUTTER_TOOLS_ENABLED", "true")
         }
     }
+
     sourceSets["tools"].java.srcDir(layout.buildDirectory.dir("generated/source/pigeon/tools/kotlin"))
     sourceSets["main"].jniLibs.srcDir(layout.buildDirectory.dir("generated/rustJniLibs"))
+
     externalNativeBuild {
         cmake {
             path = file("src/main/cpp/CMakeLists.txt")
             version = "3.22.1"
         }
     }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
-    buildFeatures { buildConfig = true }
+
+    buildFeatures {
+        buildConfig = true
+        compose = true
+    }
+
     buildTypes {
-        getByName("debug") {
-        }
+        getByName("debug")
         getByName("release") {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -54,7 +77,22 @@ android {
             )
         }
     }
+
     testOptions { unitTests.isReturnDefaultValues = true }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = JvmTarget.JVM_17
+    }
+}
+
+configurations.configureEach {
+    // GeckoView's metadata advertises a newer Kotlin stdlib than AGP's built-in compiler.
+    // Align compile classpaths only; keep runtimeClasspath on the declared runtime version.
+    if (name.lowercase().contains("compileclasspath")) {
+        resolutionStrategy.force("org.jetbrains.kotlin:kotlin-stdlib:2.2.0")
+    }
 }
 
 val rustJniLibsDir = layout.buildDirectory.dir("generated/rustJniLibs")
@@ -69,7 +107,8 @@ val buildRustPolicy by tasks.registering(Exec::class) {
             ?: "${System.getenv("ANDROID_HOME")}/ndk/27.2.12479018"
     )
     commandLine(
-        "cargo", "ndk", "-t", "arm64-v8a", "-o", rustJniLibsDir.get().asFile.absolutePath,
+        "cargo", "ndk", "-t", "arm64-v8a", "-t", "x86_64",
+        "-o", rustJniLibsDir.get().asFile.absolutePath,
         "build", "--release"
     )
 }
@@ -82,8 +121,11 @@ tasks.configureEach {
 }
 
 dependencies {
+    add("ciImplementation", "org.mozilla.geckoview:geckoview:161.0.20261130185826")
+    implementation(project(":crash-recovery"))
     implementation("androidx.activity:activity-ktx:1.10.1")
     implementation("androidx.activity:activity-compose:1.10.1")
+    implementation("androidx.core:core:1.15.0")
     implementation(platform("androidx.compose:compose-bom:2025.11.00"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.animation:animation")
