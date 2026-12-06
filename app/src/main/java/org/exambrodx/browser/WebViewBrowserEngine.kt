@@ -219,6 +219,8 @@ class WebViewBrowserEngine(context: Context) : BrowserEngine {
 
     override fun clearWebsiteData(onComplete: (Result<Unit>) -> Unit) {
         checkAlive()
+        pendingFileResult?.invoke(null)
+        pendingFileResult = null
         try {
             webView.stopLoading()
             webView.clearCache(true)
