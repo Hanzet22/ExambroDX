@@ -311,7 +311,10 @@ mod tests {
             "https://example.com.evil.test/",
             &allowed
         ));
-        assert!(!allows_main_frame_navigation("http://example.com/", &allowed));
+        assert!(!allows_main_frame_navigation(
+            "http://example.com/",
+            &allowed
+        ));
     }
 
     #[test]
