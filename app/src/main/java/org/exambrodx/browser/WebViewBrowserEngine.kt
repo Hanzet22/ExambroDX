@@ -97,10 +97,12 @@ class WebViewBrowserEngine(context: Context) : BrowserEngine {
             }
 
             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                if (url == "about:blank") return
                 client?.onPageStarted(url)
             }
 
             override fun onPageFinished(view: WebView, url: String) {
+                if (url == "about:blank") return
                 client?.onPageFinished(url)
             }
 
