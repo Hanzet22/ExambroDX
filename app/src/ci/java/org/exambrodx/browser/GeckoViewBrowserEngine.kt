@@ -29,6 +29,7 @@ class GeckoViewBrowserEngine(context: Context) : BrowserEngine {
     private val runtime = GeckoRuntimeProvider.get(appContext)
 
     private var client: BrowserEngine.Client? = null
+    private var currentUrlValue: String? = null
     private var session: GeckoSession? = null
     private var destroyed = false
     private var canBack = false
@@ -168,6 +169,7 @@ class GeckoViewBrowserEngine(context: Context) : BrowserEngine {
         next.setProgressDelegate(object : GeckoSession.ProgressDelegate {
             override fun onPageStart(session: GeckoSession, url: String) {
                 currentUrl = url
+                currentUrlValue = url
                 client?.onPageStarted(url)
             }
 
