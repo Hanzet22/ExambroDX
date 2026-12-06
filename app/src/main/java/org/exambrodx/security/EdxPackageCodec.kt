@@ -81,6 +81,7 @@ object EdxPackageCodec {
     }
 
     fun inspect(packageBytes: ByteArray, password: CharArray): PackageInfo {
+        require(password.size >= 12) { "Password must contain at least 12 characters." }
         require(packageBytes.size in (HEADER_BYTES + TAG_BYTES)..MAX_PACKAGE_BYTES) {
             "Invalid or oversized EDX package."
         }
