@@ -91,7 +91,6 @@ class MainActivity : ComponentActivity() {
             pendingEdxExam = null
         }
     }
-    private var defaultUserAgent: String = ""
     private val webFileChooserLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
@@ -153,7 +152,6 @@ class MainActivity : ComponentActivity() {
         appLanguageValue = getSharedPreferences(PREFERENCES, MODE_PRIVATE)
             .getString(APP_LANGUAGE_KEY, AppLanguage.EN_US.tag)?.let { AppLanguage.fromTag(it).tag } ?: AppLanguage.EN_US.tag
         browserEngine = BrowserEngineFactory.createProduction(this)
-        defaultUserAgent = browserEngine.defaultUserAgent
         configureBrowser()
         browserBackCallback = object : OnBackPressedCallback(false) {
             override fun handleOnBackPressed() {
