@@ -131,12 +131,35 @@ jobs:
           :app:assembleDeviceToolsRelease
           --no-daemon
           --stacktrace
+      - name: Locate optional Flutter tools APK
+        id: flutter-tools-apk
+        if: success()
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+
+          output_dir = Path("app/build/outputs/apk/device/tools/release")
+          candidates = sorted(path for path in output_dir.rglob("*.apk") if path.is_file())
+          if len(candidates) != 1:
+              listing = sorted(str(path) for path in output_dir.rglob("*") if path.is_file())
+              raise SystemExit(
+                  f"Expected exactly one device/tools/release APK, found {len(candidates)}. "
+                  f"Files: {listing}"
+              )
+          apk = candidates[0]
+          print(f"Flutter tools APK: {apk}")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"path={apk.as_posix()}\\n")
+          PY
       - name: Upload optional Flutter tools APK
         if: success()
         uses: actions/upload-artifact@v4
         with:
           name: exambrodx-device-tools-release-apk
-          path: app/build/outputs/apk/device/tools/release/app-device-tools-release.apk
+          path: ${{ steps.flutter-tools-apk.outputs.path }}
           if-no-files-found: error
           retention-days: 14
       - name: Upload unit-test and lint reports
