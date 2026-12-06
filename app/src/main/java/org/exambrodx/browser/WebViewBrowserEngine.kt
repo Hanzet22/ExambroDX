@@ -40,7 +40,7 @@ class WebViewBrowserEngine(context: Context) : BrowserEngine {
         get() = !destroyed && webView.canGoForward()
 
     override val currentUrl: String?
-        get() = if (destroyed) null else webView.url
+        get() = if (destroyed) null else webView.url?.takeUnless { it == "about:blank" }
 
     override val defaultUserAgent: String
         get() = defaultUserAgentValue
