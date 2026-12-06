@@ -88,6 +88,8 @@ internal fun ExambroBrowserScreen(
     onClearWebsiteData: () -> Unit,
     showFlutterTools: Boolean,
     onOpenFlutterTools: () -> Unit,
+    onPinApp: () -> Unit,
+    onOpenDiagnosticLogs: () -> Unit,
     appearanceProfile: AppearanceProfile,
     onAppearanceProfileChange: (AppearanceProfile) -> Unit,
     nativeTypefaceProfile: NativeTypefaceProfile,
@@ -128,7 +130,7 @@ internal fun ExambroBrowserScreen(
                     )
                     ExamTab.Setting -> SettingsPage(
                         status, onAllowedHosts, onClearWebsiteData, showFlutterTools, onOpenFlutterTools,
-                        appearanceProfile, onAppearanceProfileChange,
+                        onPinApp, onOpenDiagnosticLogs, appearanceProfile, onAppearanceProfileChange,
                         nativeTypefaceProfile, onNativeTypefaceProfileChange, language, onLanguageChange
                     )
                     ExamTab.UA -> UserAgentPage(userAgent, onUserAgentApply, language)
@@ -278,6 +280,8 @@ private fun SettingsPage(
     onClearWebsiteData: () -> Unit,
     showFlutterTools: Boolean,
     onOpenFlutterTools: () -> Unit,
+    onPinApp: () -> Unit,
+    onOpenDiagnosticLogs: () -> Unit,
     appearanceProfile: AppearanceProfile,
     onAppearanceProfileChange: (AppearanceProfile) -> Unit,
     nativeTypefaceProfile: NativeTypefaceProfile,
@@ -361,6 +365,18 @@ private fun SettingsPage(
                 Text(AppLanguage.fromTag(language).text("settings.security_help"))
                 Button(onClick = onAllowedHosts, modifier = Modifier.fillMaxWidth()) {
                     Text(AppLanguage.fromTag(language).text("settings.allowed_hosts"))
+                }
+            }
+        }
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("App controls and diagnostics", style = MaterialTheme.typography.titleMedium)
+                Text("Screen pinning is user-initiated and remains subject to Android's system exit controls.")
+                Button(onClick = onPinApp, modifier = Modifier.fillMaxWidth()) {
+                    Text("Request screen pinning")
+                }
+                TextButton(onClick = onOpenDiagnosticLogs) {
+                    Text("Open local diagnostic logs")
                 }
             }
         }
