@@ -230,6 +230,8 @@ class WebViewBrowserEngine(context: Context) : BrowserEngine {
             android.webkit.WebStorage.getInstance().deleteAllData()
             CookieManager.getInstance().removeAllCookies {
                 CookieManager.getInstance().flush()
+                // Clear the visible document too; the Activity resets its current-URL state.
+                webView.loadDataWithBaseURL("about:blank", "", "text/html", "UTF-8", null)
                 onComplete(Result.success(Unit))
             }
         } catch (error: Exception) {
