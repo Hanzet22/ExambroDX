@@ -1,7 +1,19 @@
 pluginManagement {
+    // AGP implementation artifacts are hosted in Google's Maven repository.
+    // Resolve Android plugin IDs directly to the implementation module instead
+    // of relying on the separate plugin-marker artifact.
+    resolutionStrategy {
+        eachPlugin {
+            if (requested.id.id == "com.android.application" ||
+                requested.id.id == "com.android.library"
+            ) {
+                useModule("com.android.tools.build:gradle:${requested.version}")
+            }
+        }
+    }
     repositories {
-        gradlePluginPortal()
         google()
+        gradlePluginPortal()
         mavenCentral()
     }
 }
