@@ -46,7 +46,6 @@ android {
         }
     }
 
-    sourceSets["tools"].java.srcDir(layout.buildDirectory.dir("generated/source/pigeon/tools/kotlin").get().asFile)
     sourceSets["main"].jniLibs.srcDir(layout.buildDirectory.dir("generated/rustJniLibs").get().asFile)
 
     externalNativeBuild {
