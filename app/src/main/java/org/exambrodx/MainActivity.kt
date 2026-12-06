@@ -10,6 +10,7 @@ import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.text.InputType
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -634,7 +635,7 @@ class MainActivity : ComponentActivity() {
     private fun EditText.takePasswordChars(): CharArray {
         val editable = text
         val result = CharArray(editable.length)
-        editable.getChars(0, editable.length, result, 0)
+        TextUtils.getChars(editable, 0, editable.length, result, 0)
         editable.clear()
         return result
     }
