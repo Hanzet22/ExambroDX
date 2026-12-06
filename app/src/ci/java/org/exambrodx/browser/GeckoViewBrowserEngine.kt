@@ -35,6 +35,7 @@ class GeckoViewBrowserEngine(context: Context) : BrowserEngine {
     private var canForward = false
     private var currentUrl: String = ""
     private var pendingFilePrompt: GeckoSession.PromptDelegate.FilePrompt? = null
+    private var pendingFileResult: GeckoResult<GeckoSession.PromptDelegate.PromptResponse>? = null
 
     override val view: View
         get() = geckoView
@@ -197,7 +198,7 @@ class GeckoViewBrowserEngine(context: Context) : BrowserEngine {
                 session: GeckoSession,
                 prompt: GeckoSession.PromptDelegate.FilePrompt
             ): GeckoResult<GeckoSession.PromptDelegate.PromptResponse> {
-                pendingFilePrompt?.dismiss()
+                dismissPendingFilePrompt()
                 pendingFilePrompt = prompt
 
                 val mimeTypes = prompt.mimeTypes
@@ -214,8 +215,12 @@ class GeckoViewBrowserEngine(context: Context) : BrowserEngine {
                 )
 
                 val result = GeckoResult<GeckoSession.PromptDelegate.PromptResponse>()
+                pendingFileResult = result
                 val deliver: (List<Uri>?) -> Unit = { selected ->
-                    if (pendingFilePrompt === prompt) pendingFilePrompt = null
+                    if (pendingFilePrompt === prompt) {
+                        pendingFilePrompt = null
+                        pendingFileResult = null
+                    }
                     val safeUris = selected
                         ?.filter { it.scheme == "content" }
                         ?.distinct()
@@ -269,6 +274,7 @@ class GeckoViewBrowserEngine(context: Context) : BrowserEngine {
 
     override fun clearWebsiteData(onComplete: (Result<Unit>) -> Unit) {
         checkAlive()
+        dismissPendingFilePrompt()
         val oldSession = session
         try {
             oldSession?.stop()
@@ -307,14 +313,23 @@ class GeckoViewBrowserEngine(context: Context) : BrowserEngine {
     override fun destroy() {
         if (destroyed) return
         destroyed = true
-        pendingFilePrompt?.dismiss()
-        pendingFilePrompt = null
+        dismissPendingFilePrompt()
         client = null
         runCatching { session?.stop() }
         runCatching { geckoView.releaseSession() }
         runCatching { session?.close() }
         session = null
         (geckoView.parent as? ViewGroup)?.removeView(geckoView)
+    }
+
+    private fun dismissPendingFilePrompt() {
+        val prompt = pendingFilePrompt ?: return
+        val result = pendingFileResult
+        pendingFilePrompt = null
+        pendingFileResult = null
+        runCatching { prompt.dismiss() }
+            .onSuccess { response -> result?.complete(response) }
+            .onFailure { error -> result?.completeExceptionally(error) }
     }
 
     private fun checkAlive() {
