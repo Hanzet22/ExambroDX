@@ -293,11 +293,8 @@ smoke_test_native_fonts() {
   tap_ui_text "Settings" "$OUT/window-settings-tab.xml"
   tap_ui_text_scrolling "Typography" "$OUT/window-font-menu.xml"
   for font in "${fonts[@]}"; do
-    if [[ "$index" -gt 0 ]]; then
-      tap_ui_text "Typography" "$OUT/window-font-menu.xml"
-    fi
     echo "Selecting native font: $font"
-    tap_ui_text "$font" "$OUT/window-font-choice-$index.xml"
+    tap_ui_text_scrolling "$font" "$OUT/window-font-choice-$index.xml"
     index=$((index + 1))
   done
   adb logcat -d -v threadtime > "$OUT/logcat-font-smoke.txt"
