@@ -26,6 +26,7 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
+@OptIn(ExperimentalGetImage::class)
 class QrScannerActivity : ComponentActivity() {
     private lateinit var cameraExecutor: ExecutorService
     private lateinit var barcodeScanner: BarcodeScanner
@@ -83,7 +84,6 @@ class QrScannerActivity : ComponentActivity() {
         ) startCamera() else requestCameraPermission.launch(Manifest.permission.CAMERA)
     }
 
-    @OptIn(ExperimentalGetImage::class)
     private fun startCamera() {
         val providerFuture = ProcessCameraProvider.getInstance(this)
         providerFuture.addListener({
@@ -97,23 +97,50 @@ class QrScannerActivity : ComponentActivity() {
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                     .build()
                 analysis.setAnalyzer(cameraExecutor) { proxy ->
-                    val mediaImage = proxy.image
-                    if (mediaImage == null || resultDelivered.get()) {
+                    if (resultDelivered.get()) {
                         proxy.close()
                         return@setAnalyzer
                     }
-                    barcodeScanner.process(InputImage.fromMediaImage(
-                        mediaImage, proxy.imageInfo.rotationDegrees
-                    )).addOnSuccessListener { barcodes ->
-                        val value = barcodes.firstNotNullOfOrNull { it.rawValue?.takeIf(String::isNotBlank) }
-                        if (value != null && resultDelivered.compareAndSet(false, true)) {
-                            runOnUiThread {
-                                setResult(Activity.RESULT_OK, intent.putExtra(EXTRA_QR_VALUE, value))
-                                finish()
-                            }
-                        }
-                    }.addOnCompleteListener {
+
+                    val mediaImage = proxy.image
+                    if (mediaImage == null) {
                         proxy.close()
+                        return@setAnalyzer
+                    }
+
+                    val frameClosed = AtomicBoolean(false)
+                    val closeFrame = {
+                        if (frameClosed.compareAndSet(false, true)) {
+                            proxy.close()
+                        }
+                    }
+
+                    try {
+                        var scannedValue: String? = null
+                        val mainExecutor = ContextCompat.getMainExecutor(this)
+                        barcodeScanner.process(
+                            InputImage.fromMediaImage(mediaImage, proxy.imageInfo.rotationDegrees)
+                        )
+                            .addOnSuccessListener(mainExecutor) { barcodes ->
+                                scannedValue = barcodes.firstNotNullOfOrNull {
+                                    it.rawValue?.takeIf(String::isNotBlank)
+                                }
+                            }
+                            .addOnCompleteListener(mainExecutor) {
+                                closeFrame()
+                                val value = scannedValue
+                                if (value != null && resultDelivered.compareAndSet(false, true) &&
+                                    !isFinishing && !isDestroyed
+                                ) {
+                                    setResult(
+                                        Activity.RESULT_OK,
+                                        Intent().putExtra(EXTRA_QR_VALUE, value)
+                                    )
+                                    finish()
+                                }
+                            }
+                    } catch (_: Exception) {
+                        closeFrame()
                     }
                 }
                 provider.unbindAll()
