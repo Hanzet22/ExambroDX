@@ -243,6 +243,40 @@ tap_ui_text_scrolling() {
     adb shell rm -f "$remote_xml" >/dev/null 2>&1 || true
     adb shell uiautomator dump "$remote_xml" >/dev/null 2>&1 || true
     adb pull "$remote_xml" "$output" >/dev/null 2>&1 || true
+
+    # Quickstep can surface its own ANR dialog while the app remains alive.
+    # Dismiss that system overlay and re-open Settings before continuing the
+    # font smoke test; do not mistake it for an ExambroDX process crash.
+    if [[ -s "$output" ]] && python3 - "$output" <<'PY' > "$coordinates"
+import html
+import re
+import sys
+from pathlib import Path
+
+xml = html.unescape(Path(sys.argv[1]).read_text(errors="replace"))
+if not re.search(r"Quickstep\s+isn't responding", xml, re.IGNORECASE):
+    raise SystemExit(1)
+for node in re.findall(r'<node[^>]*>', xml):
+    text_match = re.search(r'\btext="([^"]*)"', node)
+    if not text_match or html.unescape(text_match.group(1)).strip().casefold() != "wait":
+        continue
+    bounds = re.search(r'\bbounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+    if bounds:
+        x1, y1, x2, y2 = map(int, bounds.groups())
+        print((x1 + x2) // 2, (y1 + y2) // 2)
+        raise SystemExit(0)
+raise SystemExit(1)
+PY
+    then
+      local wait_x wait_y
+      read -r wait_x wait_y < "$coordinates"
+      echo "Quickstep system ANR dialog detected; selecting Wait without treating it as an app crash."
+      adb shell input tap "$wait_x" "$wait_y"
+      sleep 2
+      tap_ui_text "Settings" "$OUT/window-settings-retry.xml" || true
+      continue
+    fi
+
     if [[ -s "$output" ]] && python3 - "$output" "$label" <<'PY' > "$coordinates"
 import html
 import re
@@ -262,6 +296,8 @@ for node in re.findall(r'<node[^>]*>', xml):
     bounds = re.search(r'\bbounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
     if bounds:
         x1, y1, x2, y2 = map(int, bounds.groups())
+        if x2 <= 0 or y2 <= 63 or x1 >= 1080 or y1 >= 1584:
+            continue
         print((x1 + x2) // 2, (y1 + y2) // 2)
         raise SystemExit(0)
 raise SystemExit(1)
@@ -274,16 +310,13 @@ PY
       return 0
     fi
 
-    # Settings is a vertically scrolling Compose page; move through it until
-    # the requested heading is present in the accessibility hierarchy.
-    adb shell input swipe 540 1550 540 650 350
+    adb shell input swipe 540 1500 540 650 350
     sleep 1
   done
 
   echo "Unable to locate UI label after 12 scroll attempts: $label"
   return 1
 }
-
 smoke_test_native_fonts() {
   local fonts=("SimpleX Sans" "Amarna" "Paperlogy" "Old Newspaper" "Orbix" "Toronto" "HS Luna Obscura")
   local index=0
