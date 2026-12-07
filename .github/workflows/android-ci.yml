@@ -175,8 +175,7 @@ jobs:
               exit 1
               ;;
           esac
-          jq -er '[.message.content[]? | select(.type == "text") | .text] | join("\n") | select(length > 0)' \\
-            /tmp/cohere-response.json > /tmp/cohere-review-body.md
+          jq -er '[.message.content[]? | select(.type == "text") | .text] | join("\n") | select(length > 0)' /tmp/cohere-response.json > /tmp/cohere-review-body.md
           {
             printf '# Cohere North Mini Code review\n\n- Model: `%s`\n- Commit: `%s`\n- Finish reason: `%s`\n\n' "$COHERE_MODEL_NAME" "$GITHUB_SHA" "$FINISH_REASON"
             cat /tmp/cohere-review-body.md
