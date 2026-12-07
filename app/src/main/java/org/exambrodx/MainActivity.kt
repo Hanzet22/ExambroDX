@@ -24,9 +24,6 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import java.io.ByteArrayOutputStream
-import com.google.mlkit.vision.barcode.common.Barcode
-import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
-import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import org.exambrodx.security.EdxPackageCodec
 import org.exambrodx.security.EdxExamDocument
 import org.exambrodx.security.EdxOption
@@ -115,6 +112,19 @@ class MainActivity : ComponentActivity() {
             "File selection cancelled."
         } else {
             "Selected " + selectedUris.size + " attachment(s)."
+        }
+    }
+    private val scanQrResult = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val scannedValue = result.data?.getStringExtra(QrScannerActivity.EXTRA_QR_VALUE)?.trim()
+        if (result.resultCode == RESULT_OK && !scannedValue.isNullOrEmpty()) {
+            addressValue = scannedValue
+            openAddress(scannedValue)
+        } else {
+            statusValue = AppLanguage.fromTag(appLanguageValue).text(
+                if (result.resultCode == RESULT_CANCELED) "status.qr_cancelled" else "status.qr_unavailable"
+            )
         }
     }
     private val importExamDocument = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -725,28 +735,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun scanExamQr() {
-        val options = GmsBarcodeScannerOptions.Builder()
-            .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
-            .enableAutoZoom()
-            .build()
         statusValue = AppLanguage.fromTag(appLanguageValue).text("status.qr_opening")
-        GmsBarcodeScanning.getClient(this, options)
-            .startScan()
-            .addOnSuccessListener { barcode ->
-                val scannedValue = barcode.rawValue?.trim()
-                if (scannedValue.isNullOrEmpty()) {
-                    statusValue = AppLanguage.fromTag(appLanguageValue).text("status.qr_empty")
-                } else {
-                    addressValue = scannedValue
-                    openAddress(scannedValue)
-                }
-            }
-            .addOnCanceledListener {
-                statusValue = AppLanguage.fromTag(appLanguageValue).text("status.qr_cancelled")
-            }
-            .addOnFailureListener {
-                statusValue = AppLanguage.fromTag(appLanguageValue).text("status.qr_unavailable")
-            }
+        scanQrResult.launch(Intent(this, QrScannerActivity::class.java))
     }
 
     private fun openAddress(rawAddress: String) {
