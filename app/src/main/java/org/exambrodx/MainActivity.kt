@@ -3,6 +3,7 @@ package org.exambrodx
 import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.graphics.Typeface
 import android.net.Uri
 import android.graphics.Color
 import android.os.Bundle
@@ -44,6 +45,7 @@ class MainActivity : ComponentActivity() {
     private var allowedHosts: Set<String> = emptySet()
     private var pendingFileCallback: ((List<Uri>?) -> Unit)? = null
     private lateinit var browserBackCallback: OnBackPressedCallback
+    private var typefaceRequestId = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -266,7 +268,7 @@ class MainActivity : ComponentActivity() {
                 preferences.edit().putInt(TYPEFACE_INDEX_KEY, which).apply()
                 applyNativeTypeface(findViewById(android.R.id.content), resources[which])
                 dialog.dismiss()
-                Toast.makeText(this, labels[which] + " applied to the native interface.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "Applying " + labels[which] + " to the native interface.", Toast.LENGTH_SHORT).show()
             }
             .setNegativeButton("Cancel", null)
             .show()
@@ -283,28 +285,53 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun applyNativeTypeface(root: View, fontResource: Int) {
-        val typeface = try {
-            ResourcesCompat.getFont(this, fontResource)
-                ?: throw android.content.res.Resources.NotFoundException("Font resource $fontResource resolved to null")
+        val requestId = ++typefaceRequestId
+        val resourceName = runCatching { resources.getResourceName(fontResource) }
+            .getOrDefault("0x" + fontResource.toString(16))
+
+        fun apply(typeface: Typeface) {
+            if (isFinishing || isDestroyed || requestId != typefaceRequestId) return
+            applyTypefaceToViewTree(root, typeface)
+        }
+
+        try {
+            ResourcesCompat.getFont(
+                this,
+                fontResource,
+                object : ResourcesCompat.FontCallback() {
+                    override fun onFontRetrieved(typeface: Typeface) {
+                        apply(typeface)
+                    }
+
+                    override fun onFontRetrievalFailed(reason: Int) {
+                        DiagnosticLogStore.error(
+                            applicationContext,
+                            "Typography",
+                            "Unable to load native font resource $resourceName (reason $reason); using the system default."
+                        )
+                        apply(Typeface.DEFAULT)
+                    }
+                },
+                null
+            )
         } catch (error: android.content.res.Resources.NotFoundException) {
-            val resourceName = runCatching { resources.getResourceName(fontResource) }
-                .getOrDefault("0x" + fontResource.toString(16))
             DiagnosticLogStore.error(
                 applicationContext,
                 "Typography",
                 "Unable to load native font resource $resourceName; using the system default.",
                 error
             )
-            android.graphics.Typeface.DEFAULT
+            apply(Typeface.DEFAULT)
         }
+    }
 
-        fun apply(view: View) {
-            if (view is TextView) view.typeface = typeface
-            if (view is ViewGroup) {
-                for (index in 0 until view.childCount) apply(view.getChildAt(index))
+    private fun applyTypefaceToViewTree(root: View, typeface: Typeface) {
+        if (root is TextView) root.typeface = typeface
+        if (root is ViewGroup) {
+            for (index in 0 until root.childCount) {
+                applyTypefaceToViewTree(root.getChildAt(index), typeface)
             }
         }
-        apply(root)
     }
 
     private fun configureBrowser() {
