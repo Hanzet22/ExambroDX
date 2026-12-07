@@ -225,7 +225,12 @@ tap_ui_text_scrolling() {
   local attempt
   rm -f "$output"
 
-  for attempt in $(seq 1 12); do
+  # Start at the top, then advance in short increments so intermediate sections
+  # such as Typography cannot be skipped by a single long fling.
+  adb shell input swipe 540 650 540 1500 350
+  sleep 1
+
+  for attempt in $(seq 1 18); do
     adb shell rm -f "$remote_xml" >/dev/null 2>&1 || true
     adb shell uiautomator dump "$remote_xml" >/dev/null 2>&1 || true
     adb pull "$remote_xml" "$output" >/dev/null 2>&1 || true
@@ -266,7 +271,7 @@ PY
       sleep 1
       return 0
     fi
-    adb shell input swipe 540 1500 540 650 350
+    adb shell input swipe 540 1400 540 1100 450
     sleep 1
   done
 
