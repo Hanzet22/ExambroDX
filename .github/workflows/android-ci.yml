@@ -48,7 +48,9 @@ jobs:
           :app:testDeviceDebugUnitTest
           :crash-recovery:testDebugUnitTest
           :app:lintDeviceDebug
+          :app:lintDeviceRelease
           :app:assembleDeviceDebug
+          :app:assembleDeviceRelease
           :app:assembleCiDebug
           --no-daemon
           --stacktrace
@@ -59,10 +61,11 @@ jobs:
           from pathlib import Path
 
           artifacts = {
-              "device": Path("app/build/outputs/apk/device/debug/app-device-debug.apk"),
-              "ci": Path("app/build/outputs/apk/ci/debug/app-ci-debug.apk"),
+              "device-debug": Path("app/build/outputs/apk/device/debug/app-device-debug.apk"),
+              "device-release": next(Path("app/build/outputs/apk/device/release").glob("*.apk")),
+              "ci-debug": Path("app/build/outputs/apk/ci/debug/app-ci-debug.apk"),
           }
-          expected = {"device": "arm64-v8a", "ci": "x86_64"}
+          expected = {"device-debug": "arm64-v8a", "device-release": "arm64-v8a", "ci-debug": "x86_64"}
           for flavor, apk in artifacts.items():
               if not apk.is_file():
                   raise SystemExit(f"Missing {flavor} APK: {apk}")
@@ -101,6 +104,14 @@ jobs:
         with:
           name: exambrodx-device-debug-apk
           path: app/build/outputs/apk/device/debug/app-device-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload ARM64 device release APK
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: exambrodx-device-release-apk
+          path: app/build/outputs/apk/device/release/*.apk
           if-no-files-found: error
           retention-days: 14
       - name: Upload x86_64 CI debug APK
