@@ -102,6 +102,52 @@ wait_for_pid_exit() {
   return 1
 }
 
+dismiss_anr_dialog() {
+  local output="$1"
+  local coordinates="$OUT/anr-dialog-coordinates.txt"
+  local tap_x
+  local tap_y
+  local action
+
+  if [[ ! -s "$output" ]] || ! python3 - "$output" <<'PY' > "$coordinates"
+import html
+import re
+import sys
+from pathlib import Path
+
+xml = html.unescape(Path(sys.argv[1]).read_text(errors="replace"))
+if not re.search(r"isn't responding", xml, re.IGNORECASE):
+    raise SystemExit(1)
+
+# Quickstep is the background Android launcher, not the foreground app under test.
+# Close only that identified launcher process; keep ExambroDX running.
+action = "close app" if re.search(r"Quickstep\s+isn't responding", xml, re.IGNORECASE) else "wait"
+for node in re.findall(r'<node[^>]*>', xml):
+    text_match = re.search(r'\btext="([^"]*)"', node)
+    if not text_match or html.unescape(text_match.group(1)).strip().casefold() != action:
+        continue
+    bounds = re.search(r'\bbounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+    if bounds:
+        x1, y1, x2, y2 = map(int, bounds.groups())
+        print((x1 + x2) // 2, (y1 + y2) // 2, action)
+        raise SystemExit(0)
+raise SystemExit(1)
+PY
+  then
+    return 1
+  fi
+
+  read -r tap_x tap_y action < "$coordinates"
+  if [[ "$action" == "close app" ]]; then
+    echo "Quickstep ANR detected in background; closing the launcher overlay while preserving ExambroDX."
+  else
+    echo "Android ANR dialog detected; selecting Wait."
+  fi
+  adb shell input tap "$tap_x" "$tap_y"
+  sleep 2
+  return 0
+}
+
 tap_ui_text() {
   local label="$1"
   local output="$2"
@@ -123,16 +169,14 @@ import sys
 from pathlib import Path
 
 xml = Path(sys.argv[1]).read_text(errors="replace")
-label = sys.argv[2]
+label = sys.argv[2].casefold()
 for node in re.findall(r'<node[^>]*>', xml):
-    text_match = re.search(r'\btext="([^"]*)"', node)
-    desc_match = re.search(r'\bcontent-desc="([^"]*)"', node)
-    values = [
-        html.unescape(match.group(1)).strip()
-        for match in (text_match, desc_match)
-        if match
-    ]
-    if not any(value.casefold() == label.casefold() for value in values):
+    values = []
+    for attribute in ("text", "content-desc"):
+        match = re.search(rf'\b{attribute}="([^"]*)"', node)
+        if match:
+            values.append(html.unescape(match.group(1)).strip().casefold())
+    if label not in values:
         continue
     bounds = re.search(r'\bbounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
     if bounds:
@@ -147,33 +191,7 @@ PY
       sleep 1
       return 0
     fi
-    if [[ -s "$output" ]] && python3 - "$output" <<'PY' > "$coordinates"
-import html
-import re
-import sys
-from pathlib import Path
-
-xml = Path(sys.argv[1]).read_text(errors="replace")
-if not re.search(r"isn't responding", html.unescape(xml), re.IGNORECASE):
-    raise SystemExit(1)
-for node in re.findall(r'<node[^>]*>', xml):
-    text_match = re.search(r'\btext="([^"]*)"', node)
-    if not text_match or html.unescape(text_match.group(1)).strip().casefold() != "wait":
-        continue
-    bounds = re.search(r'\bbounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
-    if bounds:
-        x1, y1, x2, y2 = map(int, bounds.groups())
-        print((x1 + x2) // 2, (y1 + y2) // 2)
-        raise SystemExit(0)
-raise SystemExit(1)
-PY
-    then
-      read -r tap_x tap_y < "$coordinates"
-      echo "Android launcher ANR dialog detected while waiting for $label; selecting Wait."
-      adb shell input tap "$tap_x" "$tap_y"
-      sleep 2
-      continue
-    fi
+    dismiss_anr_dialog "$output" && continue
     sleep 1
   done
 
@@ -186,9 +204,6 @@ wait_ui_text() {
   local output="$2"
   local remote_xml="$3"
   local attempt
-  local tap_x
-  local tap_y
-  local coordinates="$OUT/wait-ui-coordinates.txt"
 
   rm -f "$output"
   for attempt in $(seq 1 20); do
@@ -198,33 +213,7 @@ wait_ui_text() {
     if [[ -s "$output" ]] && grep -Fqi "$label" "$output"; then
       return 0
     fi
-    if [[ -s "$output" ]] && python3 - "$output" <<'PY' > "$coordinates"
-import html
-import re
-import sys
-from pathlib import Path
-
-xml = Path(sys.argv[1]).read_text(errors="replace")
-if not re.search(r"isn't responding", html.unescape(xml), re.IGNORECASE):
-    raise SystemExit(1)
-for node in re.findall(r'<node[^>]*>', xml):
-    text_match = re.search(r'\btext="([^"]*)"', node)
-    if not text_match or html.unescape(text_match.group(1)).strip().casefold() != "wait":
-        continue
-    bounds = re.search(r'\bbounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
-    if bounds:
-        x1, y1, x2, y2 = map(int, bounds.groups())
-        print((x1 + x2) // 2, (y1 + y2) // 2)
-        raise SystemExit(0)
-raise SystemExit(1)
-PY
-    then
-      read -r tap_x tap_y < "$coordinates"
-      echo "Android launcher ANR dialog detected while waiting for $label; selecting Wait."
-      adb shell input tap "$tap_x" "$tap_y"
-      sleep 2
-      continue
-    fi
+    dismiss_anr_dialog "$output" && continue
     sleep 1
   done
   echo "Unable to locate UI text after 20 hierarchy retries: $label"
@@ -244,36 +233,7 @@ tap_ui_text_scrolling() {
     adb shell uiautomator dump "$remote_xml" >/dev/null 2>&1 || true
     adb pull "$remote_xml" "$output" >/dev/null 2>&1 || true
 
-    # Quickstep can surface its own ANR dialog while the app remains alive.
-    # Dismiss that system overlay and re-open Settings before continuing the
-    # font smoke test; do not mistake it for an ExambroDX process crash.
-    if [[ -s "$output" ]] && python3 - "$output" <<'PY' > "$coordinates"
-import html
-import re
-import sys
-from pathlib import Path
-
-xml = html.unescape(Path(sys.argv[1]).read_text(errors="replace"))
-if not re.search(r"Quickstep\s+isn't responding", xml, re.IGNORECASE):
-    raise SystemExit(1)
-for node in re.findall(r'<node[^>]*>', xml):
-    text_match = re.search(r'\btext="([^"]*)"', node)
-    if not text_match or html.unescape(text_match.group(1)).strip().casefold() != "wait":
-        continue
-    bounds = re.search(r'\bbounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
-    if bounds:
-        x1, y1, x2, y2 = map(int, bounds.groups())
-        print((x1 + x2) // 2, (y1 + y2) // 2)
-        raise SystemExit(0)
-raise SystemExit(1)
-PY
-    then
-      local wait_x wait_y
-      read -r wait_x wait_y < "$coordinates"
-      echo "Quickstep system ANR dialog detected; selecting Wait without treating it as an app crash."
-      adb shell input tap "$wait_x" "$wait_y"
-      sleep 2
-      tap_ui_text "Settings" "$OUT/window-settings-retry.xml" || true
+    if dismiss_anr_dialog "$output"; then
       continue
     fi
 
@@ -317,6 +277,7 @@ PY
   echo "Unable to locate UI label after 12 scroll attempts: $label"
   return 1
 }
+
 smoke_test_native_fonts() {
   local fonts=("SimpleX Sans" "Amarna" "Paperlogy" "Old Newspaper" "Orbix" "Toronto" "HS Luna Obscura")
   local index=0
