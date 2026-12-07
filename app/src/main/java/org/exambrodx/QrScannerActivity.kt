@@ -83,6 +83,7 @@ class QrScannerActivity : ComponentActivity() {
         ) startCamera() else requestCameraPermission.launch(Manifest.permission.CAMERA)
     }
 
+    @OptIn(ExperimentalGetImage::class)
     private fun startCamera() {
         val providerFuture = ProcessCameraProvider.getInstance(this)
         providerFuture.addListener({
@@ -95,7 +96,6 @@ class QrScannerActivity : ComponentActivity() {
                 val analysis = ImageAnalysis.Builder()
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                     .build()
-                @OptIn(ExperimentalGetImage::class)
                 analysis.setAnalyzer(cameraExecutor) { proxy ->
                     val mediaImage = proxy.image
                     if (mediaImage == null || resultDelivered.get()) {
