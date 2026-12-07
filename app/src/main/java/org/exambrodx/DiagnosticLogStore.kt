@@ -7,9 +7,12 @@ import android.content.Context
 import android.os.Build
 import android.util.Log
 import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Stores a bounded, app-private diagnostic history.
@@ -22,23 +25,38 @@ internal object DiagnosticLogStore {
     private const val FILE_NAME = "exambrodx-diagnostics.log"
     private const val MAX_BYTES = 256 * 1024
     private const val MAX_TRACE_BYTES = 1024 * 1024
+    private const val MAX_TRACE_FILES = 5
     private const val EXIT_HISTORY_LIMIT = 32
     private const val EXIT_STATE_PREFERENCES = "diagnostic_exit_state"
     private const val LAST_IMPORTED_EXIT_TIMESTAMP = "last_imported_exit_timestamp"
     private const val TAG = "ExambroDX.DiagnosticLogs"
     private const val TRACE_DIRECTORY = "crash-traces"
     private val lock = Any()
+    private val historicalImportScheduled = AtomicBoolean(false)
+    private val ioExecutor = Executors.newSingleThreadExecutor { task ->
+        Thread(task, "ExambroDX-Diagnostics").apply { isDaemon = true }
+    }
+    private val timestampFormatter = DateTimeFormatter
+        .ofPattern("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)
+        .withZone(ZoneId.systemDefault())
 
     fun install(context: Context) {
         val app = context.applicationContext
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            runCatching { importHistoricalExits(app) }
-                .onFailure { Log.w(TAG, "Unable to import historical process exits", it) }
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        if (previous !is DiagnosticExceptionHandler) {
+            Thread.setDefaultUncaughtExceptionHandler(DiagnosticExceptionHandler(app, previous))
         }
 
-        val previous = Thread.getDefaultUncaughtExceptionHandler()
-        if (previous is DiagnosticExceptionHandler) return
-        Thread.setDefaultUncaughtExceptionHandler(DiagnosticExceptionHandler(app, previous))
+        // Historical exit metadata and tombstone streams can involve disk and Binder I/O.
+        // Schedule them off the main thread; install the crash handler synchronously first.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+            historicalImportScheduled.compareAndSet(false, true)
+        ) {
+            ioExecutor.execute {
+                runCatching { importHistoricalExits(app) }
+                    .onFailure { Log.w(TAG, "Unable to import historical process exits", it) }
+            }
+        }
     }
 
     fun info(context: Context, tag: String, message: String) =
@@ -143,6 +161,11 @@ internal object DiagnosticLogStore {
                 target.delete()
                 null
             } else {
+                directory.listFiles()
+                    ?.filter { it.isFile && (it.extension == "pb" || it.extension == "trace") }
+                    ?.sortedByDescending(File::lastModified)
+                    ?.drop(MAX_TRACE_FILES)
+                    ?.forEach { stale -> stale.delete() }
                 target.name + if (totalBytes >= MAX_TRACE_BYTES) " (truncated at 1 MiB)" else ""
             }
         }.getOrElse {
@@ -174,7 +197,7 @@ internal object DiagnosticLogStore {
     }
 
     private fun formatTimestamp(timestamp: Long): String =
-        SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US).format(Date(timestamp))
+        timestampFormatter.format(Instant.ofEpochMilli(timestamp))
 
     private fun write(context: Context, level: String, tag: String, message: String) {
         val app = context.applicationContext
