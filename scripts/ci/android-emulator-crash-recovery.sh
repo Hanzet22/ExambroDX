@@ -181,6 +181,93 @@ PY
   return 1
 }
 
+tap_ui_text_scrolling() {
+  local label="$1"
+  local output="$2"
+  local remote_xml="/sdcard/window-scroll.xml"
+  local coordinates="$OUT/scroll-tap-coordinates.txt"
+  local attempt
+  rm -f "$output"
+
+  for attempt in $(seq 1 12); do
+    adb shell rm -f "$remote_xml" >/dev/null 2>&1 || true
+    adb shell uiautomator dump "$remote_xml" >/dev/null 2>&1 || true
+    adb pull "$remote_xml" "$output" >/dev/null 2>&1 || true
+
+    # Quickstep can surface its own ANR dialog while the app remains alive.
+    # Dismiss that system overlay and re-open Settings before continuing the
+    # font smoke test; do not mistake it for an ExambroDX process crash.
+    if [[ -s "$output" ]] && python3 - "$output" <<'PY' > "$coordinates"
+import html
+import re
+import sys
+from pathlib import Path
+
+xml = html.unescape(Path(sys.argv[1]).read_text(errors="replace"))
+if not re.search(r"Quickstep\s+isn't responding", xml, re.IGNORECASE):
+    raise SystemExit(1)
+for node in re.findall(r'<node[^>]*>', xml):
+    text_match = re.search(r'\btext="([^"]*)"', node)
+    if not text_match or html.unescape(text_match.group(1)).strip().casefold() != "wait":
+        continue
+    bounds = re.search(r'\bbounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+    if bounds:
+        x1, y1, x2, y2 = map(int, bounds.groups())
+        print((x1 + x2) // 2, (y1 + y2) // 2)
+        raise SystemExit(0)
+raise SystemExit(1)
+PY
+    then
+      local wait_x wait_y
+      read -r wait_x wait_y < "$coordinates"
+      echo "Quickstep system ANR dialog detected; selecting Wait without treating it as an app crash."
+      adb shell input tap "$wait_x" "$wait_y"
+      sleep 2
+      tap_ui_text "Settings" "$OUT/window-settings-retry.xml" || true
+      continue
+    fi
+
+    if [[ -s "$output" ]] && python3 - "$output" "$label" <<'PY' > "$coordinates"
+import html
+import re
+import sys
+from pathlib import Path
+
+xml = Path(sys.argv[1]).read_text(errors="replace")
+label = sys.argv[2].casefold()
+for node in re.findall(r'<node[^>]*>', xml):
+    values = []
+    for attribute in ("text", "content-desc"):
+        match = re.search(rf'\b{attribute}="([^"]*)"', node)
+        if match:
+            values.append(html.unescape(match.group(1)).strip().casefold())
+    if label not in values:
+        continue
+    bounds = re.search(r'\bbounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+    if bounds:
+        x1, y1, x2, y2 = map(int, bounds.groups())
+        if x2 <= 0 or y2 <= 63 or x1 >= 1080 or y1 >= 1584:
+            continue
+        print((x1 + x2) // 2, (y1 + y2) // 2)
+        raise SystemExit(0)
+raise SystemExit(1)
+PY
+    then
+      local tap_x tap_y
+      read -r tap_x tap_y < "$coordinates"
+      adb shell input tap "$tap_x" "$tap_y"
+      sleep 1
+      return 0
+    fi
+
+    adb shell input swipe 540 1500 540 650 350
+    sleep 1
+  done
+
+  echo "Unable to locate UI label after 12 scroll attempts: $label"
+  return 1
+}
+
 wait_ui_text() {
   local label="$1"
   local output="$2"
@@ -237,13 +324,14 @@ smoke_test_native_fonts() {
   echo "Smoke-test all native font choices"
   launch_app
   adb logcat -c
-  tap_ui_text "Typography" "$OUT/window-font-menu.xml"
+  tap_ui_text "Settings" "$OUT/window-settings-tab.xml"
+  tap_ui_text_scrolling "Typography" "$OUT/window-font-menu.xml"
   for font in "${fonts[@]}"; do
     if [[ "$index" -gt 0 ]]; then
-      tap_ui_text "Typography" "$OUT/window-font-menu.xml"
+      tap_ui_text_scrolling "Typography" "$OUT/window-font-menu.xml"
     fi
     echo "Selecting native font: $font"
-    tap_ui_text "$font" "$OUT/window-font-choice-$index.xml"
+    tap_ui_text_scrolling "$font" "$OUT/window-font-choice-$index.xml"
     index=$((index + 1))
   done
   adb logcat -d -v threadtime > "$OUT/logcat-font-smoke.txt"
