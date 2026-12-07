@@ -93,7 +93,7 @@ wait_for_pid_exit() {
       sleep 2
       return 0
     fi
-    if [[ "${API_LEVEL:-0}" -lt 30 && "$attempt" -ge 3 ]]; then
+    if [[ "$attempt" -ge 3 ]]; then
       dismiss_api29_crash_dialog || true
     fi
     sleep 1
