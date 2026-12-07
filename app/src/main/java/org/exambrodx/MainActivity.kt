@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import android.graphics.Color
 import android.os.Bundle
+import java.lang.ref.WeakReference
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
@@ -40,6 +41,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var browserEngine: BrowserEngine
     private lateinit var logsPanel: LinearLayout
     private lateinit var logOutput: TextView
+    private var logReadGeneration = 0
     private var examOrigin: ExamOrigin? = null
     private var allowedHosts: Set<String> = emptySet()
     private var pendingFileCallback: ((List<Uri>?) -> Unit)? = null
@@ -232,24 +234,40 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun refreshLogs() {
-        if (::logOutput.isInitialized) {
-            logOutput.text = DiagnosticLogStore.read(applicationContext)
-                .ifBlank { "No diagnostic entries yet." }
+        if (!::logOutput.isInitialized) return
+        val requestId = ++logReadGeneration
+        val activityRef = WeakReference(this)
+        DiagnosticLogStore.readAsync(applicationContext) { content ->
+            val activity = activityRef.get() ?: return@readAsync
+            activity.runOnUiThread ui@{
+                if (
+                    activity.logReadGeneration != requestId ||
+                    activity.isFinishing ||
+                    activity.isDestroyed
+                ) return@ui
+                activity.logOutput.text = content.ifBlank { "No diagnostic entries yet." }
+            }
         }
     }
 
     private fun exportLogs() {
-        val content = DiagnosticLogStore.read(applicationContext)
-        if (content.isBlank()) {
-            Toast.makeText(this, "No logs to export.", Toast.LENGTH_SHORT).show()
-            return
+        val activityRef = WeakReference(this)
+        DiagnosticLogStore.readAsync(applicationContext) { content ->
+            val activity = activityRef.get() ?: return@readAsync
+            activity.runOnUiThread ui@{
+                if (activity.isFinishing || activity.isDestroyed) return@ui
+                if (content.isBlank()) {
+                    Toast.makeText(activity, "No logs to export.", Toast.LENGTH_SHORT).show()
+                    return@ui
+                }
+                val share = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_SUBJECT, "ExambroDX diagnostic logs")
+                    putExtra(Intent.EXTRA_TEXT, content)
+                }
+                activity.startActivity(Intent.createChooser(share, "Export diagnostic logs"))
+            }
         }
-        val share = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(Intent.EXTRA_SUBJECT, "ExambroDX diagnostic logs")
-            putExtra(Intent.EXTRA_TEXT, content)
-        }
-        startActivity(Intent.createChooser(share, "Export diagnostic logs"))
     }
 
     private fun chooseTypeface() {
