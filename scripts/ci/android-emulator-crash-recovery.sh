@@ -4,7 +4,7 @@ set -Eeuo pipefail
 PACKAGE="org.exambrodx.ci"
 CRASH_COMPONENT="$PACKAGE/org.exambrodx.ci.CrashTestReceiver"
 CRASH_ACTION="org.exambrodx.action.CI_CRASH"
-APK="app/build/outputs/apk/ci/standard/debug/app-ci-standard-debug.apk"
+APK="app/build/outputs/apk/ciStandard/debug/app-ci-standard-debug.apk"
 OUT="artifacts/android-emulator"
 mkdir -p "$OUT"
 
