@@ -11,6 +11,7 @@ import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.ExperimentalGetImage
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
@@ -94,6 +95,7 @@ class QrScannerActivity : ComponentActivity() {
                 val analysis = ImageAnalysis.Builder()
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                     .build()
+                @OptIn(ExperimentalGetImage::class)
                 analysis.setAnalyzer(cameraExecutor) { proxy ->
                     val mediaImage = proxy.image
                     if (mediaImage == null || resultDelivered.get()) {
