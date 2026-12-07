@@ -78,6 +78,17 @@ internal object DiagnosticLogStore {
             .getOrNull().orEmpty()
     }
 
+    /**
+     * Reads the bounded diagnostic history on the shared I/O executor.
+     * The callback runs on that worker; UI callers must dispatch to the main thread.
+     */
+    fun readAsync(context: Context, callback: (String) -> Unit) {
+        val app = context.applicationContext
+        diagnosticsIo.execute {
+            callback(read(app))
+        }
+    }
+
     fun clear(context: Context) {
         synchronized(lock) {
             runCatching { File(context.filesDir, FILE_NAME).delete() }
