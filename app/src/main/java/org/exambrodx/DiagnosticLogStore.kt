@@ -10,6 +10,8 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Stores a bounded, app-private diagnostic history.
@@ -28,17 +30,33 @@ internal object DiagnosticLogStore {
     private const val TAG = "ExambroDX.DiagnosticLogs"
     private const val TRACE_DIRECTORY = "crash-traces"
     private val lock = Any()
+    private val historicalImportScheduled = AtomicBoolean(false)
+
+    // The executor creates its worker lazily, so Application startup does not wait for
+    // disk access or historical-exit trace extraction to finish.
+    private val diagnosticsIo = Executors.newSingleThreadExecutor { task ->
+        Thread(task, "ExambroDX-Diagnostics-IO").apply { isDaemon = true }
+    }
 
     fun install(context: Context) {
         val app = context.applicationContext
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            runCatching { importHistoricalExits(app) }
-                .onFailure { Log.w(TAG, "Unable to import historical process exits", it) }
+
+        // Install crash forwarding immediately; historical log import is non-critical
+        // startup work and must not delay the first frame.
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        if (previous !is DiagnosticExceptionHandler) {
+            Thread.setDefaultUncaughtExceptionHandler(DiagnosticExceptionHandler(app, previous))
         }
 
-        val previous = Thread.getDefaultUncaughtExceptionHandler()
-        if (previous is DiagnosticExceptionHandler) return
-        Thread.setDefaultUncaughtExceptionHandler(DiagnosticExceptionHandler(app, previous))
+        if (
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+            historicalImportScheduled.compareAndSet(false, true)
+        ) {
+            diagnosticsIo.execute {
+                runCatching { importHistoricalExits(app) }
+                    .onFailure { Log.w(TAG, "Unable to import historical process exits", it) }
+            }
+        }
     }
 
     fun info(context: Context, tag: String, message: String) =
