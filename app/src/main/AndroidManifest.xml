@@ -15,7 +15,7 @@
         <meta-data
             android:name="org.exambrodx.crashrecovery.MAIN_ACTIVITY"
             android:value="org.exambrodx.MainActivity" />
-<activity
+        <activity
             android:name=".ExamSessionActivity"
             android:exported="false"
             android:screenOrientation="unspecified" />
