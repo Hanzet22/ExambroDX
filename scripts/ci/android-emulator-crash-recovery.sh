@@ -231,13 +231,67 @@ PY
   return 1
 }
 
+tap_ui_text_scrolling() {
+  local label="$1"
+  local output="$2"
+  local remote_xml="/sdcard/window-scroll.xml"
+  local coordinates="$OUT/scroll-tap-coordinates.txt"
+  local attempt
+  rm -f "$output"
+
+  for attempt in $(seq 1 12); do
+    adb shell rm -f "$remote_xml" >/dev/null 2>&1 || true
+    adb shell uiautomator dump "$remote_xml" >/dev/null 2>&1 || true
+    adb pull "$remote_xml" "$output" >/dev/null 2>&1 || true
+    if [[ -s "$output" ]] && python3 - "$output" "$label" <<'PY' > "$coordinates"
+import html
+import re
+import sys
+from pathlib import Path
+
+xml = Path(sys.argv[1]).read_text(errors="replace")
+label = sys.argv[2].casefold()
+for node in re.findall(r'<node[^>]*>', xml):
+    values = []
+    for attribute in ("text", "content-desc"):
+        match = re.search(rf'\\b{attribute}="([^"]*)"', node)
+        if match:
+            values.append(html.unescape(match.group(1)).strip().casefold())
+    if label not in values:
+        continue
+    bounds = re.search(r'\\bbounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"', node)
+    if bounds:
+        x1, y1, x2, y2 = map(int, bounds.groups())
+        print((x1 + x2) // 2, (y1 + y2) // 2)
+        raise SystemExit(0)
+raise SystemExit(1)
+PY
+    then
+      local tap_x tap_y
+      read -r tap_x tap_y < "$coordinates"
+      adb shell input tap "$tap_x" "$tap_y"
+      sleep 1
+      return 0
+    fi
+
+    # Settings is a vertically scrolling Compose page; move through it until
+    # the requested heading is present in the accessibility hierarchy.
+    adb shell input swipe 540 1550 540 650 350
+    sleep 1
+  done
+
+  echo "Unable to locate UI label after 12 scroll attempts: $label"
+  return 1
+}
+
 smoke_test_native_fonts() {
   local fonts=("SimpleX Sans" "Amarna" "Paperlogy" "Old Newspaper" "Orbix" "Toronto" "HS Luna Obscura")
   local index=0
   echo "Smoke-test all native font choices"
   launch_app
   adb logcat -c
-  tap_ui_text "Typography" "$OUT/window-font-menu.xml"
+  tap_ui_text "Settings" "$OUT/window-settings-tab.xml"
+  tap_ui_text_scrolling "Typography" "$OUT/window-font-menu.xml"
   for font in "${fonts[@]}"; do
     if [[ "$index" -gt 0 ]]; then
       tap_ui_text "Typography" "$OUT/window-font-menu.xml"
