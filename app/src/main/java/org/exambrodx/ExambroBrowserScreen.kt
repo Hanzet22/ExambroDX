@@ -268,7 +268,7 @@ private fun HomePage(
             }
             AndroidView(factory = { browserView },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 360.dp),
-                update = { it.contentDescription = "Examination website" })
+                update = { it.contentDescription = locale.text("browser.website_content_description") })
         }
     }
 }
@@ -370,13 +370,13 @@ private fun SettingsPage(
         }
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("App controls and diagnostics", style = MaterialTheme.typography.titleMedium)
-                Text("Screen pinning is user-initiated and remains subject to Android's system exit controls.")
+                Text(AppLanguage.fromTag(language).text("settings.app_controls"), style = MaterialTheme.typography.titleMedium)
+                Text(AppLanguage.fromTag(language).text("settings.screen_pinning_help"))
                 Button(onClick = onPinApp, modifier = Modifier.fillMaxWidth()) {
-                    Text("Request screen pinning")
+                    Text(AppLanguage.fromTag(language).text("settings.request_screen_pinning"))
                 }
                 TextButton(onClick = onOpenDiagnosticLogs) {
-                    Text("Open local diagnostic logs")
+                    Text(AppLanguage.fromTag(language).text("settings.open_local_logs"))
                 }
             }
         }
