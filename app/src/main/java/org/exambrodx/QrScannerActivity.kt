@@ -33,6 +33,7 @@ class QrScannerActivity : ComponentActivity() {
     private lateinit var barcodeScanner: BarcodeScanner
     private lateinit var previewView: PreviewView
     private var cameraProvider: ProcessCameraProvider? = null
+    private var imageAnalysis: ImageAnalysis? = null
     private val resultDelivered = AtomicBoolean(false)
 
     private val requestCameraPermission = registerForActivityResult(
@@ -97,6 +98,7 @@ class QrScannerActivity : ComponentActivity() {
                 val analysis = ImageAnalysis.Builder()
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                     .build()
+                imageAnalysis = analysis
                 analysis.setAnalyzer(cameraExecutor) { proxy ->
                     if (resultDelivered.get()) {
                         proxy.close()
@@ -154,6 +156,9 @@ class QrScannerActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        // Detach frame delivery before releasing the scanner and camera executor.
+        imageAnalysis?.clearAnalyzer()
+        imageAnalysis = null
         cameraProvider?.unbindAll()
         if (::barcodeScanner.isInitialized) barcodeScanner.close()
         if (::cameraExecutor.isInitialized) cameraExecutor.shutdown()
