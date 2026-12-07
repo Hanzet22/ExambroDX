@@ -30,6 +30,7 @@ import org.exambrodx.browser.NavigationDecision
 import org.exambrodx.browser.BrowserEngineFactory
 import org.exambrodx.security.ExamOrigin
 import org.exambrodx.security.ExamUrlPolicy
+import java.lang.ref.WeakReference
 
 private const val EXTRA_OPEN_DIAGNOSTIC_LOGS = "org.exambrodx.OPEN_DIAGNOSTIC_LOGS"
 
@@ -455,15 +456,20 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun clearWebsiteData() {
-        browserEngine.clearWebsiteData { result ->
-            runOnUiThread {
+        // The renderer may finish clearing data after this Activity has been destroyed.
+        // Keep only a weak reference so the asynchronous callback cannot retain the Activity.
+        val activityRef = WeakReference(this)
+        browserEngine.clearWebsiteData callback@{ result ->
+            val activity = activityRef.get() ?: return@callback
+            activity.runOnUiThread ui@{
+                if (activity.isFinishing || activity.isDestroyed) return@ui
                 result.onSuccess {
-                    statusText.text = "Website data cleared. Allowed hosts were kept."
-                    Toast.makeText(this, "Website data cleared.", Toast.LENGTH_SHORT).show()
+                    activity.statusText.text = "Website data cleared. Allowed hosts were kept."
+                    Toast.makeText(activity, "Website data cleared.", Toast.LENGTH_SHORT).show()
                 }.onFailure { error ->
-                    statusText.text = "Unable to clear all website data. Check the Logs tab."
+                    activity.statusText.text = "Unable to clear all website data. Check the Logs tab."
                     DiagnosticLogStore.error(
-                        applicationContext,
+                        activity.applicationContext,
                         "BrowserEngine",
                         "Website-data clearing failed",
                         error
