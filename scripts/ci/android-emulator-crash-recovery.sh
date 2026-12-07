@@ -102,6 +102,49 @@ wait_for_pid_exit() {
   return 1
 }
 
+dismiss_anr_dialog() {
+  local output="$1"
+  local coordinates="$OUT/anr-dialog-coordinates.txt"
+  local tap_x
+  local tap_y
+  local action
+
+  if [[ ! -s "$output" ]] || ! python3 - "$output" <<'PY' > "$coordinates"
+import html
+import re
+import sys
+from pathlib import Path
+
+xml = html.unescape(Path(sys.argv[1]).read_text(errors="replace"))
+if not re.search(r"isn't responding", xml, re.IGNORECASE):
+    raise SystemExit(1)
+action = "close app" if re.search(r"Quickstep\s+isn't responding", xml, re.IGNORECASE) else "wait"
+for node in re.findall(r'<node[^>]*>', xml):
+    text_match = re.search(r'\btext="([^"]*)"', node)
+    if not text_match or html.unescape(text_match.group(1)).strip().casefold() != action:
+        continue
+    bounds = re.search(r'\bbounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+    if bounds:
+        x1, y1, x2, y2 = map(int, bounds.groups())
+        print((x1 + x2) // 2, (y1 + y2) // 2, action)
+        raise SystemExit(0)
+raise SystemExit(1)
+PY
+  then
+    return 1
+  fi
+
+  read -r tap_x tap_y action < "$coordinates"
+  if [[ "$action" == "close app" ]]; then
+    echo "Quickstep ANR detected in background; closing the launcher overlay while preserving ExambroDX."
+  else
+    echo "Android ANR dialog detected; selecting Wait."
+  fi
+  adb shell input tap "$tap_x" "$tap_y"
+  sleep 2
+  return 0
+}
+
 tap_ui_text() {
   local label="$1"
   local output="$2"
@@ -123,16 +166,14 @@ import sys
 from pathlib import Path
 
 xml = Path(sys.argv[1]).read_text(errors="replace")
-label = sys.argv[2]
+label = sys.argv[2].casefold()
 for node in re.findall(r'<node[^>]*>', xml):
-    text_match = re.search(r'\btext="([^"]*)"', node)
-    desc_match = re.search(r'\bcontent-desc="([^"]*)"', node)
-    values = [
-        html.unescape(match.group(1)).strip()
-        for match in (text_match, desc_match)
-        if match
-    ]
-    if not any(value.casefold() == label.casefold() for value in values):
+    values = []
+    for attribute in ("text", "content-desc"):
+        match = re.search(rf'\b{attribute}="([^"]*)"', node)
+        if match:
+            values.append(html.unescape(match.group(1)).strip().casefold())
+    if label not in values:
         continue
     bounds = re.search(r'\bbounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
     if bounds:
@@ -147,33 +188,7 @@ PY
       sleep 1
       return 0
     fi
-    if [[ -s "$output" ]] && python3 - "$output" <<'PY' > "$coordinates"
-import html
-import re
-import sys
-from pathlib import Path
-
-xml = Path(sys.argv[1]).read_text(errors="replace")
-if not re.search(r"isn't responding", html.unescape(xml), re.IGNORECASE):
-    raise SystemExit(1)
-for node in re.findall(r'<node[^>]*>', xml):
-    text_match = re.search(r'\btext="([^"]*)"', node)
-    if not text_match or html.unescape(text_match.group(1)).strip().casefold() != "wait":
-        continue
-    bounds = re.search(r'\bbounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
-    if bounds:
-        x1, y1, x2, y2 = map(int, bounds.groups())
-        print((x1 + x2) // 2, (y1 + y2) // 2)
-        raise SystemExit(0)
-raise SystemExit(1)
-PY
-    then
-      read -r tap_x tap_y < "$coordinates"
-      echo "Android launcher ANR dialog detected while waiting for $label; selecting Wait."
-      adb shell input tap "$tap_x" "$tap_y"
-      sleep 2
-      continue
-    fi
+    dismiss_anr_dialog "$output" && continue
     sleep 1
   done
 
@@ -186,9 +201,6 @@ wait_ui_text() {
   local output="$2"
   local remote_xml="$3"
   local attempt
-  local tap_x
-  local tap_y
-  local coordinates="$OUT/wait-ui-coordinates.txt"
 
   rm -f "$output"
   for attempt in $(seq 1 20); do
@@ -198,36 +210,67 @@ wait_ui_text() {
     if [[ -s "$output" ]] && grep -Fqi "$label" "$output"; then
       return 0
     fi
-    if [[ -s "$output" ]] && python3 - "$output" <<'PY' > "$coordinates"
+    dismiss_anr_dialog "$output" && continue
+    sleep 1
+  done
+  echo "Unable to locate UI text after 20 hierarchy retries: $label"
+  return 1
+}
+
+tap_ui_text_scrolling() {
+  local label="$1"
+  local output="$2"
+  local remote_xml="/sdcard/window-scroll.xml"
+  local coordinates="$OUT/scroll-tap-coordinates.txt"
+  local attempt
+  rm -f "$output"
+
+  for attempt in $(seq 1 12); do
+    adb shell rm -f "$remote_xml" >/dev/null 2>&1 || true
+    adb shell uiautomator dump "$remote_xml" >/dev/null 2>&1 || true
+    adb pull "$remote_xml" "$output" >/dev/null 2>&1 || true
+
+    if dismiss_anr_dialog "$output"; then
+      continue
+    fi
+
+    if [[ -s "$output" ]] && python3 - "$output" "$label" <<'PY' > "$coordinates"
 import html
 import re
 import sys
 from pathlib import Path
 
 xml = Path(sys.argv[1]).read_text(errors="replace")
-if not re.search(r"isn't responding", html.unescape(xml), re.IGNORECASE):
-    raise SystemExit(1)
+label = sys.argv[2].casefold()
 for node in re.findall(r'<node[^>]*>', xml):
-    text_match = re.search(r'\btext="([^"]*)"', node)
-    if not text_match or html.unescape(text_match.group(1)).strip().casefold() != "wait":
+    values = []
+    for attribute in ("text", "content-desc"):
+        match = re.search(rf'\b{attribute}="([^"]*)"', node)
+        if match:
+            values.append(html.unescape(match.group(1)).strip().casefold())
+    if label not in values:
         continue
     bounds = re.search(r'\bbounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
     if bounds:
         x1, y1, x2, y2 = map(int, bounds.groups())
+        if x2 <= 0 or y2 <= 63 or x1 >= 1080 or y1 >= 1584:
+            continue
         print((x1 + x2) // 2, (y1 + y2) // 2)
         raise SystemExit(0)
 raise SystemExit(1)
 PY
     then
+      local tap_x tap_y
       read -r tap_x tap_y < "$coordinates"
-      echo "Android launcher ANR dialog detected while waiting for $label; selecting Wait."
       adb shell input tap "$tap_x" "$tap_y"
-      sleep 2
-      continue
+      sleep 1
+      return 0
     fi
+    adb shell input swipe 540 1500 540 650 350
     sleep 1
   done
-  echo "Unable to locate UI text after 20 hierarchy retries: $label"
+
+  echo "Unable to locate UI label after 12 scroll attempts: $label"
   return 1
 }
 
@@ -237,13 +280,14 @@ smoke_test_native_fonts() {
   echo "Smoke-test all native font choices"
   launch_app
   adb logcat -c
-  tap_ui_text "Typography" "$OUT/window-font-menu.xml"
+  tap_ui_text "Settings" "$OUT/window-settings-tab.xml"
+  tap_ui_text_scrolling "Typography" "$OUT/window-font-menu.xml"
   for font in "${fonts[@]}"; do
     if [[ "$index" -gt 0 ]]; then
-      tap_ui_text "Typography" "$OUT/window-font-menu.xml"
+      tap_ui_text_scrolling "Typography" "$OUT/window-font-menu.xml"
     fi
     echo "Selecting native font: $font"
-    tap_ui_text "$font" "$OUT/window-font-choice-$index.xml"
+    tap_ui_text_scrolling "$font" "$OUT/window-font-choice-$index.xml"
     index=$((index + 1))
   done
   adb logcat -d -v threadtime > "$OUT/logcat-font-smoke.txt"
@@ -253,7 +297,6 @@ smoke_test_native_fonts() {
   fi
   echo "PASS: all seven native font choices applied without resource-loading errors."
 }
-
 launch_app() {
   adb shell monkey -p "$PACKAGE" -c android.intent.category.LAUNCHER 1
   wait_for_app_process
