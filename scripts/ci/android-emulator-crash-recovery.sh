@@ -254,12 +254,12 @@ label = sys.argv[2].casefold()
 for node in re.findall(r'<node[^>]*>', xml):
     values = []
     for attribute in ("text", "content-desc"):
-        match = re.search(rf'\\b{attribute}="([^"]*)"', node)
+        match = re.search(rf'\b{attribute}="([^"]*)"', node)
         if match:
             values.append(html.unescape(match.group(1)).strip().casefold())
     if label not in values:
         continue
-    bounds = re.search(r'\\bbounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"', node)
+    bounds = re.search(r'\bbounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
     if bounds:
         x1, y1, x2, y2 = map(int, bounds.groups())
         print((x1 + x2) // 2, (y1 + y2) // 2)
