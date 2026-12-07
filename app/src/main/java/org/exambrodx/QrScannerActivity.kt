@@ -1,0 +1,136 @@
+package org.exambrodx
+
+import android.Manifest
+import android.app.Activity
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.os.Bundle
+import android.view.Gravity
+import android.widget.FrameLayout
+import android.widget.TextView
+import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.Preview
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.view.PreviewView
+import androidx.core.content.ContextCompat
+import com.google.mlkit.vision.barcode.BarcodeScanning
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.barcode.BarcodeScanner
+import com.google.mlkit.vision.barcode.BarcodeScannerOptions
+import com.google.mlkit.vision.common.InputImage
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+
+class QrScannerActivity : ComponentActivity() {
+    private lateinit var cameraExecutor: ExecutorService
+    private lateinit var barcodeScanner: BarcodeScanner
+    private lateinit var previewView: PreviewView
+    private var cameraProvider: ProcessCameraProvider? = null
+    private val resultDelivered = AtomicBoolean(false)
+
+    private val requestCameraPermission = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) startCamera() else {
+            setResult(Activity.RESULT_CANCELED)
+            finish()
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        cameraExecutor = Executors.newSingleThreadExecutor()
+        barcodeScanner = BarcodeScanning.getClient(
+            BarcodeScannerOptions.Builder()
+                .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+                .build()
+        )
+        previewView = PreviewView(this).apply {
+            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+        }
+        val instructions = TextView(this).apply {
+            text = "Align a QR code inside the camera view. Tap here to cancel."
+            setTextColor(Color.WHITE)
+            textSize = 16f
+            gravity = Gravity.CENTER
+            setPadding(24, 20, 24, 20)
+            setBackgroundColor(0xCC000000.toInt())
+            setOnClickListener {
+                setResult(Activity.RESULT_CANCELED)
+                finish()
+            }
+        }
+        setContentView(FrameLayout(this).apply {
+            setBackgroundColor(Color.BLACK)
+            addView(previewView, FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            ))
+            addView(instructions, FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM
+            ))
+        })
+
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) ==
+            PackageManager.PERMISSION_GRANTED
+        ) startCamera() else requestCameraPermission.launch(Manifest.permission.CAMERA)
+    }
+
+    private fun startCamera() {
+        val providerFuture = ProcessCameraProvider.getInstance(this)
+        providerFuture.addListener({
+            runCatching {
+                val provider = providerFuture.get()
+                cameraProvider = provider
+                val preview = Preview.Builder().build().also {
+                    it.setSurfaceProvider(previewView.surfaceProvider)
+                }
+                val analysis = ImageAnalysis.Builder()
+                    .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                    .build()
+                analysis.setAnalyzer(cameraExecutor) { proxy ->
+                    val mediaImage = proxy.image
+                    if (mediaImage == null || resultDelivered.get()) {
+                        proxy.close()
+                        return@setAnalyzer
+                    }
+                    barcodeScanner.process(InputImage.fromMediaImage(
+                        mediaImage, proxy.imageInfo.rotationDegrees
+                    )).addOnSuccessListener { barcodes ->
+                        val value = barcodes.firstNotNullOfOrNull { it.rawValue?.takeIf(String::isNotBlank) }
+                        if (value != null && resultDelivered.compareAndSet(false, true)) {
+                            runOnUiThread {
+                                setResult(Activity.RESULT_OK, intent.putExtra(EXTRA_QR_VALUE, value))
+                                finish()
+                            }
+                        }
+                    }.addOnCompleteListener {
+                        proxy.close()
+                    }
+                }
+                provider.unbindAll()
+                provider.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
+            }.onFailure {
+                setResult(Activity.RESULT_CANCELED)
+                finish()
+            }
+        }, ContextCompat.getMainExecutor(this))
+    }
+
+    override fun onDestroy() {
+        cameraProvider?.unbindAll()
+        if (::barcodeScanner.isInitialized) barcodeScanner.close()
+        if (::cameraExecutor.isInitialized) cameraExecutor.shutdown()
+        super.onDestroy()
+    }
+
+    companion object {
+        const val EXTRA_QR_VALUE = "org.exambrodx.extra.QR_VALUE"
+    }
+}
