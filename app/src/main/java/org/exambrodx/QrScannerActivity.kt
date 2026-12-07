@@ -32,9 +32,33 @@ class QrScannerActivity : ComponentActivity() {
     private lateinit var cameraExecutor: ExecutorService
     private lateinit var barcodeScanner: BarcodeScanner
     private lateinit var previewView: PreviewView
-    private var cameraProvider: ProcessCameraProvider? = null
     private var imageAnalysis: ImageAnalysis? = null
     private val resultDelivered = AtomicBoolean(false)
+    private val scannerLifecycleLock = Any()
+    private var pendingFrames = 0
+    private var scannerCloseRequested = false
+    private var scannerClosed = false
+
+    private fun closeScannerWhenIdleLocked() {
+        if (scannerCloseRequested && pendingFrames == 0 && !scannerClosed &&
+            ::barcodeScanner.isInitialized
+        ) {
+            scannerClosed = true
+            barcodeScanner.close()
+        }
+    }
+
+    private fun finishFrame(proxy: androidx.camera.core.ImageProxy, frameClosed: AtomicBoolean) {
+        if (!frameClosed.compareAndSet(false, true)) return
+        try {
+            proxy.close()
+        } finally {
+            synchronized(scannerLifecycleLock) {
+                pendingFrames--
+                closeScannerWhenIdleLocked()
+            }
+        }
+    }
 
     private val requestCameraPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -87,11 +111,12 @@ class QrScannerActivity : ComponentActivity() {
     }
 
     private fun startCamera() {
+        if (isFinishing || isDestroyed) return
         val providerFuture = ProcessCameraProvider.getInstance(this)
         providerFuture.addListener({
             runCatching {
                 val provider = providerFuture.get()
-                cameraProvider = provider
+                if (isFinishing || isDestroyed) return@runCatching
                 val preview = Preview.Builder().build().also {
                     it.setSurfaceProvider(previewView.surfaceProvider)
                 }
@@ -100,22 +125,24 @@ class QrScannerActivity : ComponentActivity() {
                     .build()
                 imageAnalysis = analysis
                 analysis.setAnalyzer(cameraExecutor) { proxy ->
-                    if (resultDelivered.get()) {
-                        proxy.close()
-                        return@setAnalyzer
+                    val accepted = synchronized(scannerLifecycleLock) {
+                        if (scannerCloseRequested || resultDelivered.get()) {
+                            false
+                        } else {
+                            pendingFrames++
+                            true
+                        }
                     }
-
-                    val mediaImage = proxy.image
-                    if (mediaImage == null) {
+                    if (!accepted) {
                         proxy.close()
                         return@setAnalyzer
                     }
 
                     val frameClosed = AtomicBoolean(false)
-                    val closeFrame = {
-                        if (frameClosed.compareAndSet(false, true)) {
-                            proxy.close()
-                        }
+                    val mediaImage = proxy.image
+                    if (mediaImage == null) {
+                        finishFrame(proxy, frameClosed)
+                        return@setAnalyzer
                     }
 
                     try {
@@ -130,7 +157,7 @@ class QrScannerActivity : ComponentActivity() {
                                 }
                             }
                             .addOnCompleteListener(mainExecutor) {
-                                closeFrame()
+                                finishFrame(proxy, frameClosed)
                                 val value = scannedValue
                                 if (value != null && resultDelivered.compareAndSet(false, true) &&
                                     !isFinishing && !isDestroyed
@@ -143,10 +170,9 @@ class QrScannerActivity : ComponentActivity() {
                                 }
                             }
                     } catch (_: Exception) {
-                        closeFrame()
+                        finishFrame(proxy, frameClosed)
                     }
                 }
-                provider.unbindAll()
                 provider.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
             }.onFailure {
                 setResult(Activity.RESULT_CANCELED)
@@ -159,8 +185,12 @@ class QrScannerActivity : ComponentActivity() {
         // Detach frame delivery before releasing the scanner and camera executor.
         imageAnalysis?.clearAnalyzer()
         imageAnalysis = null
-        cameraProvider?.unbindAll()
-        if (::barcodeScanner.isInitialized) barcodeScanner.close()
+        // CameraX is bound to this Activity lifecycle and will release the use cases
+        // automatically. Keep ML Kit alive until any in-flight frame task completes.
+        synchronized(scannerLifecycleLock) {
+            scannerCloseRequested = true
+            closeScannerWhenIdleLocked()
+        }
         if (::cameraExecutor.isInitialized) cameraExecutor.shutdown()
         super.onDestroy()
     }
