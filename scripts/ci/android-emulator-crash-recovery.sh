@@ -4,7 +4,7 @@ set -Eeuo pipefail
 PACKAGE="org.exambrodx.ci"
 CRASH_COMPONENT="$PACKAGE/org.exambrodx.ci.CrashTestReceiver"
 CRASH_ACTION="org.exambrodx.action.CI_CRASH"
-APK="app/build/outputs/apk/ci/standard/debug/app-ci-standard-debug.apk"
+APK="app/build/outputs/apk/ciStandard/debug/app-ci-standard-debug.apk"
 OUT="artifacts/android-emulator"
 mkdir -p "$OUT"
 
@@ -93,7 +93,7 @@ wait_for_pid_exit() {
       sleep 2
       return 0
     fi
-    if [[ "${API_LEVEL:-0}" -lt 30 && "$attempt" -ge 3 ]]; then
+    if [[ "$attempt" -ge 3 ]]; then
       dismiss_api29_crash_dialog || true
     fi
     sleep 1
