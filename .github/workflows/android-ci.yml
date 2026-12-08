@@ -242,3 +242,35 @@ jobs:
           path: artifacts/android-emulator/
           if-no-files-found: warn
           retention-days: 14
+
+  cohere-failure-repair:
+    name: Cohere Mini North Code failure checker and bounded auto-fix
+    needs: [android, emulator-runtime]
+    if: failure() && github.event_name == 'push' && github.ref_name == 'feature/ux-ui' && !contains(github.event.head_commit.message, '[cohere-auto-fix]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Checkout failed commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+          persist-credentials: true
+      - name: Collect failed job logs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          gh run view "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --log-failed > artifacts/ci-failure.log
+          test -s artifacts/ci-failure.log
+      - name: Ask Cohere Mini North Code for a bounded repair
+        env:
+          COHERE_ENDPOINT: ${{ secrets.COHERE_ENDPOINT }}
+          COHERE_API_KEY: ${{ secrets.COHERE_API_KEY }}
+          COHERE_MODEL_NAME: ${{ secrets.COHERE_MODEL_NAME }}
+          CI_FAILURE_LOG: artifacts/ci-failure.log
+        run: python3 scripts/ci/cohere_failure_repair.py
