@@ -281,8 +281,8 @@ jobs:
       - name: Ask Cohere Mini North Code for a bounded repair
         env:
           COHERE_ENDPOINT: ${{ secrets.COHERE_ENDPOINT }}
-          COHERE_API_KEY: ${{ secrets.COHERE_API_KEY }}
-          COHERE_MODEL_NAME: ${{ secrets.COHERE_MODEL_NAME }}
+          COHERE_API_KEY: ${{ secrets.COHERE_API_KEY || secrets.COHERE_APIKEY }}
+          COHERE_MODEL_NAME: ${{ secrets.COHERE_MODEL_NAME || secrets.COHERE_MODEL }}
           CI_FAILURE_LOG: artifacts/ci-failure.log
           GITHUB_REF_NAME: ${{ github.head_ref || github.ref_name }}
         run: python3 scripts/ci/cohere_failure_repair.py
