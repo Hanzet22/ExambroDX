@@ -7,6 +7,7 @@ on:
       - feature/ux-ui
     paths:
       - '.github/workflows/android-ci.yml'
+      - 'docs/COHERE_CI_AUTO_REPAIR.md'
       - 'app/**'
       - 'crash-recovery/**'
       - 'flutter_module_source/**'
