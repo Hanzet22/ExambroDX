@@ -1,41 +1,33 @@
-# Cohere Mini North Code — CI Failure Repair
+# Cohere Mini North Code — Always-on CI Analysis and Failure Repair
 
-The Android CI workflow includes a failure-repair job for pushes and same-repository pull requests targeting the `feature/ux-ui` head branch. It runs only after the Android build or emulator recovery jobs fail. Fork pull requests are excluded because repository secrets are not exposed to them.
+The Android CI workflow starts an **always-on analysis job in parallel with the Android build** for pushes and same-repository pull requests targeting the feature/ux-ui head branch. It reviews the exact change set from the beginning of CI and publishes a Markdown report in the workflow summary and as an artifact. Fork pull requests are excluded because repository secrets are not exposed to them.
+
+A separate failure-repair job remains available after Android build or emulator recovery failures. It performs a second diagnosis using the actual failed-job logs and may propose a tightly bounded source patch.
 
 ## Required repository Actions secrets
 
-Configure these exact secret names in the repository's Actions secrets:
+- COHERE_ENDPOINT: full HTTPS Cohere-compatible chat endpoint URL.
+- COHERE_API_KEY (or COHERE_APIKEY): API key for that endpoint.
+- COHERE_MODEL_NAME (or COHERE_MODEL): deployed Mini North Code model identifier.
+- GH_PAT or GH_TOKEN: fine-grained token with contents:write. Required only by failure repair so its commit can trigger another Actions run.
 
-- `COHERE_ENDPOINT`: full HTTPS Cohere-compatible chat endpoint URL (not just
-  the host/base URL).
-- `COHERE_API_KEY`: API key for that endpoint.
-- `COHERE_MODEL_NAME`: deployed model identifier for Mini North Code.
-- `GH_PAT` or `GH_TOKEN`: a fine-grained token with `contents: write` on this repository. This is required because commits pushed with the default `GITHUB_TOKEN` do not trigger another Actions workflow run.
+Secret values are never printed. The always-on analyzer sends a bounded, redacted Git diff to the configured Cohere endpoint. It does not send CI logs because those do not exist at workflow start. The failure-repair job sends a bounded failed-log excerpt only after a failure.
 
-Secret values are never printed by the workflow. The checker sends a bounded
-excerpt of failed-job logs to the configured endpoint.
+## CI lifecycle
 
-## Repair lifecycle
+1. At workflow start, cohere-ci-analysis and android start independently.
+2. Mini North Code reviews changed code and CI/build configuration for correctness, compile risks, Android/Compose usage, Rust/Flutter integration, security/privacy, accessibility, runtime risks, and regressions.
+3. The report is written to the GitHub Actions step summary and uploaded as an artifact named exambrodx-cohere-ci-analysis-<run-id>.
+4. Android unit tests, lint, builds, and emulator crash-recovery continue independently; the analysis job does not block or gate them.
+5. If Android or emulator checks fail, cohere-failure-repair collects actual failed-job logs for a second diagnosis.
+6. Repair accepts only a small unified diff for allowlisted source paths. Workflow files, Gradle build configuration, CI helper scripts, binary patches, renames, and out-of-scope paths are rejected.
+7. A validated patch is committed and pushed. The branch push starts another CI run. A commit containing [cohere-auto-fix] cannot start another automatic repair cycle.
 
-1. Android CI finishes with a failure on a push or same-repository pull request for `feature/ux-ui`.
-2. The checker retrieves failed-job logs with the GitHub CLI.
-3. Mini North Code is asked for a unified diff, with logs treated as untrusted
-   input.
-4. The repair script accepts only a small diff touching allowlisted source
-   directories. Workflow files, Gradle build configuration, CI helper scripts,
-   binary patches, renames, and out-of-scope paths are rejected.
-5. The patch must pass `git apply --check`; then it is committed and pushed.
-6. The branch push starts Android CI again. A commit containing
-   `[cohere-auto-fix]` cannot start another automatic repair cycle.
+## Safety and limitations
 
-The checker does not run arbitrary model-generated shell commands. If the
-endpoint is unavailable, credentials are missing, or no safe patch is returned,
-the repair job fails with a diagnostic and leaves source files unchanged.
-
-## Scope and limitations
-
-- Push events and same-repository pull-request events are supported; fork pull requests are excluded.
-- Only the `feature/ux-ui` branch is eligible.
-- One automatic repair attempt is allowed per failure chain, including when both push and pull-request workflows run.
-- This is an assisted repair mechanism, not a guarantee that the next CI run
-  will pass. Review the generated commit and CI result before merging.
+- Always-on analysis is read-only: it cannot edit files, commit, or change CI status.
+- It starts in parallel and is not a dependency of the Android build.
+- Failure repair remains failure-only and is the only Cohere component with write permission.
+- Pushes and same-repository PRs on feature/ux-ui are supported; fork PRs are excluded.
+- One automatic repair attempt is allowed per failure chain, including when push and PR workflows both run.
+- Findings are advisory, not a guarantee that CI will pass.
