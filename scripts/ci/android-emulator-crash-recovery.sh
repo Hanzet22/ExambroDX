@@ -253,9 +253,9 @@ smoke_test_native_fonts() {
   tap_ui_text "Settings" "$OUT/window-settings-tab.xml"
   tap_ui_text "Typography" "$OUT/window-font-menu.xml"
   for font in "${fonts[@]}"; do
-    if [[ "$index" -gt 0 ]]; then
-      tap_ui_text "Typography" "$OUT/window-font-menu.xml"
-    fi
+    # The font choices are radio rows in one persistent Typography card.
+    # Selecting a row does not open or close a submenu, so keep the current
+    # Settings scroll position and select the next row directly.
     echo "Selecting native font: $font"
     tap_ui_text "$font" "$OUT/window-font-choice-$index.xml"
     index=$((index + 1))
