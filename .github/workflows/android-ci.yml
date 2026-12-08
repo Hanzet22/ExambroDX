@@ -259,7 +259,14 @@ jobs:
         with:
           ref: ${{ github.ref_name }}
           fetch-depth: 0
+          token: ${{ secrets.GH_PAT || secrets.GH_TOKEN || github.token }}
           persist-credentials: true
+      - name: Verify push token can trigger the next CI run
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT || secrets.GH_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$GH_TOKEN" || { echo "::error::Configure GH_PAT or GH_TOKEN with contents:write on this repository; GITHUB_TOKEN pushes will not trigger the next workflow run."; exit 1; }
       - name: Collect failed job logs
         env:
           GH_TOKEN: ${{ github.token }}
@@ -275,45 +282,3 @@ jobs:
           COHERE_MODEL_NAME: ${{ secrets.COHERE_MODEL_NAME }}
           CI_FAILURE_LOG: artifacts/ci-failure.log
         run: python3 scripts/ci/cohere_failure_repair.py
-
-  cohere-repair:
-    name: Cohere Mini North Code failure recovery
-    needs: [android, emulator-runtime]
-    if: always() && (github.head_ref == 'feature/ux-ui' || github.ref_name == 'feature/ux-ui') && (needs.android.result == 'failure' || needs.emulator-runtime.result == 'failure')
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: write
-      actions: read
-    steps:
-      - name: Checkout failed branch
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.head_ref || github.ref_name }}
-          token: ${{ secrets.GH_PAT || secrets.GH_TOKEN || github.token }}
-          persist-credentials: true
-      - name: Verify Cohere and push credentials
-        env:
-          COHERE_ENDPOINT: ${{ secrets.COHERE_ENDPOINT }}
-          COHERE_API_KEY: ${{ secrets.COHERE_API_KEY || secrets.COHERE_APIKEY }}
-          COHERE_MODEL_NAME: ${{ secrets.COHERE_MODEL_NAME || secrets.COHERE_MODEL }}
-          GH_TOKEN: ${{ secrets.GH_PAT || secrets.GH_TOKEN }}
-        run: |
-          set -euo pipefail
-          test -n "$COHERE_ENDPOINT" || { echo "::error::Missing COHERE_ENDPOINT repository secret"; exit 1; }
-          test -n "$COHERE_API_KEY" || { echo "::error::Missing COHERE_API_KEY/COHERE_APIKEY repository secret"; exit 1; }
-          test -n "$COHERE_MODEL_NAME" || { echo "::error::Missing COHERE_MODEL_NAME repository secret"; exit 1; }
-          test -n "$GH_TOKEN" || { echo "::error::Missing GH_PAT/GH_TOKEN with permission to push to feature/ux-ui"; exit 1; }
-      - name: Collect failed CI logs
-        env:
-          GH_TOKEN: ${{ secrets.GH_PAT || secrets.GH_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-          RUN_ID: ${{ github.run_id }}
-        run: gh run view "$RUN_ID" --repo "$GH_REPO" --log-failed > failed-ci.log
-      - name: Ask Cohere for a bounded source repair
-        env:
-          COHERE_ENDPOINT: ${{ secrets.COHERE_ENDPOINT }}
-          COHERE_API_KEY: ${{ secrets.COHERE_API_KEY || secrets.COHERE_APIKEY }}
-          COHERE_MODEL_NAME: ${{ secrets.COHERE_MODEL_NAME || secrets.COHERE_MODEL }}
-          CI_REPAIR_BRANCH: ${{ github.head_ref || github.ref_name }}
-        run: python3 scripts/ci/cohere_ci_repair.py
