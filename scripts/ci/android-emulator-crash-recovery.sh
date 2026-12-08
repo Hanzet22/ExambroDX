@@ -49,7 +49,7 @@ get_app_pids() {
   adb shell pidof "$PACKAGE" 2>/dev/null | tr -d '\r' || true
 }
 
-dismiss_api29_crash_dialog() {
+dismiss_android_crash_dialog() {
   local xml="$OUT/window-system-crash-dialog.xml"
   local coordinates="$OUT/system-crash-dialog-tap.txt"
 
@@ -74,7 +74,7 @@ PY
   then
     local tap_x tap_y
     read -r tap_x tap_y < "$coordinates"
-    echo "API 29 displayed Android's crash dialog; selecting Close app to finish the crashed process."
+    echo "Android displayed its crash dialog; selecting Close app to finish the crashed process."
     adb shell input tap "$tap_x" "$tap_y"
     sleep 2
     return 0
@@ -93,8 +93,8 @@ wait_for_pid_exit() {
       sleep 2
       return 0
     fi
-    if [[ "${API_LEVEL:-0}" -lt 30 && "$attempt" -ge 3 ]]; then
-      dismiss_api29_crash_dialog || true
+    if [[ "$attempt" -ge 3 ]]; then
+      dismiss_android_crash_dialog || true
     fi
     sleep 1
   done
