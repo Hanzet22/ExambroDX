@@ -247,7 +247,10 @@ jobs:
   cohere-failure-repair:
     name: Cohere Mini North Code failure checker and bounded auto-fix
     needs: [android, emulator-runtime]
-    if: failure() && github.event_name == 'push' && github.ref_name == 'feature/ux-ui' && !contains(github.event.head_commit.message, '[cohere-auto-fix]')
+    if: >-
+      failure() &&
+      ((github.event_name == 'push' && github.ref_name == 'feature/ux-ui') ||
+       (github.event_name == 'pull_request' && github.head_ref == 'feature/ux-ui' && github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: ubuntu-latest
     timeout-minutes: 12
     permissions:
@@ -257,7 +260,7 @@ jobs:
       - name: Checkout failed commit
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.ref_name }}
+          ref: ${{ github.head_ref || github.ref_name }}
           fetch-depth: 0
           token: ${{ secrets.GH_PAT || secrets.GH_TOKEN || github.token }}
           persist-credentials: true
@@ -281,4 +284,5 @@ jobs:
           COHERE_API_KEY: ${{ secrets.COHERE_API_KEY }}
           COHERE_MODEL_NAME: ${{ secrets.COHERE_MODEL_NAME }}
           CI_FAILURE_LOG: artifacts/ci-failure.log
+          GITHUB_REF_NAME: ${{ github.head_ref || github.ref_name }}
         run: python3 scripts/ci/cohere_failure_repair.py
