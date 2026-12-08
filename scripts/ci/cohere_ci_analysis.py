@@ -11,10 +11,13 @@ def main():
     endpoint = os.getenv("COHERE_ENDPOINT", "").strip()
     key = os.getenv("COHERE_API_KEY", "").strip()
     model = os.getenv("COHERE_MODEL_NAME", "").strip()
-    if not all((endpoint, key, model)):
-        fail("Missing Cohere endpoint, API key, or model Actions secret.")
+    missing = [name for name, value in (("COHERE_BASE_URL/COHERE_ENDPOINT", endpoint), ("COHERE_API_KEY", key), ("COHERE_MODEL/COHERE_MODEL_NAME", model)) if not value]
+    if missing:
+        fail("Missing Cohere configuration injected into this job: " + ", ".join(missing) + ". Endpoint/model are read from repository Actions Variables; API key is read from repository Actions Secrets.")
     if not endpoint.startswith("https://"):
-        fail("COHERE_ENDPOINT must use HTTPS.")
+        fail("COHERE_BASE_URL/COHERE_ENDPOINT must use HTTPS.")
+    if endpoint.rstrip("/").endswith(("/v2", "/v1")):
+        endpoint = endpoint.rstrip("/") + "/chat"
     head = os.getenv("CI_HEAD_SHA") or subprocess.check_output(["git","rev-parse","HEAD"], text=True).strip()
     base = os.getenv("CI_BASE_SHA", "").strip()
     if not base or re.fullmatch(r"0+", base):

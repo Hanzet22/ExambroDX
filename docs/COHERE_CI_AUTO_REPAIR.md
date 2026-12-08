@@ -4,12 +4,19 @@ The Android CI workflow starts an **always-on analysis job in parallel with the 
 
 A separate failure-repair job remains available after Android build or emulator recovery failures. It performs a second diagnosis using the actual failed-job logs and may propose a tightly bounded source patch.
 
-## Required repository Actions secrets
+## Required repository Actions configuration
 
-- COHERE_ENDPOINT: full HTTPS Cohere-compatible chat endpoint URL.
+**Repository Actions Variables** (Settings → Secrets and variables → Actions → Variables):
+
+- COHERE_BASE_URL: HTTPS Cohere API base URL, e.g. `https://api.cohere.ai/v2`. The scripts append `/chat` automatically.
+- COHERE_MODEL: deployed Mini North Code model identifier (e.g. `north-mini-code-1.0`).
+
+**Repository Actions Secrets** (same page → Secrets):
+
 - COHERE_API_KEY (or COHERE_APIKEY): API key for that endpoint.
-- COHERE_MODEL_NAME (or COHERE_MODEL): deployed Mini North Code model identifier.
 - GH_PAT or GH_TOKEN: fine-grained token with contents:write. Required only by failure repair so its commit can trigger another Actions run.
+
+Legacy secret aliases `COHERE_ENDPOINT`, `COHERE_MODEL_NAME`, and `COHERE_MODEL` remain supported as fallbacks.
 
 Secret values are never printed. The always-on analyzer sends a bounded, redacted Git diff to the configured Cohere endpoint. It does not send CI logs because those do not exist at workflow start. The failure-repair job sends a bounded failed-log excerpt only after a failure.
 
