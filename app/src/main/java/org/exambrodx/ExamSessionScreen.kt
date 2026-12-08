@@ -31,6 +31,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import java.util.Locale
@@ -82,8 +86,8 @@ internal fun ExamSessionScreen(
                 modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(locale.text("session.title"), style = MaterialTheme.typography.headlineSmall)
-                Text(exam.title, style = MaterialTheme.typography.titleLarge)
+                Text(locale.text("session.title"), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
+                Text(exam.title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
                 if (exam.description.isNotBlank()) Text(exam.description)
                 if (exam.instructions.isNotBlank()) {
                     Card(Modifier.fillMaxWidth()) {
@@ -95,7 +99,8 @@ internal fun ExamSessionScreen(
                         if (timedOut) locale.text("session.time_expired") else locale.text("session.submitted")
                     } else locale.text("session.in_progress").replace("{answered}", answeredCount.toString()).replace("{total}", exam.questions.size.toString()),
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                 )
                 if (remainingSeconds >= 0 && !submitted) {
                     val timeLabel = String.format(Locale.ROOT, "%02d:%02d", remainingSeconds / 60, remainingSeconds % 60)
@@ -108,7 +113,7 @@ internal fun ExamSessionScreen(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(locale.text("session.question").replace("{number}", (index + 1).toString()).replace("{points}", question.points.toString()), style = MaterialTheme.typography.labelMedium)
-                            Text(question.prompt, style = MaterialTheme.typography.titleMedium)
+                            Text(question.prompt, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
                             when (question.type) {
                                 EdxQuestionType.SINGLE_CHOICE, EdxQuestionType.TRUE_FALSE -> {
                                     question.options.forEach { option ->
