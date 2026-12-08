@@ -174,6 +174,19 @@ PY
       sleep 2
       continue
     fi
+    # Settings and typography controls live in a vertically scrollable pane.
+    # Scroll the content area (not the bottom navigation) before retrying the
+    # hierarchy lookup so off-screen controls can become visible to UIAutomator.
+    local screen_size screen_width screen_height swipe_x swipe_from swipe_to
+    screen_size="$(adb shell wm size | tail -n 1 | tr -d '\r' | sed 's/.*: //')"
+    screen_width="${screen_size%x*}"
+    screen_height="${screen_size#*x}"
+    if [[ "$screen_width" =~ ^[0-9]+$ && "$screen_height" =~ ^[0-9]+$ ]]; then
+      swipe_x=$((screen_width / 2))
+      swipe_from=$((screen_height * 3 / 4))
+      swipe_to=$((screen_height / 3))
+      adb shell input swipe "$swipe_x" "$swipe_from" "$swipe_x" "$swipe_to" 350 >/dev/null 2>&1 || true
+    fi
     sleep 1
   done
 
