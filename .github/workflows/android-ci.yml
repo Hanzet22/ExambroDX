@@ -8,6 +8,7 @@ on:
     paths:
       - '.github/workflows/android-ci.yml'
       - 'docs/COHERE_CI_AUTO_REPAIR.md'
+      - 'docs/ACCESSIBILITY_AND_SECURITY.md'
       - 'app/**'
       - 'crash-recovery/**'
       - 'flutter_module_source/**'
