@@ -1,8 +1,6 @@
 # Cohere Mini North Code — CI Failure Repair
 
-The Android CI workflow includes an opt-in failure-repair job for pushes to
-`feature/ux-ui`. It runs only after the Android build or emulator recovery
-jobs fail.
+The Android CI workflow includes a failure-repair job for pushes and same-repository pull requests targeting the `feature/ux-ui` head branch. It runs only after the Android build or emulator recovery jobs fail. Fork pull requests are excluded because repository secrets are not exposed to them.
 
 ## Required repository Actions secrets
 
@@ -19,7 +17,7 @@ excerpt of failed-job logs to the configured endpoint.
 
 ## Repair lifecycle
 
-1. Android CI finishes with a failure on a push to `feature/ux-ui`.
+1. Android CI finishes with a failure on a push or same-repository pull request for `feature/ux-ui`.
 2. The checker retrieves failed-job logs with the GitHub CLI.
 3. Mini North Code is asked for a unified diff, with logs treated as untrusted
    input.
@@ -36,8 +34,8 @@ the repair job fails with a diagnostic and leaves source files unchanged.
 
 ## Scope and limitations
 
-- Push events only; pull-request events do not receive write permissions.
-- Only `feature/ux-ui` is eligible.
-- One automatic repair attempt is allowed per CI failure chain.
+- Push events and same-repository pull-request events are supported; fork pull requests are excluded.
+- Only the `feature/ux-ui` branch is eligible.
+- One automatic repair attempt is allowed per failure chain, including when both push and pull-request workflows run.
 - This is an assisted repair mechanism, not a guarantee that the next CI run
   will pass. Review the generated commit and CI result before merging.
