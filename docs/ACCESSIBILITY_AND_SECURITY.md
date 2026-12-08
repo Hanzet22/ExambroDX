@@ -28,6 +28,7 @@ ExambroDX must not claim that an accessible native shell makes every loaded exam
 ### Screen-reader and focus access
 - Every interactive control must expose a meaningful accessible name, role, state, and action.
 - Keep TalkBack traversal order aligned with visual and task order.
+- Mark page titles and meaningful section titles as semantic headings so TalkBack users can navigate long Home, Settings, User Agent, Create/Import, Requirements, and About screens by heading as well as by linear traversal.
 - Announce loading completion, connection errors, and important state changes without repeatedly interrupting the user.
 - Avoid gesture-only actions. Every essential operation must have a discoverable accessible action or a standard control.
 - Do not create keyboard or accessibility focus traps. Focus must move between native controls and WebView content and back again.
