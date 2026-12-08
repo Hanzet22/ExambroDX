@@ -279,7 +279,7 @@ jobs:
   cohere-repair:
     name: Cohere Mini North Code failure recovery
     needs: [android, emulator-runtime]
-    if: always() && (needs.android.result == 'failure' || needs.emulator-runtime.result == 'failure')
+    if: always() && (github.head_ref == 'feature/ux-ui' || github.ref_name == 'feature/ux-ui') && (needs.android.result == 'failure' || needs.emulator-runtime.result == 'failure')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
