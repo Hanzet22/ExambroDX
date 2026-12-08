@@ -42,6 +42,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.LinearProgressIndicator
@@ -250,10 +251,23 @@ private fun HomePage(
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (progress in 1..99) {
-                        LinearProgressIndicator(progress = { progress / 100f },
-                            modifier = Modifier.fillMaxWidth())
+                        LinearProgressIndicator(
+                            progress = { progress / 100f },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .semantics {
+                                    progressBarRangeInfo = ProgressBarRangeInfo(
+                                        current = progress.toFloat(),
+                                        range = 0f..100f
+                                    )
+                                }
+                        )
                     }
-                    Text(status, style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        status,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                    )
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = onBack, enabled = canGoBack,
                             modifier = Modifier.weight(1f)) { Text(locale.text("browser.back")) }
