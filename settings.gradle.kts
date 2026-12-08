@@ -14,6 +14,11 @@ pluginManagement {
     repositories {
         google()
         gradlePluginPortal()
+        // Google-hosted Maven Central mirror provides a fallback path when
+        // repo.maven.apache.org is rate-limited by shared GitHub runners.
+        maven {
+            url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
+        }
         mavenCentral()
     }
 }
@@ -22,6 +27,10 @@ dependencyResolutionManagement {
     val flutterStorageUrl = System.getenv("FLUTTER_STORAGE_BASE_URL") ?: "https://storage.googleapis.com"
     repositories {
         google()
+        // Prefer Google's mirror of Maven Central to reduce transient HTTP 429s.
+        maven {
+            url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
+        }
         mavenCentral()
         maven("https://maven.mozilla.org/maven2/")
         maven("$flutterStorageUrl/download.flutter.io")
