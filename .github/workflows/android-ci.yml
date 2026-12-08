@@ -28,6 +28,43 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  cohere-ci-analysis:
+    name: Cohere Mini North Code — always-on CI analysis
+    if: >-
+      (github.event_name == 'push' && github.ref_name == 'feature/ux-ui') ||
+      (github.event_name == 'pull_request' && github.head_ref == 'feature/ux-ui' && github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout exact CI revision and base history
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - name: Run full pre-build analysis with Mini North Code
+        env:
+          COHERE_ENDPOINT: ${{ secrets.COHERE_ENDPOINT }}
+          COHERE_API_KEY: ${{ secrets.COHERE_API_KEY || secrets.COHERE_APIKEY }}
+          COHERE_MODEL_NAME: ${{ secrets.COHERE_MODEL_NAME || secrets.COHERE_MODEL }}
+          CI_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          CI_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          GITHUB_REF_NAME: ${{ github.head_ref || github.ref_name }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_SERVER_URL: ${{ github.server_url }}
+        run: python3 scripts/ci/cohere_ci_analysis.py
+      - name: Upload Cohere analysis report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: exambrodx-cohere-ci-analysis-${{ github.run_id }}
+          path: artifacts/cohere-ci-analysis.md
+          if-no-files-found: warn
+          retention-days: 14
+
   android:
     name: Unit tests, lint and ARM64 + x86_64 debug APKs
     runs-on: ubuntu-latest
