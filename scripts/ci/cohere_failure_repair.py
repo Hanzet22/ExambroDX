@@ -21,7 +21,7 @@ MAX_LOG_CHARS = 45_000
 MAX_PATCH_BYTES = 24_000
 ALLOWED_PREFIXES = (
     "app/src/",
-    "crash-recovery/",
+    "crash-recovery/src/",
     "rust-core/src/",
     "flutter_module_source/",
     "scripts/",
@@ -33,6 +33,7 @@ BLOCKED_PREFIXES = (
     "scripts/ci/",
 )
 BLOCKED_NAMES = {"gradlew", "gradlew.bat", "settings.gradle.kts", "build.gradle.kts"}
+ALLOWED_SUFFIXES = {".kt", ".java", ".dart", ".rs", ".py", ".xml", ".toml", ".json"}
 
 
 def fail(message: str, code: int = 1) -> None:
@@ -128,6 +129,10 @@ def extract_and_validate_patch(answer: str) -> str:
                 fail(f"Patch targets a protected path: {path}")
             if not path.startswith(ALLOWED_PREFIXES):
                 fail(f"Patch target is outside the allowed source paths: {path}")
+            if Path(path).suffix not in ALLOWED_SUFFIXES:
+                fail(f"Patch target is not an allowlisted source file: {path}")
+            if path.startswith("scripts/") and Path(path).suffix != ".py":
+                fail(f"Only Python source files may be changed under scripts/: {path}")
             paths.append(path)
     if not paths or len(paths) > 5 or len(set(paths)) != len(paths):
         fail("Patch must contain 1–5 unique, allowlisted source files.")
