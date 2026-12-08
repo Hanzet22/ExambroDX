@@ -139,6 +139,11 @@ def extract_and_validate_patch(answer: str) -> str:
 
 
 def main() -> None:
+    latest_message = subprocess.run(
+        ["git", "log", "-1", "--pretty=%B"], check=True, capture_output=True, text=True
+    ).stdout
+    if "[cohere-auto-fix]" in latest_message:
+        fail("This commit already received its one Cohere repair attempt; stopping to prevent an auto-fix loop.")
     if not LOG_PATH.is_file():
         fail(f"Failure log not found: {LOG_PATH}")
     log_text = LOG_PATH.read_text(errors="replace")
