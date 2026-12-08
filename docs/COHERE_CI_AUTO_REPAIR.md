@@ -12,6 +12,7 @@ Configure these exact secret names in the repository's Actions secrets:
   the host/base URL).
 - `COHERE_API_KEY`: API key for that endpoint.
 - `COHERE_MODEL_NAME`: deployed model identifier for Mini North Code.
+- `GH_PAT` or `GH_TOKEN`: a fine-grained token with `contents: write` on this repository. This is required because commits pushed with the default `GITHUB_TOKEN` do not trigger another Actions workflow run.
 
 Secret values are never printed by the workflow. The checker sends a bounded
 excerpt of failed-job logs to the configured endpoint.
