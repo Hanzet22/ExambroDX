@@ -237,6 +237,7 @@ smoke_test_native_fonts() {
   echo "Smoke-test all native font choices"
   launch_app
   adb logcat -c
+  tap_ui_text "Settings" "$OUT/window-settings-tab.xml"
   tap_ui_text "Typography" "$OUT/window-font-menu.xml"
   for font in "${fonts[@]}"; do
     if [[ "$index" -gt 0 ]]; then
