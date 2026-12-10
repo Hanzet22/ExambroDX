@@ -20,6 +20,14 @@ class AccessibilityContrastTest {
         assertFalse(AccessibilityContrast.meetsNormalText(0xFFCCCCCC.toInt(), 0xFFFFFFFF.toInt()))
     }
 
+    @Test
+    fun grayTextCanMeetLargeTextButNotNormalTextThreshold() {
+        val gray = 0xFF777777.toInt()
+        val white = 0xFFFFFFFF.toInt()
+        assertTrue(AccessibilityContrast.meetsLargeText(gray, white))
+        assertFalse(AccessibilityContrast.meetsNormalText(gray, white))
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun translucentColorsAreRejected() {
         AccessibilityContrast.ratio(0x00000000, 0xFFFFFFFF.toInt())

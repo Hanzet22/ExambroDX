@@ -16,11 +16,11 @@ It is not an examination content platform, learning-management system, proctorin
 |---|---|
 | Repository visibility | Public |
 | Distribution | Standalone APK target |
-| Minimum Android version | API 29 / Android 10 |
+| Minimum Android version | API 31 / Android 12 |
 | Native ABI | arm64-v8a |
-| UI technology | Native Android UI: Kotlin + Java |
-| Web rendering | Current: Android System WebView; planned migration: Mozilla GeckoView |
-| Native modules | Rust + C++/NDK + Go integration only where justified |
+| UI technology | Kotlin + Jetpack Compose; Java only for Android framework adapters where needed |
+| Web rendering | Embedded Android System WebView component |
+| Native modules | Rust core; C++/NDK only for a concrete justified requirement; Flutter remains an optional isolated diagnostics module |
 | ExambroDX backend | None |
 | ExambroDX accounts | None |
 | ExambroDX authentication | None |
@@ -89,23 +89,25 @@ The initial release must not require an ExambroDX account, QR-code account bindi
 
 ## 6. Browser-engine decision
 
-The application shell, navigation controls, settings, dialogs, and lifecycle remain native Android UI.
+The application shell, navigation controls, settings, dialogs, and lifecycle are native Android UI.
 
-The checked-in implementation currently uses Android System WebView. The target migration is Mozilla GeckoView because ExambroDX is a browser-oriented native application and needs a bundled, consistently versioned rendering engine. GeckoView is not a drop-in replacement: navigation delegates, runtime/session lifecycle, permissions, file selection, downloads, accessibility, and crash handling must be ported and tested explicitly.
+Web-based exam pages require a browser engine. The initial implementation will use Android System WebView as an embedded rendering component. This is not a WebView wrapper: the application is a native Android product that uses WebView only to render external web documents.
 
-The migration is staged. Do not remove the current renderer or claim GeckoView support until the GeckoView adapter passes feature-parity, security, accessibility, ABI, and API 29 runtime validation. Keep GeckoView on a pinned Stable channel release and maintain a security-update process; do not ship Nightly as the production engine.
+A separately bundled Chromium/Gecko engine is out of scope for the first release because it would materially increase APK size, update responsibility, and security-maintenance burden.
 
 ## 7. Language responsibilities
 
 | Language | Responsibility | Boundary |
 |---|---|---|
-| Kotlin | Main native UI, lifecycle, state, app orchestration | Primary Android app layer |
+| Kotlin | Android lifecycle, platform APIs, state, app orchestration | Primary Android host layer |
+| Jetpack Compose | Five-tab native UI, design system, semantics and theme | Primary UI toolkit |
+| Flutter | Optional diagnostics surface in tools flavor only | Must not own exam/security state or replace the five primary tabs |
 | Java | Android framework adapters and compatibility integration where needed | Called from Kotlin |
 | Rust | Portable core logic, URL policy, deterministic parsers | Narrow JNI/C ABI |
-| C++ | NDK-native component only for a concrete low-level requirement | C ABI / JNI boundary |
-| Go | Small local library or utility where its standard library provides a clear benefit | gomobile or narrow native boundary; never a network server |
+| C++ | Narrow JNI bridge from Kotlin to the Rust policy C ABI; no duplicated URL-policy logic | Android NDK / CMake |
 
-The presence of five languages is a project constraint, not a reason to duplicate responsibilities. Each language must have a defined purpose and tests. Do not add a language runtime to the critical path until the integration is validated.
+
+The presence of multiple technologies is not a reason to duplicate responsibilities. Kotlin and Jetpack Compose are the Student Version's primary Android stack. Flutter is isolated to optional diagnostics. Rust and C++ are adopted only behind narrow native interfaces when their concrete requirements, tests, and reproducible Android builds are ready. Golang is excluded from the Student Version and reserved for a future Proctor Version; no Go runtime or service belongs in the Student Version.
 
 ## 8. Non-goals
 
@@ -128,3 +130,9 @@ The presence of five languages is a project constraint, not a reason to duplicat
 - Local data-clearing controls work.
 - No unneeded sensitive permissions are declared.
 - Build and dependency licenses are documented.
+
+## 10. Native encrypted exam package (.edx)
+
+The native Create / Import workflow uses the ExambroDX `.edx` package format. Version 1 is an encrypted ZIP payload using AES-256-GCM with PBKDF2-HMAC-SHA256 password derivation (600,000 iterations), a random 128-bit salt, a random 96-bit nonce, and a 128-bit authentication tag. The package header is authenticated as GCM additional authenticated data. The password is entered by the user and is not stored by the application.
+
+The native authoring flow creates encrypted packages containing a structured question document. The Android importer validates the document and launches a local question session. Current v1 authoring supports single-choice questions; the schema also supports multiple-choice, true/false and short-answer content from compatible tools. Session answers are memory-only and are not uploaded or graded. See [EDX_FORMAT_V1.md](EDX_FORMAT_V1.md) for the byte-level format and constraints.

@@ -4,6 +4,19 @@ on:
   push:
     branches:
       - main
+      - feature/ux-ui
+    paths:
+      - '.github/workflows/android-ci.yml'
+      - 'docs/COHERE_CI_AUTO_REPAIR.md'
+      - 'docs/ACCESSIBILITY_AND_SECURITY.md'
+      - 'app/**'
+      - 'crash-recovery/**'
+      - 'flutter_module_source/**'
+      - 'scripts/**'
+      - 'rust-core/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle.properties'
   pull_request:
   workflow_dispatch:
 
@@ -11,10 +24,48 @@ permissions:
   contents: read
 
 concurrency:
-  group: android-ci-${{ github.workflow }}-${{ github.ref }}
+  group: android-ci-${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
+  cohere-ci-analysis:
+    name: Cohere Mini North Code — always-on CI analysis
+    if: >-
+      (github.event_name == 'push' && github.ref_name == 'feature/ux-ui') ||
+      (github.event_name == 'pull_request' && github.head_ref == 'feature/ux-ui' && github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout exact CI revision and base history
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - name: Run full pre-build analysis with Mini North Code
+        continue-on-error: true
+        env:
+          COHERE_ENDPOINT: ${{ vars.COHERE_BASE_URL || secrets.COHERE_ENDPOINT }}
+          COHERE_API_KEY: ${{ secrets.COHERE_API_KEY || secrets.COHERE_APIKEY }}
+          COHERE_MODEL_NAME: ${{ vars.COHERE_MODEL || secrets.COHERE_MODEL_NAME || secrets.COHERE_MODEL }}
+          CI_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          CI_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          GITHUB_REF_NAME: ${{ github.head_ref || github.ref_name }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_SERVER_URL: ${{ github.server_url }}
+        run: python3 scripts/ci/cohere_ci_analysis.py
+      - name: Upload Cohere analysis report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: exambrodx-cohere-ci-analysis-${{ github.run_id }}
+          path: artifacts/cohere-ci-analysis.md
+          if-no-files-found: warn
+          retention-days: 14
+
   android:
     name: Unit tests, lint and ARM64 + x86_64 debug APKs
     runs-on: ubuntu-latest
@@ -22,6 +73,19 @@ jobs:
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
+      - name: Set up Rust stable
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - name: Verify Rust URL policy core
+        run: |
+          cargo fmt --manifest-path rust-core/Cargo.toml --all -- --check
+          cargo clippy --manifest-path rust-core/Cargo.toml --all-targets -- -D warnings
+          cargo test --manifest-path rust-core/Cargo.toml
+      - name: Install Android Rust targets and cargo-ndk
+        run: |
+          rustup target add aarch64-linux-android x86_64-linux-android
+          cargo install cargo-ndk --locked
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
@@ -31,8 +95,10 @@ jobs:
         uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
-      - name: Install Android platform and build tools
-        run: sdkmanager "platforms;android-37.0" "build-tools;36.0.0"
+      - name: Install Android platform, NDK and CMake
+        run: |
+          sdkmanager "platforms;android-37.0" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
       - name: Set up Gradle 9.3.1
         uses: gradle/actions/setup-gradle@v6
         with:
@@ -45,13 +111,14 @@ jobs:
       - name: Run unit tests, lint and build both ABI-isolated variants
         run: >-
           gradle
-          :app:testDeviceDebugUnitTest
+          :app:testDeviceStandardDebugUnitTest
+          :app:testCiStandardDebugUnitTest
           :crash-recovery:testDebugUnitTest
-          :app:lintDeviceDebug
-          :app:lintDeviceRelease
-          :app:assembleDeviceDebug
-          :app:assembleDeviceRelease
-          :app:assembleCiDebug
+          :app:lintDeviceStandardDebug
+          :app:assembleDeviceStandardDebug
+          :app:assembleDeviceStandardRelease
+          :app:bundleDeviceStandardRelease
+          :app:assembleCiStandardDebug
           --no-daemon
           --stacktrace
       - name: Verify APK ABI isolation
@@ -60,31 +127,81 @@ jobs:
           import zipfile
           from pathlib import Path
 
-          artifacts = {
-              "device-debug": Path("app/build/outputs/apk/device/debug/app-device-debug.apk"),
-              "device-release": next(Path("app/build/outputs/apk/device/release").glob("*.apk")),
-              "ci-debug": Path("app/build/outputs/apk/ci/debug/app-ci-debug.apk"),
-          }
-          expected = {"device-debug": "arm64-v8a", "device-release": "arm64-v8a", "ci-debug": "x86_64"}
-          for flavor, apk in artifacts.items():
-              if not apk.is_file():
-                  raise SystemExit(f"Missing {flavor} APK: {apk}")
+          output_root = Path("app/build/outputs/apk")
+          expected = {"device": "arm64-v8a", "ci": "x86_64"}
+          for flavor, abi in expected.items():
+              filename = f"app-{flavor}-standard-debug.apk"
+              matches = sorted(output_root.rglob(filename))
+              if len(matches) != 1:
+                  found = sorted(str(path) for path in output_root.rglob("*.apk"))
+                  raise SystemExit(
+                      f"Expected exactly one {filename}, found {len(matches)}. "
+                      f"APK outputs: {found}"
+                  )
+              apk = matches[0]
               with zipfile.ZipFile(apk) as archive:
                   native_abis = {
                       name.split("/")[1]
                       for name in archive.namelist()
                       if name.startswith("lib/") and name.endswith(".so")
                   }
-              unexpected = native_abis - {expected[flavor]}
-              if unexpected:
+              if native_abis != {abi}:
                   raise SystemExit(
-                      f"{flavor} APK contains unexpected native ABIs: {sorted(unexpected)}"
+                      f"{flavor} APK must contain only {abi}; "
+                      f"found {sorted(native_abis)}"
                   )
-              print(
-                  f"{flavor}: {apk.name}; native ABIs="
-                  f"{sorted(native_abis) if native_abis else 'none (pure Android/JVM payload)'}"
-              )
+              print(f"{flavor}: {apk}; native ABIs={sorted(native_abis)}")
           PY
+      - name: Set up Flutter stable
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.8'
+          channel: stable
+          cache: true
+      - name: Bootstrap Flutter Add-to-App module
+        run: |
+          bash scripts/bootstrap_flutter_module.sh
+          cd flutter_module
+          flutter analyze
+          flutter test
+      - name: Build optional Flutter tools flavor
+        run: >-
+          gradle
+          -PincludeFlutterTools=true
+          :app:assembleDeviceToolsRelease
+          --no-daemon
+          --stacktrace
+      - name: Locate optional Flutter tools APK
+        id: flutter-tools-apk
+        if: success()
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+
+          output_dir = Path("app/build/outputs/apk/deviceTools/release")
+          candidates = sorted(path for path in output_dir.rglob("*.apk") if path.is_file())
+          if len(candidates) != 1:
+              listing = sorted(str(path) for path in output_dir.rglob("*") if path.is_file())
+              raise SystemExit(
+                  f"Expected exactly one device/tools/release APK, found {len(candidates)}. "
+                  f"Files: {listing}"
+              )
+          apk = candidates[0]
+          print(f"Flutter tools APK: {apk}")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"path={apk.as_posix()}" + chr(10))
+          PY
+      - name: Upload optional Flutter tools APK
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: exambrodx-device-tools-release-apk
+          path: ${{ steps.flutter-tools-apk.outputs.path }}
+          if-no-files-found: error
+          retention-days: 14
       - name: Upload unit-test and lint reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -92,7 +209,7 @@ jobs:
           name: exambrodx-android-reports
           path: |
             app/build/reports/tests/
-            app/build/reports/lint-results-deviceDebug.html
+            app/build/reports/lint-results-deviceStandardDebug.html
             app/build/test-results/
             crash-recovery/build/reports/tests/
             crash-recovery/build/test-results/
@@ -103,15 +220,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: exambrodx-device-debug-apk
-          path: app/build/outputs/apk/device/debug/app-device-debug.apk
-          if-no-files-found: error
-          retention-days: 14
-      - name: Upload ARM64 device release APK
-        if: success()
-        uses: actions/upload-artifact@v4
-        with:
-          name: exambrodx-device-release-apk
-          path: app/build/outputs/apk/device/release/*.apk
+          path: app/build/outputs/apk/deviceStandard/debug/app-device-standard-debug.apk
           if-no-files-found: error
           retention-days: 14
       - name: Upload x86_64 CI debug APK
@@ -119,7 +228,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: exambrodx-ci-debug-apk
-          path: app/build/outputs/apk/ci/debug/app-ci-debug.apk
+          path: app/build/outputs/apk/ciStandard/debug/app-ci-standard-debug.apk
           if-no-files-found: error
           retention-days: 14
 
@@ -131,7 +240,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api-level: [29, 36]
+        api-level: [31, 36]
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -139,7 +248,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: exambrodx-ci-debug-apk
-          path: app/build/outputs/apk/ci/debug
+          path: app/build/outputs/apk/ciStandard/debug
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
@@ -173,3 +282,46 @@ jobs:
           path: artifacts/android-emulator/
           if-no-files-found: warn
           retention-days: 14
+
+  cohere-failure-repair:
+    name: Cohere Mini North Code failure checker and bounded auto-fix
+    needs: [android, emulator-runtime]
+    if: >-
+      failure() &&
+      ((github.event_name == 'push' && github.ref_name == 'feature/ux-ui') ||
+       (github.event_name == 'pull_request' && github.head_ref == 'feature/ux-ui' && github.event.pull_request.head.repo.full_name == github.repository))
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Checkout failed commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref || github.ref_name }}
+          fetch-depth: 0
+          token: ${{ secrets.GH_PAT || secrets.GH_TOKEN || github.token }}
+          persist-credentials: true
+      - name: Verify push token can trigger the next CI run
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT || secrets.GH_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$GH_TOKEN" || { echo "::error::Configure GH_PAT or GH_TOKEN with contents:write on this repository; GITHUB_TOKEN pushes will not trigger the next workflow run."; exit 1; }
+      - name: Collect failed job logs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          gh run view "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --log-failed > artifacts/ci-failure.log
+          test -s artifacts/ci-failure.log
+      - name: Ask Cohere Mini North Code for a bounded repair
+        env:
+          COHERE_ENDPOINT: ${{ vars.COHERE_BASE_URL || secrets.COHERE_ENDPOINT }}
+          COHERE_API_KEY: ${{ secrets.COHERE_API_KEY || secrets.COHERE_APIKEY }}
+          COHERE_MODEL_NAME: ${{ vars.COHERE_MODEL || secrets.COHERE_MODEL_NAME || secrets.COHERE_MODEL }}
+          CI_FAILURE_LOG: artifacts/ci-failure.log
+          GITHUB_REF_NAME: ${{ github.head_ref || github.ref_name }}
+        run: python3 scripts/ci/cohere_failure_repair.py

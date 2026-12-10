@@ -1,7 +1,5 @@
-# Go local module
+# Go services directory — Student Version exclusion
 
-This directory is reserved for local Go library functionality.
+Golang is not part of the ExambroDX Student Version and must not be added to its Android runtime, app build, or CI dependency graph.
 
-Despite the directory name, this is not a network service and must not start an HTTP listener, daemon, or background server. Use Go only where its standard library provides a concrete benefit.
-
-Before integration, validate the current gomobile/bind support, exported type restrictions, Android build compatibility, and binary-size impact.
+This directory is reserved for possible future work on the separate ExambroDX Proctor Version. Do not implement or build Go services from the Student Version branch. Any future Proctor Version work must use its own scope and branch.

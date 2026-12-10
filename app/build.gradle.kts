@@ -2,7 +2,10 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     id("com.android.application")
+    id("org.jetbrains.kotlin.plugin.compose")
+    id("org.jetbrains.kotlin.plugin.serialization")
 }
+
 android {
     namespace = "org.exambrodx"
     compileSdk {
@@ -10,16 +13,19 @@ android {
             minorApiLevel = 0
         }
     }
+    ndkVersion = "27.2.12479018"
+
     defaultConfig {
         applicationId = "org.exambrodx"
-        minSdk = 29
+        minSdk = 31
         targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
-    // Keep the shipping ABI separate from the emulator-only crash-recovery target.
-    flavorDimensions += "abi"
+
+    // Cross the renderer boundary only in CI; shipping devices remain ARM64/WebView.
+    flavorDimensions += listOf("abi", "diagnostics")
     productFlavors {
         create("device") {
             dimension = "abi"
@@ -30,22 +36,50 @@ android {
             applicationIdSuffix = ".ci"
             ndk { abiFilters += "x86_64" }
         }
+        create("standard") {
+            dimension = "diagnostics"
+            buildConfigField("boolean", "FLUTTER_TOOLS_ENABLED", "false")
+        }
+        create("tools") {
+            dimension = "diagnostics"
+            buildConfigField("boolean", "FLUTTER_TOOLS_ENABLED", "true")
+        }
     }
+
+    sourceSets["main"].jniLibs.srcDir(layout.buildDirectory.dir("generated/rustJniLibs").get().asFile)
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+
+    buildFeatures {
+        buildConfig = true
+        compose = true
+    }
+
     buildTypes {
-        release {
-            // Enable R8 and resource shrinking only for the production ARM64 release.
-            // The CI flavor remains a debug-only GeckoView validation target.
+        getByName("debug")
+        getByName("release") {
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                rootProject.file("proguard-rules.pro")
+            )
         }
     }
+
     testOptions { unitTests.isReturnDefaultValues = true }
 }
+
 kotlin {
     compilerOptions {
         jvmTarget = JvmTarget.JVM_17
@@ -53,19 +87,54 @@ kotlin {
 }
 
 configurations.configureEach {
-    // GeckoView 161 metadata advertises Kotlin stdlib 2.4.21, while AGP's
-    // built-in Kotlin compiler is 2.2.0. Align compile classpaths only;
-    // keep runtimeClasspath on the dependency's declared stdlib version.
+    // GeckoView's metadata advertises a newer Kotlin stdlib than AGP's built-in compiler.
+    // Align compile classpaths only; keep runtimeClasspath on the declared runtime version.
     if (name.lowercase().contains("compileclasspath")) {
         resolutionStrategy.force("org.jetbrains.kotlin:kotlin-stdlib:2.2.0")
     }
 }
 
+val rustJniLibsDir = layout.buildDirectory.dir("generated/rustJniLibs")
+val buildRustPolicy by tasks.registering(Exec::class) {
+    val rustProjectDir = rootProject.file("rust-core")
+    inputs.files(rootProject.fileTree("rust-core"))
+    outputs.dir(rustJniLibsDir)
+    workingDir(rustProjectDir)
+    environment(
+        "ANDROID_NDK_HOME",
+        System.getenv("ANDROID_NDK_HOME")
+            ?: "${System.getenv("ANDROID_HOME")}/ndk/27.2.12479018"
+    )
+    commandLine(
+        "cargo", "ndk", "-t", "arm64-v8a", "-t", "x86_64",
+        "-o", rustJniLibsDir.get().asFile.absolutePath,
+        "build", "--release"
+    )
+}
+
+tasks.named("preBuild").configure { dependsOn(buildRustPolicy) }
+tasks.configureEach {
+    if (name.startsWith("configureCMake") || name.startsWith("buildCMake")) {
+        dependsOn(buildRustPolicy)
+    }
+}
+
 dependencies {
-    // GeckoView is a CI-only dependency; the shipping ARM64 APK stays WebView-only.
     add("ciImplementation", "org.mozilla.geckoview:geckoview:161.0.20261130185826")
     implementation(project(":crash-recovery"))
     implementation("androidx.activity:activity-ktx:1.10.1")
+    implementation("androidx.activity:activity-compose:1.10.1")
     implementation("androidx.core:core:1.15.0")
+    implementation(platform("androidx.compose:compose-bom:2025.11.00"))
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.animation:animation")
+    implementation("androidx.compose.ui:ui-tooling-preview")
+    implementation("androidx.compose.material3:material3")
+    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
+    implementation("androidx.fragment:fragment:1.9.1")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
+    if (providers.gradleProperty("includeFlutterTools").orNull == "true") {
+        add("toolsImplementation", project(":flutter"))
+    }
     testImplementation("junit:junit:4.13.2")
 }

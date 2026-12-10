@@ -1,0 +1,98 @@
+name: Manim Intro Render
+
+on:
+  push:
+    branches:
+      - feature/ux-ui
+    paths:
+      - "scripts/exambrodx_intro.py"
+      - "scripts/generate_intro_sfx.py"
+      - "scripts/requirements-manim.txt"
+      - ".github/workflows/manim-intro.yml"
+      - "app/src/main/res/drawable-nodpi/exambrodx_launcher_foreground.png"
+  pull_request:
+    paths:
+      - "scripts/exambrodx_intro.py"
+      - "scripts/generate_intro_sfx.py"
+      - "scripts/requirements-manim.txt"
+      - ".github/workflows/manim-intro.yml"
+      - "app/src/main/res/drawable-nodpi/exambrodx_launcher_foreground.png"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: manim-intro-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  render:
+    name: Render and validate ExambroDX intro
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: scripts/requirements-manim.txt
+
+      - name: Install Manim system dependencies
+        timeout-minutes: 25
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg libcairo2-dev libpango1.0-dev pkg-config python3-dev; then
+              exit 0
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "System dependency installation failed after 3 attempts." >&2
+              exit 1
+            fi
+            echo "APT attempt $attempt failed; retrying in 10 seconds..."
+            sleep 10
+          done
+
+      - name: Install pinned Manim dependency
+        run: python -m pip install --retries 5 --timeout 30 -r scripts/requirements-manim.txt
+
+      - name: Validate Python sources
+        run: python -m compileall -q scripts/exambrodx_intro.py scripts/generate_intro_sfx.py
+
+      - name: Generate original intro sound effects
+        run: python scripts/generate_intro_sfx.py
+
+      - name: Render intro
+        run: >-
+          manim -qm --format=mp4 --media_dir media
+          scripts/exambrodx_intro.py ExambroDXIntro
+
+      - name: Validate rendered MP4 video and audio
+        shell: bash
+        run: |
+          set -euo pipefail
+          video="media/videos/exambrodx_intro/720p30/ExambroDXIntro.mp4"
+          test -s "$video"
+          ffprobe -v error -show_entries 'stream=codec_type,codec_name,width,height,r_frame_rate,sample_rate,channels:format=duration' -of default=noprint_wrappers=1 "$video"
+          video_codec="$(ffprobe -v error -select_streams v:0 -show_entries stream=codec_name -of csv=p=0 "$video")"
+          audio_codec="$(ffprobe -v error -select_streams a:0 -show_entries stream=codec_name -of csv=p=0 "$video")"
+          dimensions="$(ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=s=x:p=0 "$video")"
+          duration="$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$video")"
+          test -n "$video_codec"
+          test -n "$audio_codec"
+          test "$dimensions" = "1280x720"
+          python -c 'import sys; assert float(sys.argv[1]) >= 5.0, "Rendered intro is unexpectedly short"' "$duration"
+
+      - name: Upload rendered intro
+        uses: actions/upload-artifact@v7
+        with:
+          name: exambrodx-manim-intro
+          path: media/videos/exambrodx_intro/720p30/ExambroDXIntro.mp4
+          if-no-files-found: error
+          retention-days: 14

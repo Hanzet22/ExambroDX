@@ -4,6 +4,8 @@
     <application
         android:name=".ExambroDXApplication"
         android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:label="ExambroDX"
         android:supportsRtl="true"
         android:theme="@style/AppTheme"
@@ -11,6 +13,18 @@
         <meta-data
             android:name="org.exambrodx.crashrecovery.MAIN_ACTIVITY"
             android:value="org.exambrodx.MainActivity" />
-        <activity android:name=".MainActivity" android:exported="false" />
+        <meta-data
+            android:name="com.google.mlkit.vision.DEPENDENCIES"
+            android:value="barcode_ui" />
+        <activity
+            android:name=".ExamSessionActivity"
+            android:exported="false"
+            android:screenOrientation="unspecified" />
+        <activity
+            android:name=".DiagnosticLogsActivity"
+            android:exported="false" />
+        <activity
+            android:name=".MainActivity"
+            android:exported="false" />
     </application>
 </manifest>

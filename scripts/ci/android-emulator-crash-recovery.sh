@@ -4,7 +4,7 @@ set -Eeuo pipefail
 PACKAGE="org.exambrodx.ci"
 CRASH_COMPONENT="$PACKAGE/org.exambrodx.ci.CrashTestReceiver"
 CRASH_ACTION="org.exambrodx.action.CI_CRASH"
-APK="app/build/outputs/apk/ci/debug/app-ci-debug.apk"
+APK="app/build/outputs/apk/ciStandard/debug/app-ci-standard-debug.apk"
 OUT="artifacts/android-emulator"
 mkdir -p "$OUT"
 
@@ -49,7 +49,7 @@ get_app_pids() {
   adb shell pidof "$PACKAGE" 2>/dev/null | tr -d '\r' || true
 }
 
-dismiss_api29_crash_dialog() {
+dismiss_android_crash_dialog() {
   local xml="$OUT/window-system-crash-dialog.xml"
   local coordinates="$OUT/system-crash-dialog-tap.txt"
 
@@ -74,7 +74,7 @@ PY
   then
     local tap_x tap_y
     read -r tap_x tap_y < "$coordinates"
-    echo "API 29 displayed Android's crash dialog; selecting Close app to finish the crashed process."
+    echo "Android displayed its crash dialog; selecting Close app to finish the crashed process."
     adb shell input tap "$tap_x" "$tap_y"
     sleep 2
     return 0
@@ -93,8 +93,8 @@ wait_for_pid_exit() {
       sleep 2
       return 0
     fi
-    if [[ "${API_LEVEL:-0}" -lt 30 && "$attempt" -ge 3 ]]; then
-      dismiss_api29_crash_dialog || true
+    if [[ "$attempt" -ge 3 ]]; then
+      dismiss_android_crash_dialog || true
     fi
     sleep 1
   done
@@ -174,6 +174,19 @@ PY
       sleep 2
       continue
     fi
+    # Settings and typography controls live in a vertically scrollable pane.
+    # Scroll the content area (not the bottom navigation) before retrying the
+    # hierarchy lookup so off-screen controls can become visible to UIAutomator.
+    local screen_size screen_width screen_height swipe_x swipe_from swipe_to
+    screen_size="$(adb shell wm size | tail -n 1 | tr -d '\r' | sed 's/.*: //')"
+    screen_width="${screen_size%x*}"
+    screen_height="${screen_size#*x}"
+    if [[ "$screen_width" =~ ^[0-9]+$ && "$screen_height" =~ ^[0-9]+$ ]]; then
+      swipe_x=$((screen_width / 2))
+      swipe_from=$((screen_height * 3 / 4))
+      swipe_to=$((screen_height / 3))
+      adb shell input swipe "$swipe_x" "$swipe_from" "$swipe_x" "$swipe_to" 350 >/dev/null 2>&1 || true
+    fi
     sleep 1
   done
 
@@ -237,11 +250,12 @@ smoke_test_native_fonts() {
   echo "Smoke-test all native font choices"
   launch_app
   adb logcat -c
+  tap_ui_text "Settings" "$OUT/window-settings-tab.xml"
   tap_ui_text "Typography" "$OUT/window-font-menu.xml"
   for font in "${fonts[@]}"; do
-    if [[ "$index" -gt 0 ]]; then
-      tap_ui_text "Typography" "$OUT/window-font-menu.xml"
-    fi
+    # The font choices are radio rows in one persistent Typography card.
+    # Selecting a row does not open or close a submenu, so keep the current
+    # Settings scroll position and select the next row directly.
     echo "Selecting native font: $font"
     tap_ui_text "$font" "$OUT/window-font-choice-$index.xml"
     index=$((index + 1))

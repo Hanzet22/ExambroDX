@@ -29,11 +29,11 @@ class GeckoViewBrowserEngine(context: Context) : BrowserEngine {
     private val runtime = GeckoRuntimeProvider.get(appContext)
 
     private var client: BrowserEngine.Client? = null
+    private var currentUrlValue: String? = null
     private var session: GeckoSession? = null
     private var destroyed = false
     private var canBack = false
     private var canForward = false
-    private var currentUrl: String = ""
     private var pendingFilePrompt: GeckoSession.PromptDelegate.FilePrompt? = null
     private var pendingFileResult: GeckoResult<GeckoSession.PromptDelegate.PromptResponse>? = null
 
@@ -45,6 +45,25 @@ class GeckoViewBrowserEngine(context: Context) : BrowserEngine {
 
     override val canGoForward: Boolean
         get() = !destroyed && canForward
+
+    override val currentUrl: String?
+        get() = currentUrlValue
+
+    override val defaultUserAgent: String
+        get() = GeckoSession.getDefaultUserAgent()
+
+    override fun setUserAgentOverride(userAgent: String?) {
+        checkAlive()
+        session?.settings?.setUserAgentOverride(userAgent?.takeIf { it.isNotBlank() })
+    }
+
+    override fun onPause() {
+        session?.setActive(false)
+    }
+
+    override fun onResume() {
+        session?.setActive(true)
+    }
 
     init {
         openSession()
@@ -167,7 +186,7 @@ class GeckoViewBrowserEngine(context: Context) : BrowserEngine {
 
         next.setProgressDelegate(object : GeckoSession.ProgressDelegate {
             override fun onPageStart(session: GeckoSession, url: String) {
-                currentUrl = url
+                currentUrlValue = url
                 client?.onPageStarted(url)
             }
 
@@ -177,7 +196,7 @@ class GeckoViewBrowserEngine(context: Context) : BrowserEngine {
 
             override fun onPageStop(session: GeckoSession, success: Boolean) {
                 if (success) {
-                    client?.onPageFinished(currentUrl)
+                    client?.onPageFinished(currentUrlValue.orEmpty())
                 }
             }
         })
@@ -253,6 +272,7 @@ class GeckoViewBrowserEngine(context: Context) : BrowserEngine {
 
     override fun loadUrl(url: String) {
         checkAlive()
+        currentUrlValue = url
         session?.loadUri(url)
     }
 
@@ -282,6 +302,7 @@ class GeckoViewBrowserEngine(context: Context) : BrowserEngine {
             geckoView.releaseSession()
             oldSession?.close()
             session = null
+            currentUrlValue = null
             canBack = false
             canForward = false
 
@@ -320,6 +341,7 @@ class GeckoViewBrowserEngine(context: Context) : BrowserEngine {
         runCatching { geckoView.releaseSession() }
         runCatching { session?.close() }
         session = null
+        currentUrlValue = null
         (geckoView.parent as? ViewGroup)?.removeView(geckoView)
     }
 

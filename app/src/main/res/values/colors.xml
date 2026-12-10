@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="exambrodx_primary">#2457C5</color>
+    <color name="exambrodx_ink">#14213A</color>
+    <color name="exambrodx_muted_ink">#46546A</color>
+    <color name="exambrodx_surface">#F8F9FC</color>
+    <color name="exambrodx_chrome">#101827</color>
+    <color name="exambrodx_border">#D7DEEA</color>
+    <color name="exambrodx_danger">#B42318</color>
+</resources>

@@ -6,17 +6,20 @@
 ┌─────────────────────────────────────────────────────┐
 │                 Native Android App                  │
 │                                                     │
-│  Kotlin UI / App State                              │
+│  Kotlin App State + Jetpack Compose UI                              │
 │       │                                             │
-│       ├── BrowserEngine contract                    │
-│       │       ├── WebView adapter (current)         │
-│       │       └── GeckoView adapter (planned)       │
+│       ├── Java Android Framework Adapters           │
 │       │                                             │
-│       ├── Renderer-independent URL / host policy    │
-│       └── Native Interop Facade                     │
+│       ├── Browser Host (Android System WebView)     │
+│       │       ├── WebViewClient                    │
+│       │       ├── WebChromeClient                  │
+│       │       ├── Download Policy                  │
+│       │       └── URL / Navigation Policy          │
+│       │                                             │
+│       └── Native Interop Facade                    │
 │               ├── Rust Core (JNI/C ABI)            │
 │               ├── C++ NDK Module (JNI/C ABI)       │
-│               └── Go Local Module (gomobile/ABI)   │
+│               └── Flutter Diagnostics (optional)   │
 └─────────────────────────────────────────────────────┘
                          │
                          ▼
@@ -28,31 +31,25 @@
 
 ### Android application
 
-Owns UI, Activity lifecycle, user preferences, Android permissions, intents, document picker, fullscreen presentation, and browser-host lifecycle. It should depend on the `BrowserEngine` contract rather than a concrete renderer.
+Kotlin owns lifecycle, user preferences, Android permissions, intents, document picker, fullscreen presentation, and browser-host lifecycle. Jetpack Compose owns the five-tab native UI. Flutter is limited to an isolated optional diagnostics surface and cannot control exam/security state.
 
-### Browser engine boundary
+### Browser host
 
-`app/src/main/java/org/exambrodx/browser/BrowserEngine.kt` defines the renderer-independent surface and event contract. It covers navigation decisions, loading state, page errors, TLS/Safe Browsing signals, file chooser requests, history controls, website-data clearing, and lifecycle release.
-
-The contract is an architectural seam. `WebViewBrowserEngine` now owns the current renderer's setup, callbacks, navigation decisions, file chooser, website-data clearing, and destruction. `MainActivity` consumes `BrowserEngine` and owns the URL allowlist policy and native UI state. GeckoView will implement the same contract only after callback semantics and security behavior have been mapped and tested.
+Owns WebView configuration, navigation callbacks, page-load state, safe browsing behavior, file chooser mediation, and download policy. It must not expose arbitrary native methods to page JavaScript.
 
 ### Rust core
 
-Candidate responsibilities: URL normalization, allowlist matching, configuration validation, and deterministic policy logic. Keep APIs small and data-oriented.
+Implements standards-aware HTTPS URL parsing, hostname allowlist validation, and exact-host top-level navigation matching. Exposes a narrow C ABI consumed by the C++ JNI bridge. Keep APIs small and data-oriented; Kotlin retains a tested fallback.
 
-### C++ NDK module
+### C++ NDK bridge
 
-Reserved for a measured native requirement such as a platform-independent parser or performance-critical routine. Do not create a second browser engine or duplicate Rust logic merely to use C++.
+The current C++ component is a narrow JNI adapter between Kotlin and the Rust policy core. It converts Java strings/arrays into the Rust C ABI call and returns the decision. URL parsing and exact-host policy remain in Rust; do not duplicate that logic in C++. Do not create a second browser engine.
 
-### Go module
-
-A local package only. It must not open a listening network service. Use gomobile/bind only if the supported API surface and build process are proven compatible with the Android toolchain.
 
 ## 3. Native boundaries
 
 - Kotlin/Java to Rust: JNI or generated bindings; prefer a narrow, versioned interface.
 - Kotlin/Java to C++: Android NDK + JNI, with CMake.
-- Kotlin/Java to Go: validate gomobile/bind output and supported exported types before adopting it.
 - Avoid frequent tiny cross-language calls; batch data at boundaries.
 - Never pass passwords, exam answers, or full page contents into native modules unless a documented product requirement exists.
 
@@ -63,11 +60,11 @@ A local package only. It must not open a listening network service. Use gomobile
 - Validate every top-level navigation and handle redirects deliberately.
 - Keep JavaScript enabled only because modern exam sites require it; do not equate JavaScript support with a native bridge.
 - Do not enable file access from arbitrary local paths.
-- Use Android's system document picker for user-selected attachments; pass only user-granted content URIs to the renderer.
+- Use Android's system document picker for user-selected attachments; pass only user-granted content URIs to WebView.
 - Mediate camera/microphone permission requests through native UI and deny by default.
 - Handle downloads through an explicit policy and user-visible action.
 - Provide a confirmation-gated local website-data clearing action.
-- Keep website-data clearing behavior explicit and renderer-specific behind the engine contract.
+- Clear WebView cookies, cache, and site data through a documented local control.
 
 ## 5. Focus mode
 
@@ -83,8 +80,9 @@ Persist only user preferences and explicitly necessary local state. Do not store
 
 ## 7. Build targets
 
-- Android minSdk: 29 (Android 10).
+- Android minSdk: 31 (Android 12); guard newer platform APIs with runtime capability checks.
 - Native ABI: arm64-v8a.
 - C++: Android NDK / CMake.
 - Rust: Android aarch64 target, built as a shared library for the app.
-- Go: optional integration; no Go daemon or local HTTP server.
+- Flutter: optional diagnostics flavor only; excluded from the standard Student Version runtime.
+- Go: excluded from the Student Version and reserved for a future Proctor Version.
