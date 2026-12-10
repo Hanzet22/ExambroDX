@@ -35,6 +35,15 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    buildTypes {
+        release {
+            // Enable R8 and resource shrinking only for the production ARM64 release.
+            // The CI flavor remains a debug-only GeckoView validation target.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+        }
+    }
     testOptions { unitTests.isReturnDefaultValues = true }
 }
 kotlin {
