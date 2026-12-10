@@ -2,13 +2,17 @@ package org.exambrodx.crashrecovery
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Typeface
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import android.view.ViewGroup
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import java.io.File
 
 /** Dedicated recovery dialog host, separate from MainActivity. */
@@ -28,12 +32,16 @@ class CrashRecoveryActivity : Activity() {
                     "Review diagnostic logs before continuing, or continue to the browser."
             )
             .setNegativeButton("View logs", null)
+            .setNeutralButton("Email report", null)
             .setPositiveButton("Continue", null)
             .create()
 
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener {
                 showDiagnosticLogs()
+            }
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                sendCrashReportEmail()
             }
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 if (continueToMainActivity(targetActivity)) dialog.dismiss()
@@ -43,6 +51,46 @@ class CrashRecoveryActivity : Activity() {
         dialog.setCancelable(false)
         dialog.setCanceledOnTouchOutside(false)
     }
+
+    private fun sendCrashReportEmail() {
+        val logContent = runCatching {
+            File(applicationContext.filesDir, DIAGNOSTIC_LOG_FILE)
+                .takeIf { it.isFile }
+                ?.readText()
+                .orEmpty()
+        }.getOrDefault("")
+        val subject = "ExambroDX crash report (${appVersion()})"
+        val body = buildString {
+            appendLine("ExambroDX crash report")
+            appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL}")
+            appendLine("Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
+            appendLine("App version: ${appVersion()}")
+            appendLine()
+            appendLine("---- Local diagnostic log tail ----")
+            appendLine(logContent.takeLast(MAX_EMAIL_BODY_CHARS))
+        }
+        val intent = Intent(Intent.ACTION_SENDTO).apply {
+            data = Uri.parse("mailto:").buildUpon()
+                .appendQueryParameter("to", REPORT_RECIPIENT)
+                .appendQueryParameter("subject", subject)
+                .appendQueryParameter("body", body)
+                .build()
+        }
+        try {
+            startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(
+                this,
+                "No email app is available. The crash report remains stored locally.",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun appVersion(): String = runCatching {
+        packageManager.getPackageInfo(packageName, 0).versionName ?: "unknown"
+    }.getOrDefault("unknown")
 
     private fun showDiagnosticLogs() {
         val file = File(applicationContext.filesDir, DIAGNOSTIC_LOG_FILE)
@@ -121,5 +169,7 @@ class CrashRecoveryActivity : Activity() {
         const val TAG = "ExambroDX.CrashRecovery"
         const val DIAGNOSTIC_LOG_FILE = "exambrodx-diagnostics.log"
         const val MAX_DISPLAY_CHARS = 48 * 1024
+        const val MAX_EMAIL_BODY_CHARS = 3_500
+        const val REPORT_RECIPIENT = "hypergarudatkj@gmail.com"
     }
 }

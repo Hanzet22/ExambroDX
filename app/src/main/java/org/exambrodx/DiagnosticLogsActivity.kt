@@ -37,6 +37,12 @@ class DiagnosticLogsActivity : ComponentActivity() {
             setOnClickListener { refresh() }
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         actions.addView(Button(this@DiagnosticLogsActivity).apply {
+            text = "Email report"
+            setOnClickListener {
+                CrashReportEmail.send(this@DiagnosticLogsActivity, DiagnosticLogStore.read(applicationContext))
+            }
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        actions.addView(Button(this@DiagnosticLogsActivity).apply {
             text = "Clear"
             setOnClickListener {
                 AlertDialog.Builder(this@DiagnosticLogsActivity)
