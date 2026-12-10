@@ -7,8 +7,9 @@ import android.content.Context
 import android.os.Build
 import android.util.Log
 import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -30,6 +31,10 @@ internal object DiagnosticLogStore {
     private const val LAST_IMPORTED_EXIT_TIMESTAMP = "last_imported_exit_timestamp"
     private const val TAG = "ExambroDX.DiagnosticLogs"
     private const val TRACE_DIRECTORY = "crash-traces"
+    private val timestampFormatter = DateTimeFormatter.ofPattern(
+        "yyyy-MM-dd HH:mm:ss.SSS",
+        Locale.US
+    )
     private val lock = Any()
     private val historicalImportScheduled = AtomicBoolean(false)
 
@@ -219,7 +224,7 @@ internal object DiagnosticLogStore {
     }
 
     private fun formatTimestamp(timestamp: Long): String =
-        SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US).format(Date(timestamp))
+        timestampFormatter.format(Instant.ofEpochMilli(timestamp).atZone(ZoneId.systemDefault()))
 
     private fun write(context: Context, level: String, tag: String, message: String) {
         val app = context.applicationContext
