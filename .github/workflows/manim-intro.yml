@@ -87,7 +87,7 @@ jobs:
           test -n "$video_codec"
           test -n "$audio_codec"
           test "$dimensions" = "1280x720"
-          python -c 'import sys; assert float(sys.argv[1]) >= 5.0, "Rendered intro is unexpectedly short"' "$duration"
+          python -c 'import sys; d = float(sys.argv[1]); assert d >= 2.0 and d <= 4.0, "Rendered intro must be under 4 seconds"' "$duration"
 
       - name: Upload rendered intro
         uses: actions/upload-artifact@v7

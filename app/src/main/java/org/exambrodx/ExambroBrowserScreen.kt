@@ -79,6 +79,7 @@ internal fun ExambroBrowserScreen(
     importedQuestionCount: Int,
     onImportFile: () -> Unit,
     onScanQr: () -> Unit,
+    onOpenExamDirectory: () -> Unit,
     onCreateEdx: () -> Unit,
     onStartExam: () -> Unit,
     onCreateShortcut: () -> Unit,
@@ -129,7 +130,9 @@ internal fun ExambroBrowserScreen(
                     ExamTab.Home -> HomePage(
                         address, onAddressChange, status, progress, canGoBack, canGoForward, isLoading, browserView, currentUrl,
                         onOpen, onBack, onForward, onReload, onStop, onImportFile, onScanQr,
-                        onShowRequirements = { onTabSelected(ExamTab.Requirements) }, language = language
+                        onShowRequirements = { onTabSelected(ExamTab.Requirements) },
+                        onOpenExamDirectory = onOpenExamDirectory,
+                        language = language
                     )
                     ExamTab.Setting -> SettingsPage(
                         status, onAllowedHosts, onClearWebsiteData, showFlutterTools, onOpenFlutterTools,
@@ -167,6 +170,7 @@ private fun HomePage(
     onImportFile: () -> Unit,
     onScanQr: () -> Unit,
     onShowRequirements: () -> Unit,
+    onOpenExamDirectory: () -> Unit,
     language: String
 ) {
     var introVisible by remember { mutableStateOf(true) }
@@ -233,6 +237,10 @@ private fun HomePage(
             Button(onClick = onScanQr, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
                 Text(locale.text("home.scan_qr"))
             }
+        }
+        Button(onClick = onOpenExamDirectory,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("home-exam-directory")) {
+            Text(locale.text("home.exam_directory"))
         }
         Button(onClick = { onAddressChange(linkDraft); onShowRequirements() },
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
