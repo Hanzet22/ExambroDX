@@ -40,8 +40,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.LinearProgressIndicator
@@ -198,12 +201,12 @@ private fun HomePage(
                 }
             }
         }
-        Text(locale.text("home.welcome"), style = MaterialTheme.typography.headlineSmall)
+        Text(locale.text("home.welcome"), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
         Text(locale.text("home.tagline"), style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.primary)
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(locale.text("home.history"), style = MaterialTheme.typography.titleMedium)
+                Text(locale.text("home.history"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
                 Text(locale.text("home.no_history"),
                     style = MaterialTheme.typography.bodyMedium)
                 Text(status, style = MaterialTheme.typography.bodySmall,
@@ -237,7 +240,7 @@ private fun HomePage(
         }
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(AppLanguage.fromTag(language).text("home.device_requirements"), style = MaterialTheme.typography.titleMedium)
+                Text(AppLanguage.fromTag(language).text("home.device_requirements"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
                 Text(locale.text("home.checks_not_run"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -250,10 +253,23 @@ private fun HomePage(
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (progress in 1..99) {
-                        LinearProgressIndicator(progress = { progress / 100f },
-                            modifier = Modifier.fillMaxWidth())
+                        LinearProgressIndicator(
+                            progress = { progress / 100f },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .semantics {
+                                    progressBarRangeInfo = ProgressBarRangeInfo(
+                                        current = progress.toFloat(),
+                                        range = 0f..100f
+                                    )
+                                }
+                        )
                     }
-                    Text(status, style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        status,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                    )
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = onBack, enabled = canGoBack,
                             modifier = Modifier.weight(1f)) { Text(locale.text("browser.back")) }
@@ -268,7 +284,7 @@ private fun HomePage(
             }
             AndroidView(factory = { browserView },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 360.dp),
-                update = { it.contentDescription = "Examination website" })
+                update = { it.contentDescription = locale.text("browser.website_content_description") })
         }
     }
 }
@@ -293,11 +309,11 @@ private fun SettingsPage(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Text(AppLanguage.fromTag(language).text("settings.title"), style = MaterialTheme.typography.headlineMedium)
+        Text(AppLanguage.fromTag(language).text("settings.title"), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
         Text(AppLanguage.fromTag(language).text("settings.local_only"))
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp).selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(AppLanguage.fromTag(language).text("settings.language"), style = MaterialTheme.typography.titleMedium)
+                Text(AppLanguage.fromTag(language).text("settings.language"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
                 AppLanguage.entries.forEach { option ->
                     Row(
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(
@@ -318,7 +334,7 @@ private fun SettingsPage(
         }
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(AppLanguage.fromTag(language).text("settings.appearance"), style = MaterialTheme.typography.titleMedium)
+                Text(AppLanguage.fromTag(language).text("settings.appearance"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
                 Text(AppLanguage.fromTag(language).text("settings.appearance_help"))
                 AppearanceProfile.entries.forEach { profile ->
                     Row(
@@ -347,7 +363,7 @@ private fun SettingsPage(
         }
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp).selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(AppLanguage.fromTag(language).text("settings.typography"), style = MaterialTheme.typography.titleMedium)
+                Text(AppLanguage.fromTag(language).text("settings.typography"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
                 Text(AppLanguage.fromTag(language).text("settings.typography_help"))
                 NativeTypefaceProfile.entries.forEach { option ->
                     NativeTypefaceOption(
@@ -361,7 +377,7 @@ private fun SettingsPage(
         }
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp).selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(AppLanguage.fromTag(language).text("settings.browser_security"), style = MaterialTheme.typography.titleMedium)
+                Text(AppLanguage.fromTag(language).text("settings.browser_security"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
                 Text(AppLanguage.fromTag(language).text("settings.security_help"))
                 Button(onClick = onAllowedHosts, modifier = Modifier.fillMaxWidth()) {
                     Text(AppLanguage.fromTag(language).text("settings.allowed_hosts"))
@@ -370,19 +386,19 @@ private fun SettingsPage(
         }
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("App controls and diagnostics", style = MaterialTheme.typography.titleMedium)
-                Text("Screen pinning is user-initiated and remains subject to Android's system exit controls.")
+                Text(AppLanguage.fromTag(language).text("settings.app_controls"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+                Text(AppLanguage.fromTag(language).text("settings.screen_pinning_help"))
                 Button(onClick = onPinApp, modifier = Modifier.fillMaxWidth()) {
-                    Text("Request screen pinning")
+                    Text(AppLanguage.fromTag(language).text("settings.request_screen_pinning"))
                 }
                 TextButton(onClick = onOpenDiagnosticLogs) {
-                    Text("Open local diagnostic logs")
+                    Text(AppLanguage.fromTag(language).text("settings.open_local_logs"))
                 }
             }
         }
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(AppLanguage.fromTag(language).text("settings.website_data"), style = MaterialTheme.typography.titleMedium)
+                Text(AppLanguage.fromTag(language).text("settings.website_data"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
                 Text(AppLanguage.fromTag(language).text("settings.data_help"))
                 Button(onClick = onClearWebsiteData, modifier = Modifier.fillMaxWidth()) {
                     Text(AppLanguage.fromTag(language).text("settings.clear_data"))
@@ -392,7 +408,7 @@ private fun SettingsPage(
         if (showFlutterTools) {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(AppLanguage.fromTag(language).text("settings.diagnostics"), style = MaterialTheme.typography.titleMedium)
+                    Text(AppLanguage.fromTag(language).text("settings.diagnostics"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
                     Text(AppLanguage.fromTag(language).text("settings.diagnostics_help"))
                     TextButton(onClick = onOpenFlutterTools) { Text(AppLanguage.fromTag(language).text("settings.open_diagnostics")) }
                 }
@@ -474,7 +490,7 @@ private fun UserAgentPage(current: String, onApply: (String) -> Unit, language: 
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(AppLanguage.fromTag(language).text("ua.title"), style = MaterialTheme.typography.headlineMedium)
+        Text(AppLanguage.fromTag(language).text("ua.title"), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
         Text(AppLanguage.fromTag(language).text("ua.description"))
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -487,7 +503,7 @@ private fun UserAgentPage(current: String, onApply: (String) -> Unit, language: 
                 }
                 Divider()
                 Text(AppLanguage.fromTag(language).text("ua.templates"),
-                    style = MaterialTheme.typography.titleMedium)
+                    style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
                 val presets = listOf(
                     "System WebView default" to "",
                     "Android Chrome Mobile" to "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",
@@ -548,11 +564,11 @@ private fun CreateImportPage(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         val locale = AppLanguage.fromTag(language)
-        Text(locale.text("create.title"), style = MaterialTheme.typography.headlineMedium)
+        Text(locale.text("create.title"), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
         Text(locale.text("create.description"))
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(locale.text("create.import_title"), style = MaterialTheme.typography.titleMedium)
+                Text(locale.text("create.import_title"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
                 Text(locale.text("create.import_help"))
                 Text(locale.text("create.selected").replace("{value}", importedFileName), style = MaterialTheme.typography.bodySmall)
                 Text(locale.text("create.unlocked").replace("{value}", importedExamTitle), style = MaterialTheme.typography.bodySmall)
@@ -572,7 +588,7 @@ private fun CreateImportPage(
         }
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(locale.text("create.shortcut_title"), style = MaterialTheme.typography.titleMedium)
+                Text(locale.text("create.shortcut_title"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
                 Text(if (address.isBlank()) locale.text("create.shortcut_help") else address)
                 Button(
                     onClick = onCreateShortcut,
@@ -606,7 +622,7 @@ private fun RequirementsPage(language: String) {
         rows.forEach { (name, descriptionKey) ->
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(locale.text(name), style = MaterialTheme.typography.titleMedium)
+                    Text(locale.text(name), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
                     Text(locale.text(descriptionKey), style = MaterialTheme.typography.bodySmall)
                     Text(locale.text("requirements.not_checked"),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -624,11 +640,11 @@ private fun AboutPage(language: String) {
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(locale.text("about.title"), style = MaterialTheme.typography.headlineMedium)
+        Text(locale.text("about.title"), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
         Text(locale.text("about.subtitle"), style = MaterialTheme.typography.titleMedium)
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(locale.text("about.application"), style = MaterialTheme.typography.titleMedium)
+                Text(locale.text("about.application"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
                 Text(locale.text("about.version"))
                 Text(locale.text("about.minimum"))
                 Text(locale.text("about.architecture"))
@@ -637,7 +653,7 @@ private fun AboutPage(language: String) {
         }
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(locale.text("about.browser_system"), style = MaterialTheme.typography.titleMedium)
+                Text(locale.text("about.browser_system"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
                 Text(locale.text("about.webview"))
                 Text(locale.text("about.native_ui"))
                 Text(locale.text("about.flutter"))
@@ -646,7 +662,7 @@ private fun AboutPage(language: String) {
         }
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(locale.text("about.license"), style = MaterialTheme.typography.titleMedium)
+                Text(locale.text("about.license"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
                 Text(locale.text("about.license_text"))
                 Text(locale.text("about.warranty"))
                 Text(locale.text("about.notices"))
@@ -654,7 +670,7 @@ private fun AboutPage(language: String) {
         }
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(locale.text("about.privacy"), style = MaterialTheme.typography.titleMedium)
+                Text(locale.text("about.privacy"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
                 Text(locale.text("about.telemetry"))
                 Text(locale.text("about.security_disclaimer"))
             }

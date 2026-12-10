@@ -53,4 +53,21 @@ class AppLanguageTest {
         assertEquals("Host HTTPS yang diizinkan", AppLanguage.ID_ID.text("native.allowed"))
         assertEquals("Hos HTTPS yang dibenarkan", AppLanguage.MS_MY.text("native.allowed"))
     }
+
+    @Test
+    fun localizesAppControlsAndBrowserAccessibilityDescriptionAcrossAllLocales() {
+        assertEquals("App controls and diagnostics", AppLanguage.EN_US.text("settings.app_controls"))
+        assertEquals("App controls and diagnostics", AppLanguage.EN_GB.text("settings.app_controls"))
+        assertEquals("Kontrol aplikasi dan diagnostik", AppLanguage.ID_ID.text("settings.app_controls"))
+        assertEquals("Kawalan aplikasi dan diagnostik", AppLanguage.MS_MY.text("settings.app_controls"))
+
+        assertEquals("Request screen pinning", AppLanguage.EN_US.text("settings.request_screen_pinning"))
+        assertEquals("Minta penyematan layar", AppLanguage.ID_ID.text("settings.request_screen_pinning"))
+        assertEquals("Minta penyematan skrin", AppLanguage.MS_MY.text("settings.request_screen_pinning"))
+
+        assertEquals("Examination website", AppLanguage.EN_US.text("browser.website_content_description"))
+        assertEquals("Examination website", AppLanguage.EN_GB.text("browser.website_content_description"))
+        assertEquals("Situs web ujian", AppLanguage.ID_ID.text("browser.website_content_description"))
+        assertEquals("Laman peperiksaan", AppLanguage.MS_MY.text("browser.website_content_description"))
+    }
 }

@@ -369,6 +369,8 @@ private object GeckoRuntimeProvider {
     }
 
     private fun createRuntime(context: Context): GeckoRuntime {
+        // GeckoRuntime is process-scoped; never let its singleton retain an Activity.
+        val appContext = context.applicationContext
         val contentBlocking = ContentBlocking.Settings.Builder()
             .safeBrowsing(ContentBlocking.SafeBrowsing.DEFAULT)
             .safeBrowsingProviders(ContentBlocking.GOOGLE_SAFE_BROWSING_PROVIDER)
@@ -376,6 +378,6 @@ private object GeckoRuntimeProvider {
         val settings = GeckoRuntimeSettings.Builder()
             .contentBlocking(contentBlocking)
             .build()
-        return GeckoRuntime.create(context, settings)
+        return GeckoRuntime.create(appContext, settings)
     }
 }

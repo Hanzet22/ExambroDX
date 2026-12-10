@@ -7,9 +7,12 @@ import android.content.Context
 import android.os.Build
 import android.util.Log
 import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Stores a bounded, app-private diagnostic history.
@@ -22,23 +25,44 @@ internal object DiagnosticLogStore {
     private const val FILE_NAME = "exambrodx-diagnostics.log"
     private const val MAX_BYTES = 256 * 1024
     private const val MAX_TRACE_BYTES = 1024 * 1024
+    private const val MAX_TRACE_FILES = 5
     private const val EXIT_HISTORY_LIMIT = 32
     private const val EXIT_STATE_PREFERENCES = "diagnostic_exit_state"
     private const val LAST_IMPORTED_EXIT_TIMESTAMP = "last_imported_exit_timestamp"
     private const val TAG = "ExambroDX.DiagnosticLogs"
     private const val TRACE_DIRECTORY = "crash-traces"
+    private val timestampFormatter = DateTimeFormatter.ofPattern(
+        "yyyy-MM-dd HH:mm:ss.SSS",
+        Locale.US
+    )
     private val lock = Any()
+    private val historicalImportScheduled = AtomicBoolean(false)
+
+    // The executor creates its worker lazily, so Application startup does not wait for
+    // disk access or historical-exit trace extraction to finish.
+    private val diagnosticsIo = Executors.newSingleThreadExecutor { task ->
+        Thread(task, "ExambroDX-Diagnostics-IO").apply { isDaemon = true }
+    }
 
     fun install(context: Context) {
         val app = context.applicationContext
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            runCatching { importHistoricalExits(app) }
-                .onFailure { Log.w(TAG, "Unable to import historical process exits", it) }
+
+        // Install crash forwarding immediately; historical log import is non-critical
+        // startup work and must not delay the first frame.
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        if (previous !is DiagnosticExceptionHandler) {
+            Thread.setDefaultUncaughtExceptionHandler(DiagnosticExceptionHandler(app, previous))
         }
 
-        val previous = Thread.getDefaultUncaughtExceptionHandler()
-        if (previous is DiagnosticExceptionHandler) return
-        Thread.setDefaultUncaughtExceptionHandler(DiagnosticExceptionHandler(app, previous))
+        if (
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+            historicalImportScheduled.compareAndSet(false, true)
+        ) {
+            diagnosticsIo.execute {
+                runCatching { importHistoricalExits(app) }
+                    .onFailure { Log.w(TAG, "Unable to import historical process exits", it) }
+            }
+        }
     }
 
     fun info(context: Context, tag: String, message: String) =
@@ -125,31 +149,57 @@ internal object DiagnosticLogStore {
         val extension = if (exit.reason == ApplicationExitInfo.REASON_CRASH_NATIVE) "pb" else "trace"
         val directory = File(context.filesDir, TRACE_DIRECTORY)
         val target = File(directory, "process-exit-" + exit.timestamp + "." + extension)
-        return runCatching {
-            directory.mkdirs()
-            var totalBytes = 0
-            input.use { stream ->
-                target.outputStream().use { output ->
-                    val buffer = ByteArray(8192)
-                    while (totalBytes < MAX_TRACE_BYTES) {
-                        val count = stream.read(buffer, 0, minOf(buffer.size, MAX_TRACE_BYTES - totalBytes))
-                        if (count <= 0) break
-                        output.write(buffer, 0, count)
-                        totalBytes += count
+        return synchronized(lock) {
+            runCatching {
+                directory.mkdirs()
+                var totalBytes = 0
+                input.use { stream ->
+                    target.outputStream().use { output ->
+                        val buffer = ByteArray(8192)
+                        while (totalBytes < MAX_TRACE_BYTES) {
+                            val count = stream.read(buffer, 0, minOf(buffer.size, MAX_TRACE_BYTES - totalBytes))
+                            if (count <= 0) break
+                            output.write(buffer, 0, count)
+                            totalBytes += count
+                        }
                     }
                 }
-            }
-            if (totalBytes == 0) {
+                pruneTraceFiles(directory)
+                if (totalBytes == 0) {
+                    target.delete()
+                    null
+                } else {
+                    target.name + if (totalBytes >= MAX_TRACE_BYTES) " (truncated at 1 MiB)" else ""
+                }
+            }.getOrElse {
                 target.delete()
+                Log.w(TAG, "Unable to persist system trace for exit " + exit.timestamp, it)
                 null
-            } else {
-                target.name + if (totalBytes >= MAX_TRACE_BYTES) " (truncated at 1 MiB)" else ""
             }
-        }.getOrElse {
-            target.delete()
-            Log.w(TAG, "Unable to persist system trace for exit " + exit.timestamp, it)
-            null
         }
+    }
+
+    /**
+     * Keeps the five newest system traces. The timestamp is embedded in the fixed-width
+     * filename, so descending lexical order is deterministic and avoids extra file I/O.
+     * Callers hold [lock] to serialize pruning with trace writes and clear().
+     */
+    private fun pruneTraceFiles(directory: File) {
+        val traces = directory.listFiles()
+            ?.filter {
+                it.isFile &&
+                    it.name.startsWith("process-exit-") &&
+                    (it.extension == "trace" || it.extension == "pb")
+            }
+            ?: return
+
+        traces.sortedByDescending { it.name }
+            .drop(MAX_TRACE_FILES)
+            .forEach { trace ->
+                if (!trace.delete() && trace.exists()) {
+                    Log.w(TAG, "Unable to remove old system trace " + trace.name)
+                }
+            }
     }
 
     @TargetApi(Build.VERSION_CODES.R)
@@ -174,7 +224,7 @@ internal object DiagnosticLogStore {
     }
 
     private fun formatTimestamp(timestamp: Long): String =
-        SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US).format(Date(timestamp))
+        timestampFormatter.format(Instant.ofEpochMilli(timestamp).atZone(ZoneId.systemDefault()))
 
     private fun write(context: Context, level: String, tag: String, message: String) {
         val app = context.applicationContext
