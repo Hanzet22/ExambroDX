@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Read-only always-on Cohere pre-build analysis for ExambroDX."""
-import json, os, re, subprocess, urllib.request, urllib.error
+import json, os, re, subprocess, time, urllib.request, urllib.error
 from pathlib import Path
 
 def fail(message):
@@ -53,13 +53,23 @@ def main():
     request = urllib.request.Request(endpoint,data=payload,headers={
         "Authorization":"Bearer "+key,"Content-Type":"application/json"
     },method="POST")
-    try:
-        with urllib.request.urlopen(request,timeout=150) as response:
-            data=json.loads(response.read().decode("utf-8"))
-    except urllib.error.HTTPError as exc:
-        fail("Cohere HTTP "+str(exc.code)+": "+exc.read(1000).decode("utf-8","replace"))
-    except Exception as exc:
-        fail("Cohere request failed: "+type(exc).__name__+": "+str(exc))
+    data=None
+    for attempt in range(1,4):
+        try:
+            with urllib.request.urlopen(request,timeout=180) as response:
+                data=json.loads(response.read().decode("utf-8"))
+            break
+        except urllib.error.HTTPError as exc:
+            body=exc.read(1000).decode("utf-8","replace")
+            if exc.code not in (429,500,502,503,504) or attempt==3:
+                fail("Cohere HTTP "+str(exc.code)+": "+body)
+            detail="Cohere HTTP "+str(exc.code)+": "+body
+        except Exception as exc:
+            if attempt==3:
+                fail("Cohere request failed: "+type(exc).__name__+": "+str(exc))
+            detail="Cohere request failed: "+type(exc).__name__+": "+str(exc)
+        print("::warning::Cohere attempt "+str(attempt)+" of 3 failed ("+detail+"); retrying in "+str(5*attempt)+"s...")
+        time.sleep(5*attempt)
     message=data.get("message",{})
     content=message.get("content","") if isinstance(message,dict) else ""
     if isinstance(content,list):

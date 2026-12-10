@@ -43,7 +43,7 @@ jobs:
           cache-dependency-path: scripts/requirements-manim.txt
 
       - name: Install Manim system dependencies
-        timeout-minutes: 15
+        timeout-minutes: 25
         shell: bash
         run: |
           set -euo pipefail

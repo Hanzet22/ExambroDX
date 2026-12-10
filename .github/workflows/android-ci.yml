@@ -44,6 +44,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
       - name: Run full pre-build analysis with Mini North Code
+        continue-on-error: true
         env:
           COHERE_ENDPOINT: ${{ vars.COHERE_BASE_URL || secrets.COHERE_ENDPOINT }}
           COHERE_API_KEY: ${{ secrets.COHERE_API_KEY || secrets.COHERE_APIKEY }}
