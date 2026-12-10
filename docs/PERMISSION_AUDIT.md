@@ -58,11 +58,16 @@ management instead of app-held privileges:
 5. Confirm the build has no debuggable flag and that `allowBackup="false"`
    remains set.
 
-## Findings requiring code changes
+## Launch path (verified)
 
-- `MainActivity` was missing the `MAIN`/`LAUNCHER` intent-filter and had
-  `exported="false"`, so the app could not be started from the home screen at
-  all. Fixed in this branch: launcher filter added, `exported="true"` (required
-  for launchers), while every other activity stays non-exported.
-- No other manifest drift found. The permission surface is already minimal and
-  compatible with the "no admin access" rule.
+The home-screen launcher is `org.exambrodx.crashrecovery.CrashRecoveryEntryActivity`,
+declared with a `MAIN`/`LAUNCHER` intent-filter by the `:crash-recovery`
+module manifest (a main implementation dependency, so every flavor has it).
+It checks crash history before forwarding to `MainActivity` or showing the
+recovery dialog. `MainActivity` therefore stays `exported="false"` with no
+intent-filter; adding a second launcher on `MainActivity` would bypass the
+recovery check and is explicitly forbidden.
+
+- No manifest drift found beyond the two new non-exported activities
+  (`ExamDirectoryActivity`, `EdxAuthoringActivity`). The permission surface is
+  already minimal and compatible with the "no admin access" rule.
