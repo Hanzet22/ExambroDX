@@ -113,7 +113,7 @@ object CommunityExamJson {
         val base = ID_CLEANUP.replace(rawId.orEmpty().trim(), "_")
             .trim('_')
             .take(MAX_ID_CHARS)
-            .ifBlank { "q_${index + 1}" }
+            .ifBlank { (index + 1).toString() }
         var candidate = "q_$base"
         var attempt = 2
         while (!usedIds.add(candidate)) {
