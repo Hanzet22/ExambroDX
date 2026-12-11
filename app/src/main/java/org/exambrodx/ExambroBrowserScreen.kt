@@ -89,6 +89,7 @@ internal fun ExambroBrowserScreen(
     onReload: () -> Unit,
     onStop: () -> Unit,
     onClearWebsiteData: () -> Unit,
+    onZeroStateReset: () -> Unit,
     showFlutterTools: Boolean,
     onOpenFlutterTools: () -> Unit,
     onPinApp: () -> Unit,
@@ -134,7 +135,7 @@ internal fun ExambroBrowserScreen(
                         language = language
                     )
                     ExamTab.Setting -> SettingsPage(
-                        status, onClearWebsiteData, showFlutterTools, onOpenFlutterTools,
+                        status, onClearWebsiteData, onZeroStateReset, showFlutterTools, onOpenFlutterTools,
                         onPinApp, onOpenDiagnosticLogs, appearanceProfile, onAppearanceProfileChange,
                         nativeTypefaceProfile, onNativeTypefaceProfileChange, language, onLanguageChange
                     )
@@ -300,6 +301,7 @@ private fun HomePage(
 private fun SettingsPage(
     status: String,
     onClearWebsiteData: () -> Unit,
+    onZeroStateReset: () -> Unit,
     showFlutterTools: Boolean,
     onOpenFlutterTools: () -> Unit,
     onPinApp: () -> Unit,
@@ -406,6 +408,15 @@ private fun SettingsPage(
                 Text(AppLanguage.fromTag(language).text("settings.data_help"))
                 Button(onClick = onClearWebsiteData, modifier = Modifier.fillMaxWidth()) {
                     Text(AppLanguage.fromTag(language).text("settings.clear_data"))
+                }
+            }
+        }
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(AppLanguage.fromTag(language).text("zsr.title"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+                Text(AppLanguage.fromTag(language).text("zsr.help"))
+                Button(onClick = onZeroStateReset, modifier = Modifier.fillMaxWidth()) {
+                    Text(AppLanguage.fromTag(language).text("zsr.reset_data"))
                 }
             }
         }

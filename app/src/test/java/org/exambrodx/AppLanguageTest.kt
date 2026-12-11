@@ -70,4 +70,26 @@ class AppLanguageTest {
         assertEquals("Situs web ujian", AppLanguage.ID_ID.text("browser.website_content_description"))
         assertEquals("Laman peperiksaan", AppLanguage.MS_MY.text("browser.website_content_description"))
     }
+
+    @Test
+    fun localizesZeroStateResetAcrossAllLocales() {
+        assertEquals("EDX Zero-State Reset (ZSR)", AppLanguage.EN_US.text("zsr.title"))
+        assertEquals("EDX Zero-State Reset (ZSR)", AppLanguage.EN_GB.text("zsr.title"))
+        assertEquals("EDX Zero-State Reset (ZSR)", AppLanguage.ID_ID.text("zsr.title"))
+        assertEquals("EDX Zero-State Reset (ZSR)", AppLanguage.MS_MY.text("zsr.title"))
+
+        assertEquals("Zero-state wipe (fresh install)", AppLanguage.EN_US.text("zsr.reset_data"))
+        assertEquals("Hapus total (seperti install baru)", AppLanguage.ID_ID.text("zsr.reset_data"))
+        assertEquals("Padam total (seperti pemasangan baru)", AppLanguage.MS_MY.text("zsr.reset_data"))
+
+        assertEquals("Nyahpasang ExambroDX", AppLanguage.MS_MY.text("zsr.uninstall"))
+        assertEquals("Hancurkan semuanya?", AppLanguage.ID_ID.text("zsr.confirm_title"))
+        assertEquals("Musnahkan semuanya?", AppLanguage.MS_MY.text("zsr.confirm_title"))
+
+        for (locale in AppLanguage.entries) {
+            for (key in listOf("zsr.help", "zsr.confirm_text", "zsr.reset_started", "zsr.reset_failed", "zsr.uninstall_requested")) {
+                assertEquals(false, locale.text(key).isBlank())
+            }
+        }
+    }
 }

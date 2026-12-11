@@ -44,6 +44,7 @@ import org.exambrodx.browser.FileChooserRequest
 import org.exambrodx.browser.NavigationDecision
 import org.exambrodx.browser.NavigationRequest
 import org.exambrodx.platform.AppPinning
+import org.exambrodx.platform.ZeroStateReset
 import org.exambrodx.platform.ObscuredTouchPolicy
 
 class MainActivity : ComponentActivity() {
@@ -275,6 +276,7 @@ class MainActivity : ComponentActivity() {
                     statusValue = "Page loading stopped by user."
                 },
                 onClearWebsiteData = { confirmClearWebsiteData() },
+                onZeroStateReset = { confirmZeroStateReset() },
                 showFlutterTools = BuildConfig.FLUTTER_TOOLS_ENABLED,
                 onOpenFlutterTools = {
                     if (BuildConfig.FLUTTER_TOOLS_ENABLED) {
@@ -615,6 +617,35 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    private fun confirmZeroStateReset() {
+        AlertDialog.Builder(this)
+            .setTitle(ui("zsr.title"))
+            .setMessage(ui("zsr.help"))
+            .setNegativeButton(ui("native.cancel"), null)
+            .setNeutralButton(ui("zsr.uninstall")) { _, _ ->
+                when (ZeroStateReset.requestSystemUninstall(this)) {
+                    ZeroStateReset.Result.UninstallRequested -> statusValue = ui("zsr.uninstall_requested")
+                    else -> statusValue = ui("zsr.reset_failed")
+                }
+            }
+            .setPositiveButton(ui("zsr.reset_data")) { _, _ -> confirmZeroStateWipe() }
+            .show()
+    }
+
+    private fun confirmZeroStateWipe() {
+        AlertDialog.Builder(this)
+            .setTitle(ui("zsr.confirm_title"))
+            .setMessage(ui("zsr.confirm_text"))
+            .setNegativeButton(ui("native.cancel"), null)
+            .setPositiveButton(ui("zsr.reset_data")) { _, _ ->
+                statusValue = when (ZeroStateReset.wipeAllData(this)) {
+                    ZeroStateReset.Result.ResetStarted -> ui("zsr.reset_started")
+                    else -> ui("zsr.reset_failed")
+                }
+            }
+            .show()
     }
 
     private fun scanExamQr() {

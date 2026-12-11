@@ -1,0 +1,50 @@
+# EDX Zero-State Reset (ZSR)
+
+EDX Zero-State Reset (ZSR) is the system that returns ExambroDX to the exact state of a freshly downloaded install. It is deliberately **not** a cache cleanup: where *Clear website data* only removes browser storage, ZSR removes every byte the application owns on the device, which is the same end state as uninstalling and reinstalling the application from a fresh download.
+
+## What ZSR does
+
+ZSR uses the user-level Android API `ActivityManager.clearApplicationUserData()` (API 19+, available on every supported Android release). When invoked, Android removes:
+
+- All app private files, databases, caches, and `SharedPreferences` (including the exam shortcuts and host preferences).
+- All WebView storage: cookies, cache, Web Storage, form data, and SSL preferences.
+- All diagnostic logs and stored crash-trace payloads held inside app storage.
+- All external files the app placed in its own app-scoped external directories.
+
+The system then force-stops the application process. No callback is guaranteed after the wipe; the next launch goes through `CrashRecoveryEntryActivity` into a `MainActivity` that behaves exactly like a first run after download.
+
+The only data that survives a ZSR wipe is user content stored outside app-owned directories — for example SAF documents the user saved to their own Downloads or Documents folders.
+
+## What ZSR is not
+
+- It is **not** "Clear website data". That action clears browser data only and retains the allowlist, shortcuts, and app preferences (see `FILE_PICKER_AND_LOCAL_DATA.md`).
+- It is **not** a device-administrator or device-owner operation. ZSR uses a regular user-level API only, consistent with the project rule that stronger Lock Task Mode requires a device provisioned by an authorized device owner / DPC (`ARCHITECTURE.md`), never self-granted admin rights.
+
+## Uninstall entry point
+
+The ZSR settings surface also offers an optional hand-off to the system uninstaller via `Intent.ACTION_DELETE` with the app's `package:` URI. This opens the platform uninstall dialog, which always asks for its own explicit confirmation on its own surface. ExambroDX never removes itself silently.
+
+## Confirmation flow
+
+Two confirmations gate the wipe:
+
+1. The ZSR settings card explains the consequences. The positive action starts the zero-state wipe; a neutral action opens the system uninstaller instead.
+2. A second dialog restates that the wipe matches a fresh download, that the application closes immediately, and that it cannot be undone.
+
+If the system refuses the wipe, the user sees a failure message and can retry or uninstall manually.
+
+## Proctor Version gate
+
+In the student application ZSR is available from Settings. In the planned **Proctor Version**, ZSR will be gated behind the proctor exit code so only the proctor can trigger a device zero-state reset during an exam session. The wipe itself will also gain a pre-wipe diagnostic export step (crash traces and diagnostic logs shared out before destruction) in that phase.
+
+## Implementation
+
+- `app/src/main/java/org/exambrodx/platform/ZeroStateReset.kt` — the two operations (`wipeAllData`, `requestSystemUninstall`) and their results.
+- `app/src/main/java/org/exambrodx/MainActivity.kt` — the two confirmation dialogs and status reporting.
+- `app/src/main/java/org/exambrodx/ExambroBrowserScreen.kt` — the ZSR settings card.
+
+## Testing notes
+
+- The wipe path cannot be exercised in a normal unit test because the process is killed by the system; verify on an emulator or device that after the wipe, relaunch shows first-run state (empty shortcuts, cleared preferences, no diagnostic logs).
+- Verify that the system uninstaller dialog appears and can be cancelled without side effects.
+- Verify the localization of all ZSR strings across the four supported locales (`AppLanguageTest`).
