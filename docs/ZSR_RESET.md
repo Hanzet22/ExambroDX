@@ -21,12 +21,14 @@ Three things are **not** covered by the system call, which the pre-wipe sequence
 
 1. **OBB expansion files** — the javadoc explicitly states they are not removed. ZSR deletes every app-owned `getObbDirs()` root manually before the wipe.
 2. **App-specific external directories on some OEM builds and removable media** — documented cases exist where they survive the system wipe. ZSR deletes every `getExternalFilesDirs()` and `getExternalCacheDirs()` root manually before the wipe.
-3. **Cloud restore after reinstall** — Auto Backup could resurrect data on the next install. ExambroDX disables it with `android:allowBackup="false"` in the manifest, so no cloud or device-to-device restore of app data can ever occur.
+3. **The shared clipboard** — the system wipe does not touch it, so anything a student copied out of the exam would survive. ZSR clears it explicitly (`clearPrimaryClip()` on API 33+, an empty clip on earlier releases).
+4. **Cloud restore after reinstall** — Auto Backup could resurrect data on the next install. ExambroDX disables it with `android:allowBackup="false"` in the manifest, so no cloud or device-to-device restore of app data can ever occur.
 
-Known acceptable survivors after a ZSR wipe:
+There are no other survivors by design:
 
-- **Pinned launcher shortcuts** created by the user: no public API can remove them, they simply become stale. Dynamic shortcuts are removed both by the system and defensively by ZSR.
-- **User content outside app-owned directories** — for example SAF documents the user saved to their own Downloads or Documents folders.
+- **Launcher shortcuts** — ExambroDX never pins launcher shortcuts (no `requestPinShortcut` anywhere); exam "shortcuts" are in-app history stored in preferences, which the wipe destroys.
+- **Public storage** — the application never writes to shared storage on its own. The only externally stored artifacts are `.edx` packages the user explicitly saved through the system file dialog, which are user-owned documents by definition.
+- **Downloads, MediaStore, accounts** — the application has no download handler, never inserts into MediaStore, and creates no accounts, so there is nothing to leave behind.
 
 Persisted SAF URI grants are revoked by the system during the wipe; ZSR also releases them beforehand so access cannot linger if the system wipe is refused.
 
@@ -67,11 +69,14 @@ The primary ZSR path during an examination is the **Finish** button in the top-r
 
 Before `clearApplicationUserData()` is invoked, the application:
 
-1. Leaves screen pinning (`stopLockTask()`).
-2. Cancels all app notifications.
-3. Removes all dynamic shortcuts.
+1. Releases all persisted SAF URI grants.
+2. Deletes every app-owned external root: `getExternalFilesDirs()`, `getExternalCacheDirs()`, and `getObbDirs()`.
+3. Leaves screen pinning (`stopLockTask()`).
+4. Cancels all app notifications.
+5. Removes all dynamic shortcuts.
+6. Clears the shared clipboard.
 
-Everything else (runtime permissions, WebView data, files, databases, preferences, logs) is revoked or destroyed by `clearApplicationUserData()` itself.
+Everything else (runtime permissions, WebView data, files, databases, preferences, logs, keystore) is revoked or destroyed by `clearApplicationUserData()` itself.
 
 ## Built into the student application, local by design
 

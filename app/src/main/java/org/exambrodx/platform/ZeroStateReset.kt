@@ -3,10 +3,13 @@ package org.exambrodx.platform
 import android.app.Activity
 import android.app.ActivityManager
 import android.app.NotificationManager
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ShortcutManager
 import android.net.Uri
+import android.os.Build
 import java.io.File
 
 /**
@@ -39,6 +42,7 @@ object ZeroStateReset {
             (activity.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager)?.cancelAll()
         }
         runCatching { activity.getSystemService(ShortcutManager::class.java)?.removeAllDynamicShortcuts() }
+        runCatching { clearClipboard(activity) }
         val activityManager = activity.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
             ?: return Result.Unavailable
         return if (activityManager.clearApplicationUserData()) {
@@ -73,6 +77,21 @@ object ZeroStateReset {
         }
         roots.filterNotNull().forEach { root ->
             if (root.exists()) root.deleteRecursively()
+        }
+    }
+
+    /**
+     * The system wipe does not touch the shared clipboard, so anything a
+     * student copied out of the exam would survive. Clear it explicitly:
+     * clearPrimaryClip on API 33+, otherwise overwrite with an empty clip.
+     */
+    private fun clearClipboard(activity: Activity) {
+        val clipboard = activity.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            ?: return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            clipboard.clearPrimaryClip()
+        } else {
+            clipboard.setPrimaryClip(ClipData.newPlainText("", ""))
         }
     }
 
