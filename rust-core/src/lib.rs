@@ -432,7 +432,10 @@ mod tests {
     #[test]
     fn blocklist_wins_over_the_allowlist() {
         let blocked = hosts(&["evil.test"]);
-        assert!(blocks_main_frame_navigation("https://evil.test/exam", &blocked));
+        assert!(blocks_main_frame_navigation(
+            "https://evil.test/exam",
+            &blocked
+        ));
         assert!(blocks_main_frame_navigation(
             "https://EVIL.test:443/exam?x=1",
             &blocked
