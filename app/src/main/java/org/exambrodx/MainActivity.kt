@@ -37,6 +37,7 @@ import androidx.activity.OnBackPressedCallback
 import org.exambrodx.security.ExamOrigin
 import org.exambrodx.security.ExamUrlPolicy
 import org.exambrodx.security.NativeExamUrlPolicy
+import org.exambrodx.security.ProctorHostPolicy
 import org.exambrodx.browser.BrowserEngine
 import org.exambrodx.browser.BrowserEngineFactory
 import org.exambrodx.browser.FileChooserRequest
@@ -170,6 +171,7 @@ class MainActivity : ComponentActivity() {
     }
     private var examOrigin: ExamOrigin? = null
     private var allowedHosts: Set<String> = emptySet()
+    private var blockedHosts: Set<String> = emptySet()
     private var pendingFileCallback: ((List<Uri>?) -> Unit)? = null
     private var currentUrlValue by androidx.compose.runtime.mutableStateOf("")
     private lateinit var browserBackCallback: OnBackPressedCallback
@@ -272,7 +274,6 @@ class MainActivity : ComponentActivity() {
                     isLoadingValue = false
                     statusValue = "Page loading stopped by user."
                 },
-                onAllowedHosts = { editAllowedHosts() },
                 onClearWebsiteData = { confirmClearWebsiteData() },
                 showFlutterTools = BuildConfig.FLUTTER_TOOLS_ENABLED,
                 onOpenFlutterTools = {
@@ -320,16 +321,26 @@ class MainActivity : ComponentActivity() {
         browserEngine.setClient(object : BrowserEngine.Client {
             override fun onNavigationRequest(request: NavigationRequest): NavigationDecision {
                 if (!request.isMainFrame) return NavigationDecision.ALLOW
+                val target = request.uri.toString()
+                if (NativeExamUrlPolicy.blocksMainFrameNavigation(target, blockedHosts)) {
+                    statusValue = AppLanguage.fromTag(appLanguageValue).text("status.host_blocked")
+                    Toast.makeText(
+                        this@MainActivity,
+                        "Blocked by your proctor for this exam.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                    return NavigationDecision.BLOCK
+                }
                 if (NativeExamUrlPolicy.allowsMainFrameNavigation(
-                        request.uri.toString(), allowedHosts
+                        target, allowedHosts
                     )) {
-                    notifyOriginDrift(request.uri.toString())
+                    notifyOriginDrift(target)
                     return NavigationDecision.ALLOW
                 }
                 statusValue = "Blocked host or insecure top-level navigation."
                 Toast.makeText(
                     this@MainActivity,
-                    "Host not allowlisted. Review Allowed hosts to add an exact hostname.",
+                    "Host not allowlisted for this exam. Open an examination link provided by your proctor.",
                     Toast.LENGTH_LONG
                 ).show()
                 return NavigationDecision.BLOCK
@@ -640,45 +651,17 @@ class MainActivity : ComponentActivity() {
             return
         }
         examOrigin = parsed.second
-        val saved = getSharedPreferences(PREFERENCES, MODE_PRIVATE)
-            .getStringSet(ALLOWED_HOSTS_KEY, emptySet()).orEmpty()
-        allowedHosts = saved.toSet() + parsed.second.host
+        refreshProctorHostPolicy()
         statusValue = AppLanguage.fromTag(appLanguageValue).text("status.opening_host") + parsed.second.host
         progressValue = 0
         isLoadingValue = true
         browserEngine.loadUrl(parsed.first.toString())
     }
 
-    private fun editAllowedHosts() {
-        val saved = getSharedPreferences(PREFERENCES, MODE_PRIVATE)
-            .getStringSet(ALLOWED_HOSTS_KEY, emptySet()).orEmpty()
-        val editor = EditText(this).apply {
-            minLines = 4
-            maxLines = 8
-            inputType = InputType.TYPE_CLASS_TEXT or
-                InputType.TYPE_TEXT_FLAG_MULTI_LINE or
-                InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-            hint = ui("native.host_hint")
-            setText(saved.sorted().joinToString("\n"))
-            contentDescription = ui("native.host_desc")
-        }
-        AlertDialog.Builder(this)
-            .setTitle(ui("native.allowed"))
-            .setMessage(ui("native.allowed_help"))
-            .setView(editor)
-            .setNegativeButton(ui("native.cancel"), null)
-            .setPositiveButton("Save") { _, _ ->
-                val parsedHosts = editor.text.toString()
-                    .lineSequence()
-                    .mapNotNull(ExamUrlPolicy::parseAllowedHost)
-                    .toSet()
-                getSharedPreferences(PREFERENCES, MODE_PRIVATE).edit()
-                    .putStringSet(ALLOWED_HOSTS_KEY, parsedHosts)
-                    .apply()
-                allowedHosts = parsedHosts + listOfNotNull(examOrigin?.host)
-                statusValue = "Saved " + parsedHosts.size + " exact allowed host(s)."
-            }
-            .show()
+    private fun refreshProctorHostPolicy() {
+        val prefs = getSharedPreferences(PREFERENCES, MODE_PRIVATE)
+        allowedHosts = ProctorHostPolicy.allowedHosts(prefs) + listOfNotNull(examOrigin?.host)
+        blockedHosts = ProctorHostPolicy.blockedHosts(prefs)
     }
 
     private fun styledButton(
@@ -736,6 +719,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        refreshProctorHostPolicy()
         if (::browserEngine.isInitialized) browserEngine.onResume()
     }
 
@@ -753,7 +737,6 @@ class MainActivity : ComponentActivity() {
         private const val APPEARANCE_PROFILE_KEY = "appearance_profile"
         private const val NATIVE_TYPEFACE_PROFILE_KEY = "native_typeface_profile"
         private const val APP_LANGUAGE_KEY = "app_language"
-        private const val ALLOWED_HOSTS_KEY = "allowed_exact_https_hosts"
         private const val EXAM_SHORTCUTS_KEY = "local_exam_shortcuts"
         private const val MAX_EDX_PACKAGE_BYTES = 64 * 1024 * 1024
         private const val CURRENT_URL_KEY = "exambrodx_current_url"

@@ -31,6 +31,16 @@ class ExamUrlPolicyTest {
         assertFalse(ExamUrlPolicy.allowsMainFrameNavigation("https://attacker.test/", allowed))
     }
 
+    @Test fun proctorBlocklistWinsOverAllowlist() {
+        val blocked = setOf("evil.test")
+        assertTrue(ExamUrlPolicy.blocksMainFrameNavigation("https://evil.test/exam", blocked))
+        assertTrue(ExamUrlPolicy.blocksMainFrameNavigation("https://EVIL.test:443/exam?x=1", blocked))
+        assertFalse(ExamUrlPolicy.blocksMainFrameNavigation("https://login.evil.test/", blocked))
+        assertFalse(ExamUrlPolicy.blocksMainFrameNavigation("https://example.com/", blocked))
+        assertFalse(ExamUrlPolicy.blocksMainFrameNavigation("https://evil.test/", setOf("*.evil.test", "evil.test.", "not a host")))
+        assertFalse(ExamUrlPolicy.blocksMainFrameNavigation("not a url", blocked))
+    }
+
     @Test fun sessionOriginPinsTheOpenedHost() {
         assertTrue(ExamUrlPolicy.allowsSessionOrigin("https://exam.example/next?step=2", "EXAM.example"))
         assertFalse(ExamUrlPolicy.allowsSessionOrigin("https://login.example/exam", "exam.example"))

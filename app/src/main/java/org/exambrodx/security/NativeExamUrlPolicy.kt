@@ -21,6 +21,11 @@ internal object NativeExamUrlPolicy {
         allowedHosts: Array<String>
     ): Boolean
 
+    private external fun nativeBlocksMainFrameNavigation(
+        rawUrl: String,
+        blockedHosts: Array<String>
+    ): Boolean
+
     private external fun nativeAllowsSessionOrigin(
         rawUrl: String,
         pinnedHost: String
@@ -34,6 +39,17 @@ internal object NativeExamUrlPolicy {
             nativeAllowsMainFrameNavigation(rawUrl, allowedHosts.toTypedArray())
         }.getOrElse {
             ExamUrlPolicy.allowsMainFrameNavigation(rawUrl, allowedHosts)
+        }
+    }
+
+    fun blocksMainFrameNavigation(rawUrl: String, blockedHosts: Set<String>): Boolean {
+        if (!nativeAvailable) {
+            return ExamUrlPolicy.blocksMainFrameNavigation(rawUrl, blockedHosts)
+        }
+        return runCatching {
+            nativeBlocksMainFrameNavigation(rawUrl, blockedHosts.toTypedArray())
+        }.getOrElse {
+            ExamUrlPolicy.blocksMainFrameNavigation(rawUrl, blockedHosts)
         }
     }
 

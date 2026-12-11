@@ -88,7 +88,6 @@ internal fun ExambroBrowserScreen(
     onForward: () -> Unit,
     onReload: () -> Unit,
     onStop: () -> Unit,
-    onAllowedHosts: () -> Unit,
     onClearWebsiteData: () -> Unit,
     showFlutterTools: Boolean,
     onOpenFlutterTools: () -> Unit,
@@ -135,7 +134,7 @@ internal fun ExambroBrowserScreen(
                         language = language
                     )
                     ExamTab.Setting -> SettingsPage(
-                        status, onAllowedHosts, onClearWebsiteData, showFlutterTools, onOpenFlutterTools,
+                        status, onClearWebsiteData, showFlutterTools, onOpenFlutterTools,
                         onPinApp, onOpenDiagnosticLogs, appearanceProfile, onAppearanceProfileChange,
                         nativeTypefaceProfile, onNativeTypefaceProfileChange, language, onLanguageChange
                     )
@@ -300,7 +299,6 @@ private fun HomePage(
 @Composable
 private fun SettingsPage(
     status: String,
-    onAllowedHosts: () -> Unit,
     onClearWebsiteData: () -> Unit,
     showFlutterTools: Boolean,
     onOpenFlutterTools: () -> Unit,
@@ -387,9 +385,7 @@ private fun SettingsPage(
             Column(Modifier.padding(16.dp).selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(AppLanguage.fromTag(language).text("settings.browser_security"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
                 Text(AppLanguage.fromTag(language).text("settings.security_help"))
-                Button(onClick = onAllowedHosts, modifier = Modifier.fillMaxWidth()) {
-                    Text(AppLanguage.fromTag(language).text("settings.allowed_hosts"))
-                }
+                Text(AppLanguage.fromTag(language).text("settings.hosts_provisioned"))
             }
         }
         Card(modifier = Modifier.fillMaxWidth()) {
