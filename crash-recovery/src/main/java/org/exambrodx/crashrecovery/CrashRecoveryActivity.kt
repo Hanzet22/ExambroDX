@@ -32,7 +32,7 @@ class CrashRecoveryActivity : Activity() {
                     "Review diagnostic logs before continuing, or continue to the browser."
             )
             .setNegativeButton("View logs", null)
-            .setNeutralButton("Email report", null)
+            .setNeutralButton("Send report", null)
             .setPositiveButton("Continue", null)
             .create()
 
@@ -41,7 +41,7 @@ class CrashRecoveryActivity : Activity() {
                 showDiagnosticLogs()
             }
             dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
-                sendCrashReportEmail()
+                showReportChannelDialog()
             }
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 if (continueToMainActivity(targetActivity)) dialog.dismiss()
@@ -52,28 +52,48 @@ class CrashRecoveryActivity : Activity() {
         dialog.setCanceledOnTouchOutside(false)
     }
 
+    private fun showReportChannelDialog() {
+        val channels = arrayOf(
+            "Email (${REPORT_RECIPIENT})",
+            "WhatsApp primary (+62 852-7299-5674)",
+            "WhatsApp backup (+62 819-2727-8410)"
+        )
+        AlertDialog.Builder(this)
+            .setTitle("Send crash report to the developer")
+            .setItems(channels) { _, selected ->
+                when (selected) {
+                    0 -> sendCrashReportEmail()
+                    1 -> sendCrashReportWhatsApp(WHATSAPP_PRIMARY_NUMBER)
+                    else -> sendCrashReportWhatsApp(WHATSAPP_BACKUP_NUMBER)
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun crashReportLog(): String = runCatching {
+        File(applicationContext.filesDir, DIAGNOSTIC_LOG_FILE)
+            .takeIf { it.isFile }
+            ?.readText()
+            .orEmpty()
+    }.getOrDefault("")
+
+    private fun reportBody(logContent: String, maxChars: Int): String = buildString {
+        appendLine("ExambroDX crash report")
+        appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL}")
+        appendLine("Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
+        appendLine("App version: ${appVersion()}")
+        appendLine()
+        appendLine("---- Local diagnostic log tail ----")
+        appendLine(logContent.takeLast(maxChars))
+    }
+
     private fun sendCrashReportEmail() {
-        val logContent = runCatching {
-            File(applicationContext.filesDir, DIAGNOSTIC_LOG_FILE)
-                .takeIf { it.isFile }
-                ?.readText()
-                .orEmpty()
-        }.getOrDefault("")
-        val subject = "ExambroDX crash report (${appVersion()})"
-        val body = buildString {
-            appendLine("ExambroDX crash report")
-            appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL}")
-            appendLine("Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
-            appendLine("App version: ${appVersion()}")
-            appendLine()
-            appendLine("---- Local diagnostic log tail ----")
-            appendLine(logContent.takeLast(MAX_EMAIL_BODY_CHARS))
-        }
         val intent = Intent(Intent.ACTION_SENDTO).apply {
             data = Uri.parse("mailto:").buildUpon()
                 .appendQueryParameter("to", REPORT_RECIPIENT)
-                .appendQueryParameter("subject", subject)
-                .appendQueryParameter("body", body)
+                .appendQueryParameter("subject", "ExambroDX crash report (${appVersion()})")
+                .appendQueryParameter("body", reportBody(crashReportLog(), MAX_EMAIL_BODY_CHARS))
                 .build()
         }
         try {
@@ -82,6 +102,22 @@ class CrashRecoveryActivity : Activity() {
             Toast.makeText(
                 this,
                 "No email app is available. The crash report remains stored locally.",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
+    private fun sendCrashReportWhatsApp(whatsappNumber: String) {
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            data = Uri.parse("https://wa.me/$whatsappNumber?text=" +
+                Uri.encode(reportBody(crashReportLog(), MAX_WHATSAPP_BODY_CHARS)))
+        }
+        try {
+            startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(
+                this,
+                "WhatsApp is not installed. The crash report remains stored locally.",
                 Toast.LENGTH_LONG
             ).show()
         }
@@ -170,6 +206,9 @@ class CrashRecoveryActivity : Activity() {
         const val DIAGNOSTIC_LOG_FILE = "exambrodx-diagnostics.log"
         const val MAX_DISPLAY_CHARS = 48 * 1024
         const val MAX_EMAIL_BODY_CHARS = 3_500
+        const val MAX_WHATSAPP_BODY_CHARS = 2_000
         const val REPORT_RECIPIENT = "hypergarudatkj@gmail.com"
+        const val WHATSAPP_PRIMARY_NUMBER = "6285272995674"
+        const val WHATSAPP_BACKUP_NUMBER = "6281927278410"
     }
 }

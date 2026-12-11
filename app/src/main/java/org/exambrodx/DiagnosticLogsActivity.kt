@@ -37,12 +37,6 @@ class DiagnosticLogsActivity : ComponentActivity() {
             setOnClickListener { refresh() }
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         actions.addView(Button(this@DiagnosticLogsActivity).apply {
-            text = "Email report"
-            setOnClickListener {
-                CrashReportEmail.send(this@DiagnosticLogsActivity, DiagnosticLogStore.read(applicationContext))
-            }
-        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        actions.addView(Button(this@DiagnosticLogsActivity).apply {
             text = "Clear"
             setOnClickListener {
                 AlertDialog.Builder(this@DiagnosticLogsActivity)
@@ -57,6 +51,29 @@ class DiagnosticLogsActivity : ComponentActivity() {
             }
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         root.addView(actions, matchWrap())
+
+        val reportActions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        reportActions.addView(Button(this@DiagnosticLogsActivity).apply {
+            text = "Email report"
+            setOnClickListener {
+                CrashReportSender.sendEmail(this@DiagnosticLogsActivity, DiagnosticLogStore.read(applicationContext))
+            }
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        reportActions.addView(Button(this@DiagnosticLogsActivity).apply {
+            text = "WhatsApp report"
+            setOnClickListener {
+                val log = DiagnosticLogStore.read(applicationContext)
+                val labels = CrashReportSender.whatsappTargets.map { it.first }
+                AlertDialog.Builder(this@DiagnosticLogsActivity)
+                    .setTitle("Send crash report via WhatsApp")
+                    .setItems(labels.toTypedArray()) { _, selected ->
+                        CrashReportSender.sendWhatsApp(this@DiagnosticLogsActivity, log, CrashReportSender.whatsappTargets[selected].second)
+                    }
+                    .setNegativeButton("Cancel", null)
+                    .show()
+            }
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        root.addView(reportActions, matchWrap())
 
         val scroll = ScrollView(this)
         output = TextView(this).apply {
