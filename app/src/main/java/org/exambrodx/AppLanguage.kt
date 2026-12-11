@@ -215,6 +215,8 @@ internal enum class AppLanguage(val tag: String, val label: String) {
             "session.submitted" to listOf("Session submitted", "Session submitted", "Sesi dikirim", "Sesi dihantar"),
             "session.in_progress" to listOf("In progress · {answered} / {total} answered", "In progress · {answered} / {total} answered", "Berlangsung · {answered} / {total} terjawab", "Sedang berlangsung · {answered} / {total} dijawab"),
             "session.time_remaining" to listOf("Time remaining: {value}", "Time remaining: {value}", "Sisa waktu: {value}", "Baki masa: {value}"),
+            "session.time_warning_5m" to listOf("Five minutes remaining. Finish and submit your work.", "Five minutes remaining. Finish and submit your work.", "Tersisa lima menit. Selesaikan dan kirim pekerjaanmu.", "Baki lima minit. Selesaikan dan hantar kerja anda."),
+            "session.time_warning_1m" to listOf("One minute remaining. The exam will submit itself when time ends.", "One minute remaining. The exam will submit itself when time ends.", "Tersisa satu menit. Ujian akan terkirim otomatis saat waktu habis.", "Baki satu minit. Peperiksaan akan dihantar secara automatik apabila masa tamat."),
             "session.question" to listOf("Question {number} · {points} point(s)", "Question {number} · {points} point(s)", "Soal {number} · {points} poin", "Soalan {number} · {points} mata"),
             "session.your_answer" to listOf("Your answer", "Your answer", "Jawaban Anda", "Jawapan anda"),
             "session.recorded" to listOf("Submission recorded locally", "Submission recorded locally", "Pengiriman tersimpan secara lokal", "Penyerahan direkodkan secara setempat"),

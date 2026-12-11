@@ -175,6 +175,16 @@ private fun HomePage(
 ) {
     var introVisible by remember { mutableStateOf(true) }
     var linkDraft by remember(address) { mutableStateOf(address) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val reducedMotion = remember {
+        runCatching {
+            android.provider.Settings.Global.getFloat(
+                context.contentResolver,
+                android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f
+            ) == 0f
+        }.getOrDefault(false)
+    }
     androidx.compose.runtime.LaunchedEffect(Unit) {
         kotlinx.coroutines.delay(2200)
         introVisible = false
@@ -189,9 +199,11 @@ private fun HomePage(
     ) {
         androidx.compose.animation.AnimatedVisibility(
             visible = introVisible,
-            enter = androidx.compose.animation.fadeIn() +
+            enter = if (reducedMotion) androidx.compose.animation.EnterTransition.None
+            else androidx.compose.animation.fadeIn() +
                 androidx.compose.animation.scaleIn(initialScale = 0.94f),
-            exit = androidx.compose.animation.fadeOut()
+            exit = if (reducedMotion) androidx.compose.animation.ExitTransition.None
+            else androidx.compose.animation.fadeOut()
         ) {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.fillMaxWidth().padding(18.dp),
@@ -252,7 +264,7 @@ private fun HomePage(
                 Text(locale.text("home.checks_not_run"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Button(onClick = onShowRequirements, modifier = Modifier.fillMaxWidth()) {
+                Button(onClick = onShowRequirements, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                     Text(locale.text("home.open_requirements"))
                 }
             }
