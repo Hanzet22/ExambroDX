@@ -79,6 +79,7 @@ internal fun ExambroBrowserScreen(
     importedQuestionCount: Int,
     onImportFile: () -> Unit,
     onScanQr: () -> Unit,
+    onOpenExamDirectory: () -> Unit,
     onCreateEdx: () -> Unit,
     onStartExam: () -> Unit,
     onCreateShortcut: () -> Unit,
@@ -87,7 +88,6 @@ internal fun ExambroBrowserScreen(
     onForward: () -> Unit,
     onReload: () -> Unit,
     onStop: () -> Unit,
-    onAllowedHosts: () -> Unit,
     onClearWebsiteData: () -> Unit,
     showFlutterTools: Boolean,
     onOpenFlutterTools: () -> Unit,
@@ -129,10 +129,12 @@ internal fun ExambroBrowserScreen(
                     ExamTab.Home -> HomePage(
                         address, onAddressChange, status, progress, canGoBack, canGoForward, isLoading, browserView, currentUrl,
                         onOpen, onBack, onForward, onReload, onStop, onImportFile, onScanQr,
-                        onShowRequirements = { onTabSelected(ExamTab.Requirements) }, language = language
+                        onShowRequirements = { onTabSelected(ExamTab.Requirements) },
+                        onOpenExamDirectory = onOpenExamDirectory,
+                        language = language
                     )
                     ExamTab.Setting -> SettingsPage(
-                        status, onAllowedHosts, onClearWebsiteData, showFlutterTools, onOpenFlutterTools,
+                        status, onClearWebsiteData, showFlutterTools, onOpenFlutterTools,
                         onPinApp, onOpenDiagnosticLogs, appearanceProfile, onAppearanceProfileChange,
                         nativeTypefaceProfile, onNativeTypefaceProfileChange, language, onLanguageChange
                     )
@@ -167,6 +169,7 @@ private fun HomePage(
     onImportFile: () -> Unit,
     onScanQr: () -> Unit,
     onShowRequirements: () -> Unit,
+    onOpenExamDirectory: () -> Unit,
     language: String
 ) {
     var introVisible by remember { mutableStateOf(true) }
@@ -234,6 +237,10 @@ private fun HomePage(
                 Text(locale.text("home.scan_qr"))
             }
         }
+        Button(onClick = onOpenExamDirectory,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("home-exam-directory")) {
+            Text(locale.text("home.exam_directory"))
+        }
         Button(onClick = { onAddressChange(linkDraft); onShowRequirements() },
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
             Text(locale.text("home.device_requirements"))
@@ -292,7 +299,6 @@ private fun HomePage(
 @Composable
 private fun SettingsPage(
     status: String,
-    onAllowedHosts: () -> Unit,
     onClearWebsiteData: () -> Unit,
     showFlutterTools: Boolean,
     onOpenFlutterTools: () -> Unit,
@@ -379,9 +385,7 @@ private fun SettingsPage(
             Column(Modifier.padding(16.dp).selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(AppLanguage.fromTag(language).text("settings.browser_security"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
                 Text(AppLanguage.fromTag(language).text("settings.security_help"))
-                Button(onClick = onAllowedHosts, modifier = Modifier.fillMaxWidth()) {
-                    Text(AppLanguage.fromTag(language).text("settings.allowed_hosts"))
-                }
+                Text(AppLanguage.fromTag(language).text("settings.hosts_provisioned"))
             }
         }
         Card(modifier = Modifier.fillMaxWidth()) {

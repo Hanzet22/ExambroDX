@@ -50,4 +50,64 @@ class EdxExamDocumentTest {
     fun rejectsDurationOutsideSupportedRange() {
         EdxExamDocument(title = "Timed", durationSeconds = 30).validate()
     }
+
+    @Test
+    fun jsonRoundTripPreservesAnswerKeyAndExplanation() {
+        val exam = EdxExamDocument(
+            title = "Ujian Berkunci",
+            questions = listOf(
+                EdxQuestion(
+                    id = "q1",
+                    prompt = "2 + 2 = ?",
+                    type = EdxQuestionType.SINGLE_CHOICE,
+                    options = listOf(EdxOption("o1", "3"), EdxOption("o2", "4")),
+                    answerKey = listOf("o2"),
+                    explanation = "Penjumlahan dasar."
+                ),
+                EdxQuestion(
+                    id = "q2",
+                    prompt = "Sebutkan salah satu jaringan komputer.",
+                    type = EdxQuestionType.SHORT_ANSWER,
+                    answerKey = listOf("LAN", "WAN")
+                )
+            )
+        )
+        assertEquals(exam, EdxExamDocument.fromJson(exam.toJson()))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsAnswerKeyReferencingMissingOption() {
+        val question = EdxQuestion(
+            id = "q1",
+            prompt = "Pick one",
+            type = EdxQuestionType.SINGLE_CHOICE,
+            options = listOf(EdxOption("o1", "A"), EdxOption("o2", "B")),
+            answerKey = listOf("o9")
+        )
+        EdxExamDocument(title = "Test", questions = listOf(question)).validate(allowDraft = false)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsSingleAnswerQuestionWithMultipleKeys() {
+        val question = EdxQuestion(
+            id = "q1",
+            prompt = "Pick one",
+            type = EdxQuestionType.SINGLE_CHOICE,
+            options = listOf(EdxOption("o1", "A"), EdxOption("o2", "B")),
+            answerKey = listOf("o1", "o2")
+        )
+        EdxExamDocument(title = "Test", questions = listOf(question)).validate(allowDraft = false)
+    }
+
+    @Test
+    fun acceptsMultipleChoiceAnswerKey() {
+        val question = EdxQuestion(
+            id = "q1",
+            prompt = "Pick all that apply",
+            type = EdxQuestionType.MULTIPLE_CHOICE,
+            options = listOf(EdxOption("o1", "A"), EdxOption("o2", "B"), EdxOption("o3", "C")),
+            answerKey = listOf("o1", "o3")
+        )
+        EdxExamDocument(title = "Test", questions = listOf(question)).validate(allowDraft = false)
+    }
 }

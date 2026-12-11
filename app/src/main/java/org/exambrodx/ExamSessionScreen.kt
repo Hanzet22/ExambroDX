@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import java.util.Locale
 import org.exambrodx.security.EdxExamDocument
+import org.exambrodx.security.EdxQuestion
 import org.exambrodx.security.EdxQuestionType
 
 @Composable
@@ -192,6 +193,10 @@ internal fun ExamSessionScreen(
                                     )
                                 }
                             }
+                            if (submitted && question.explanation.isNotBlank()) {
+                                Text(locale.text("session.explanation"), style = MaterialTheme.typography.labelMedium)
+                                Text(question.explanation)
+                            }
                         }
                     }
                 }
@@ -200,7 +205,19 @@ internal fun ExamSessionScreen(
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(locale.text("session.recorded"), style = MaterialTheme.typography.titleMedium)
                             Text(locale.text("session.answer_count").replace("{answered}", answeredCount.toString()).replace("{total}", exam.questions.size.toString()))
-                            Text(locale.text("session.no_key"))
+                            if (exam.questions.any { it.answerKey.isNotEmpty() }) {
+                                val earnedPoints = exam.questions.sumOf { question ->
+                                    if (isAnswerCorrect(question, answers[question.id])) question.points else 0
+                                }
+                                val totalPoints = exam.questions.sumOf { it.points }
+                                Text(
+                                    locale.text("session.score")
+                                        .replace("{score}", earnedPoints.toString())
+                                        .replace("{total}", totalPoints.toString())
+                                )
+                            } else {
+                                Text(locale.text("session.no_key"))
+                            }
                         }
                     }
                     Button(onClick = onExit, modifier = Modifier.fillMaxWidth()) { Text(locale.text("session.close")) }
@@ -232,5 +249,16 @@ internal fun ExamSessionScreen(
                 TextButton(onClick = { showSubmitConfirmation = false }) { Text(locale.text("session.continue")) }
             }
         )
+    }
+}
+
+private fun isAnswerCorrect(question: EdxQuestion, answer: String?): Boolean {
+    val value = answer?.trim().orEmpty()
+    if (value.isEmpty() || question.answerKey.isEmpty()) return false
+    return when (question.type) {
+        EdxQuestionType.SINGLE_CHOICE, EdxQuestionType.TRUE_FALSE -> value == question.answerKey.first()
+        EdxQuestionType.MULTIPLE_CHOICE ->
+            value.split('|').filter(String::isNotBlank).toSet() == question.answerKey.toSet()
+        EdxQuestionType.SHORT_ANSWER -> question.answerKey.any { it.equals(value, ignoreCase = true) }
     }
 }

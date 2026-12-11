@@ -14,7 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "media" / "audio" / "exambrodx_intro_sfx.wav"
 SAMPLE_RATE = 48_000
-DURATION = 5.9
+DURATION = 3.7
 TOTAL = int(SAMPLE_RATE * DURATION)
 
 
@@ -63,18 +63,18 @@ def main() -> None:
     mix = [0.0] * TOTAL
 
     # Opening low, rounded impact and a rising airy sweep.
-    add_tone(mix, 0.05, 0.72, 92, 48, 0.36, attack=0.008, decay=0.72)
-    add_noise_sweep(mix, 0.02, 0.88, 0.075, seed=2204)
+    add_tone(mix, 0.03, 0.45, 92, 48, 0.36, attack=0.008, decay=0.45)
+    add_noise_sweep(mix, 0.02, 0.55, 0.075, seed=2204)
 
     # Small confirmation ticks for the orbit and title reveal.
-    add_tone(mix, 1.28, 0.22, 920, 610, 0.13, attack=0.004, decay=0.22)
-    add_tone(mix, 2.12, 0.18, 1320, 980, 0.095, attack=0.003, decay=0.18)
+    add_tone(mix, 1.25, 0.16, 920, 610, 0.13, attack=0.004, decay=0.16)
+    add_tone(mix, 1.75, 0.13, 1320, 980, 0.095, attack=0.003, decay=0.13)
 
     # Warm logo shimmer and final resolving two-note signature.
-    add_noise_sweep(mix, 2.85, 0.72, 0.045, seed=2205)
-    add_tone(mix, 3.48, 0.46, 660, 990, 0.12, attack=0.02, decay=0.46)
-    add_tone(mix, 4.12, 0.72, 523.25, 783.99, 0.16, attack=0.035, decay=0.72)
-    add_tone(mix, 4.18, 0.68, 261.63, 392.00, 0.08, attack=0.035, decay=0.68)
+    add_noise_sweep(mix, 2.00, 0.45, 0.045, seed=2205)
+    add_tone(mix, 2.40, 0.35, 660, 990, 0.12, attack=0.02, decay=0.35)
+    add_tone(mix, 2.75, 0.55, 523.25, 783.99, 0.16, attack=0.035, decay=0.55)
+    add_tone(mix, 2.78, 0.50, 261.63, 392.00, 0.08, attack=0.035, decay=0.50)
 
     peak = max(max(mix), -min(mix), 1e-9)
     scale = 0.78 / peak

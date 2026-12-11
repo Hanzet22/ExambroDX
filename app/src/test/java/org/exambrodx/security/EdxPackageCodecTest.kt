@@ -67,6 +67,22 @@ class EdxPackageCodecTest {
         EdxPackageCodec.inspect(bytes, password)
     }
 
+    @Test fun writesVersionTwoManifestAndPreservesAnswerKey() {
+        val exam = sampleExam().copy(
+            questions = listOf(
+                sampleExam().questions.first().copy(
+                    answerKey = listOf("a"),
+                    explanation = "DNS translates names to addresses."
+                )
+            )
+        )
+        val bytes = EdxPackageCodec.create(exam, password)
+        val info = EdxPackageCodec.inspect(bytes, password)
+        assertTrue(info.manifestJson.contains("\"version\":2"))
+        assertEquals(listOf("a"), info.exam.questions.first().answerKey)
+        assertEquals("DNS translates names to addresses.", info.exam.questions.first().explanation)
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun rejectsDuplicateQuestionIds() {
         sampleExam().copy(questions = listOf(sampleExam().questions.first(), sampleExam().questions.first())).validate()

@@ -56,6 +56,17 @@ object ExamUrlPolicy {
         return parsed.second.host in allowed
     }
 
+    fun blocksMainFrameNavigation(raw: String, blockedHosts: Set<String>): Boolean {
+        val parsed = parseInitialUrl(raw) ?: return false
+        val blocked = blockedHosts.mapNotNull(::parseAllowedHost).toSet()
+        return parsed.second.host in blocked
+    }
+
+    fun allowsSessionOrigin(raw: String, pinnedHost: String): Boolean {
+        val pinned = parseAllowedHost(pinnedHost) ?: return false
+        return parseInitialUrl(raw)?.second?.host == pinned
+    }
+
     private fun rawAuthority(raw: String): String? {
         val separator = raw.indexOf("://")
         if (separator <= 0) return null

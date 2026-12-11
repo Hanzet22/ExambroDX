@@ -103,23 +103,23 @@ class ExambroDXIntro(Scene):
             color="#8FA8C2",
         ).next_to(accent, DOWN, buff=0.32)
 
-        self.play(FadeIn(grid), FadeIn(top_rule), run_time=0.35)
+        self.play(FadeIn(grid), FadeIn(top_rule), run_time=0.30)
         self.play(
             Create(outer_ring),
             Create(inner_ring),
             FadeIn(logo, scale=0.82),
-            run_time=0.95,
+            run_time=0.60,
             rate_func=smooth,
         )
         self.play(
             FadeIn(orbit, scale=0.55),
             Rotate(orbit, angle=1.05, about_point=outer_ring.get_center()),
-            run_time=0.55,
+            run_time=0.35,
             rate_func=smooth,
         )
         self.play(
             Write(title),
-            run_time=0.78,
+            run_time=0.50,
             rate_func=smooth,
         )
         self.play(
@@ -128,27 +128,27 @@ class ExambroDXIntro(Scene):
                 Create(accent),
                 lag_ratio=0.22,
             ),
-            run_time=0.72,
+            run_time=0.45,
             rate_func=smooth,
         )
         self.play(
             FadeIn(footer, shift=UP * 0.10),
             outer_ring.animate.set_stroke(opacity=0.72),
             inner_ring.animate.set_stroke(opacity=0.48),
-            run_time=0.42,
+            run_time=0.28,
         )
         self.play(
             logo.animate.shift(UP * 0.06),
             orbit.animate.set_opacity(0.55),
-            run_time=0.28,
+            run_time=0.16,
             rate_func=smooth,
         )
         self.play(
             logo.animate.shift(DOWN * 0.06),
-            run_time=0.22,
+            run_time=0.14,
             rate_func=smooth,
         )
-        self.wait(1.25)
+        self.wait(0.45)
         self.play(
             FadeOut(
                 Group(
@@ -157,6 +157,6 @@ class ExambroDXIntro(Scene):
                 ),
                 shift=UP * 0.10,
             ),
-            run_time=0.62,
+            run_time=0.40,
             rate_func=smooth,
         )

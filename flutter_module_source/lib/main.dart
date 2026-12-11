@@ -28,7 +28,7 @@ class HybridDiagnosticsPage extends StatefulWidget {
 
 class _HybridDiagnosticsPageState extends State<HybridDiagnosticsPage>
     implements ExambroFlutterApi {
-  static const int _supportedProtocolVersion = 1;
+  static const int _supportedProtocolVersion = 2;
 
   final ExambroHostApi _hostApi = ExambroHostApi();
   ExamSnapshot? _snapshot;
@@ -87,6 +87,10 @@ class _HybridDiagnosticsPageState extends State<HybridDiagnosticsPage>
         ? snapshot!.currentUrl
         : 'Not loaded';
     final allowedHosts = snapshot?.allowedHostCount.toString() ?? '0';
+    final policyEngine = snapshot?.policyEngine ?? 'Unknown';
+    final originHost = snapshot?.originHost.isNotEmpty == true
+        ? snapshot!.originHost
+        : 'Not pinned';
     final protocolVersion = snapshot?.protocolVersion.toString() ?? 'Unknown';
 
     return Scaffold(
@@ -116,6 +120,10 @@ class _HybridDiagnosticsPageState extends State<HybridDiagnosticsPage>
                   Text('Current URL: $currentUrl'),
                   const SizedBox(height: 8),
                   Text('Allowed host entries: $allowedHosts'),
+                  const SizedBox(height: 8),
+                  Text('Policy engine: $policyEngine'),
+                  const SizedBox(height: 8),
+                  Text('Exam origin: $originHost'),
                 ],
               ),
             ),

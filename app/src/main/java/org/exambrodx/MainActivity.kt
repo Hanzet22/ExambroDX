@@ -16,7 +16,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.widget.Button
-import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ProgressBar
@@ -38,6 +37,7 @@ import androidx.activity.OnBackPressedCallback
 import org.exambrodx.security.ExamOrigin
 import org.exambrodx.security.ExamUrlPolicy
 import org.exambrodx.security.NativeExamUrlPolicy
+import org.exambrodx.security.ProctorHostPolicy
 import org.exambrodx.browser.BrowserEngine
 import org.exambrodx.browser.BrowserEngineFactory
 import org.exambrodx.browser.FileChooserRequest
@@ -91,6 +91,18 @@ class MainActivity : ComponentActivity() {
             pendingEdxExam = null
         }
     }
+    private val edxAuthoringLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val examJson = result.data?.getStringExtra(EdxAuthoringActivity.EXTRA_EXAM_JSON)
+        val suggestedName = result.data?.getStringExtra(EdxAuthoringActivity.EXTRA_SUGGESTED_NAME)
+            ?: "exam.edx"
+        if (result.resultCode == RESULT_OK && examJson != null) {
+            promptEdxPackaging(examJson, suggestedName)
+        } else {
+            statusValue = "EDX authoring cancelled."
+        }
+    }
     private val webFileChooserLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
@@ -127,6 +139,17 @@ class MainActivity : ComponentActivity() {
             )
         }
     }
+    private val examDirectoryLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val selectedUrl = result.data?.getStringExtra(ExamDirectoryActivity.EXTRA_SELECTED_URL)?.trim()
+        if (result.resultCode == RESULT_OK && !selectedUrl.isNullOrBlank()) {
+            addressValue = selectedUrl
+            openAddress(selectedUrl)
+        } else {
+            statusValue = "Exam directory closed."
+        }
+    }
     private val importExamDocument = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) {
             statusValue = ".edx import cancelled."
@@ -148,6 +171,7 @@ class MainActivity : ComponentActivity() {
     }
     private var examOrigin: ExamOrigin? = null
     private var allowedHosts: Set<String> = emptySet()
+    private var blockedHosts: Set<String> = emptySet()
     private var pendingFileCallback: ((List<Uri>?) -> Unit)? = null
     private var currentUrlValue by androidx.compose.runtime.mutableStateOf("")
     private lateinit var browserBackCallback: OnBackPressedCallback
@@ -224,6 +248,7 @@ class MainActivity : ComponentActivity() {
                 importedFileName = importedFileNameValue,
                 onImportFile = { importExamDocument.launch(arrayOf("*/*")) },
                 onScanQr = { scanExamQr() },
+                onOpenExamDirectory = { openExamDirectory() },
                 onCreateEdx = { promptCreateEdx() },
                 importedExamTitle = importedExamTitleValue,
                 importedQuestionCount = importedExam?.questions?.size ?: 0,
@@ -249,7 +274,6 @@ class MainActivity : ComponentActivity() {
                     isLoadingValue = false
                     statusValue = "Page loading stopped by user."
                 },
-                onAllowedHosts = { editAllowedHosts() },
                 onClearWebsiteData = { confirmClearWebsiteData() },
                 showFlutterTools = BuildConfig.FLUTTER_TOOLS_ENABLED,
                 onOpenFlutterTools = {
@@ -297,13 +321,26 @@ class MainActivity : ComponentActivity() {
         browserEngine.setClient(object : BrowserEngine.Client {
             override fun onNavigationRequest(request: NavigationRequest): NavigationDecision {
                 if (!request.isMainFrame) return NavigationDecision.ALLOW
+                val target = request.uri.toString()
+                if (NativeExamUrlPolicy.blocksMainFrameNavigation(target, blockedHosts)) {
+                    statusValue = AppLanguage.fromTag(appLanguageValue).text("status.host_blocked")
+                    Toast.makeText(
+                        this@MainActivity,
+                        "Blocked by your proctor for this exam.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                    return NavigationDecision.BLOCK
+                }
                 if (NativeExamUrlPolicy.allowsMainFrameNavigation(
-                        request.uri.toString(), allowedHosts
-                    )) return NavigationDecision.ALLOW
+                        target, allowedHosts
+                    )) {
+                    notifyOriginDrift(target)
+                    return NavigationDecision.ALLOW
+                }
                 statusValue = "Blocked host or insecure top-level navigation."
                 Toast.makeText(
                     this@MainActivity,
-                    "Host not allowlisted. Review Allowed hosts to add an exact hostname.",
+                    "Host not allowlisted for this exam. Open an examination link provided by your proctor.",
                     Toast.LENGTH_LONG
                 ).show()
                 return NavigationDecision.BLOCK
@@ -393,23 +430,18 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun promptCreateEdx() {
-        val title = EditText(this).apply {
-            hint = ui("native.exam_title")
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-        }
-        val description = EditText(this).apply {
-            hint = ui("native.description_optional")
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
-            minLines = 2
-        }
-        val instructions = EditText(this).apply {
-            hint = ui("native.instructions_optional")
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
-            minLines = 2
-        }
-        val durationMinutes = EditText(this).apply {
-            hint = ui("native.time_limit")
-            inputType = InputType.TYPE_CLASS_NUMBER
+        statusValue = ui("native.create_title")
+        edxAuthoringLauncher.launch(
+            Intent(this, EdxAuthoringActivity::class.java)
+                .putExtra(EdxAuthoringActivity.EXTRA_LANGUAGE, appLanguageValue)
+        )
+    }
+
+    private fun promptEdxPackaging(examJson: String, suggestedName: String) {
+        val exam = runCatching { EdxExamDocument.fromJson(examJson) }.getOrNull()
+        if (exam == null) {
+            statusValue = "Authored exam could not be validated."
+            return
         }
         val password = EditText(this).apply {
             hint = ui("native.password_12")
@@ -419,24 +451,9 @@ class MainActivity : ComponentActivity() {
             hint = ui("native.confirm_password")
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
         }
-        val questions = mutableListOf<EdxQuestion>()
-        val addQuestionButton = Button(this).apply {
-            text = ui("native.add_question")
-            setOnClickListener {
-                promptQuestionEditor { question ->
-                    questions.add(question)
-                    text = "Questions added: ${questions.size}"
-                }
-            }
-        }
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(8), dp(20), 0)
-            addView(title, matchWrap())
-            addView(description, matchWrap())
-            addView(instructions, matchWrap())
-            addView(durationMinutes, matchWrap())
-            addView(addQuestionButton, matchWrap())
             addView(password, matchWrap())
             addView(confirmPassword, matchWrap())
         }
@@ -447,6 +464,7 @@ class MainActivity : ComponentActivity() {
             .setNegativeButton(ui("native.cancel")) { _, _ ->
                 password.text.clear()
                 confirmPassword.text.clear()
+                statusValue = "EDX packaging cancelled."
             }
             .setOnCancelListener {
                 password.text.clear()
@@ -467,30 +485,6 @@ class MainActivity : ComponentActivity() {
                     passwordChars.fill('\u0000')
                     return@setPositiveButton
                 }
-                val durationText = durationMinutes.text.toString().trim()
-                val durationSeconds = if (durationText.isBlank()) {
-                    null
-                } else {
-                    durationText.toIntOrNull()?.takeIf { it in 1..1_440 }?.times(60)
-                }
-                if (durationText.isNotBlank() && durationSeconds == null) {
-                    statusValue = ui("native.duration_error")
-                    passwordChars.fill('\u0000')
-                    return@setPositiveButton
-                }
-                val exam = EdxExamDocument(
-                    title = title.text.toString().trim(),
-                    description = description.text.toString().trim(),
-                    instructions = instructions.text.toString().trim(),
-                    durationSeconds = durationSeconds,
-                    questions = questions.toList()
-                )
-                val validation = runCatching { exam.validate(allowDraft = false) }
-                if (validation.isFailure) {
-                    statusValue = validation.exceptionOrNull()?.message ?: ui("native.question_needed")
-                    passwordChars.fill('\u0000')
-                    return@setPositiveButton
-                }
                 statusValue = ui("native.building")
                 Thread {
                     val result = runCatching { EdxPackageCodec.create(exam, passwordChars) }
@@ -500,124 +494,13 @@ class MainActivity : ComponentActivity() {
                             pendingEdxBytes?.fill(0)
                             pendingEdxBytes = bytes
                             pendingEdxExam = exam
-                            val safeName = exam.title.replace(Regex("[^A-Za-z0-9._-]+"), "_")
-                                .trim('_').take(64).ifBlank { "exam" }
-                            createEdxDocument.launch("$safeName.edx")
+                            importedExamTitleValue = "${exam.title} · ${exam.questions.size} questions"
+                            createEdxDocument.launch(suggestedName)
                         }.onFailure {
                             statusValue = "EDX creation failed: ${it.message ?: "invalid package data"}"
                         }
                     }
                 }.start()
-            }
-            .show()
-    }
-
-    private fun promptQuestionEditor(onSave: (EdxQuestion) -> Unit) {
-        val types = arrayOf(
-            ui("native.single"),
-            ui("native.multiple"),
-            ui("native.true_false"),
-            ui("native.short")
-        )
-        val questionTypes = arrayOf(
-            EdxQuestionType.SINGLE_CHOICE,
-            EdxQuestionType.MULTIPLE_CHOICE,
-            EdxQuestionType.TRUE_FALSE,
-            EdxQuestionType.SHORT_ANSWER
-        )
-        AlertDialog.Builder(this)
-            .setTitle(ui("native.choose_type"))
-            .setItems(types) { _, selected ->
-                showQuestionEditor(questionTypes[selected], onSave)
-            }
-            .setNegativeButton(ui("native.cancel"), null)
-            .show()
-    }
-
-    private fun showQuestionEditor(type: EdxQuestionType, onSave: (EdxQuestion) -> Unit) {
-        val prompt = EditText(this).apply {
-            hint = ui("native.prompt")
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or
-                InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-            minLines = 2
-        }
-        val options = EditText(this).apply {
-            hint = ui("native.options")
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
-            minLines = 4
-            setText("Option A\nOption B")
-        }
-        val points = EditText(this).apply {
-            hint = ui("native.points")
-            inputType = InputType.TYPE_CLASS_NUMBER
-            setText("1")
-        }
-        val required = CheckBox(this).apply {
-            text = ui("native.required")
-            isChecked = true
-        }
-        val container = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(8), dp(20), 0)
-            addView(prompt, matchWrap())
-            if (type == EdxQuestionType.SINGLE_CHOICE || type == EdxQuestionType.MULTIPLE_CHOICE) {
-                addView(options, matchWrap())
-            }
-            addView(points, matchWrap())
-            addView(required, matchWrap())
-        }
-        val title = when (type) {
-            EdxQuestionType.SINGLE_CHOICE -> ui("native.add_single")
-            EdxQuestionType.MULTIPLE_CHOICE -> ui("native.add_multiple")
-            EdxQuestionType.TRUE_FALSE -> ui("native.add_true_false")
-            EdxQuestionType.SHORT_ANSWER -> ui("native.add_short")
-        }
-        AlertDialog.Builder(this)
-            .setTitle(title)
-            .setView(ScrollView(this).apply { addView(container) })
-            .setNegativeButton(ui("native.cancel"), null)
-            .setPositiveButton(ui("native.add")) { _, _ ->
-                val optionTexts = when (type) {
-                    EdxQuestionType.SHORT_ANSWER -> emptyList()
-                    EdxQuestionType.TRUE_FALSE -> listOf("True", "False")
-                    else -> options.text.toString().lineSequence()
-                        .map(String::trim).filter(String::isNotBlank).toList()
-                }
-                val validOptionCount = when (type) {
-                    EdxQuestionType.SHORT_ANSWER -> optionTexts.isEmpty()
-                    EdxQuestionType.TRUE_FALSE -> optionTexts.size == 2
-                    else -> optionTexts.size in 2..10
-                }
-                if (prompt.text.isNullOrBlank() || !validOptionCount) {
-                    statusValue = if (type == EdxQuestionType.SHORT_ANSWER) {
-                        ui("native.short_error")
-                    } else {
-                        ui("native.choice_error")
-                    }
-                    return@setPositiveButton
-                }
-                val pointValue = points.text.toString().toIntOrNull()?.takeIf { it in 1..100 }
-                if (pointValue == null) {
-                    statusValue = ui("native.points_error")
-                    return@setPositiveButton
-                }
-                onSave(
-                    EdxQuestion(
-                        id = "q_${java.util.UUID.randomUUID().toString().replace("-", "")}",
-                        prompt = prompt.text.toString().trim(),
-                        type = type,
-                        required = required.isChecked,
-                        points = pointValue,
-                        options = optionTexts.mapIndexed { index, text ->
-                            EdxOption(
-                                id = if (type == EdxQuestionType.TRUE_FALSE) {
-                                    if (index == 0) "true" else "false"
-                                } else "o${index + 1}",
-                                text = text
-                            )
-                        }
-                    )
-                )
             }
             .show()
     }
@@ -739,6 +622,28 @@ class MainActivity : ComponentActivity() {
         scanQrResult.launch(Intent(this, QrScannerActivity::class.java))
     }
 
+    private fun openExamDirectory() {
+        statusValue = AppLanguage.fromTag(appLanguageValue).text("home.exam_directory")
+        val intent = Intent(this, ExamDirectoryActivity::class.java)
+            .putExtra(ExamDirectoryActivity.EXTRA_LANGUAGE, appLanguageValue)
+            .putExtra(ExamDirectoryActivity.EXTRA_APPEARANCE_PROFILE, appearanceProfileValue.name)
+            .putExtra(ExamDirectoryActivity.EXTRA_NATIVE_TYPEFACE_PROFILE, nativeTypefaceProfileValue.name)
+        examDirectoryLauncher.launch(intent)
+    }
+
+    private fun notifyOriginDrift(target: String) {
+        val pinnedHost = examOrigin?.host ?: return
+        if (NativeExamUrlPolicy.allowsSessionOrigin(target, pinnedHost)) return
+        val targetHost = ExamUrlPolicy.parseInitialUrl(target)?.second?.host ?: return
+        statusValue = AppLanguage.fromTag(appLanguageValue).text("status.origin_changed")
+            .replace("{host}", targetHost)
+        DiagnosticLogStore.warn(
+            applicationContext,
+            "Security",
+            "Exam origin drifted from $pinnedHost to $targetHost during the session"
+        )
+    }
+
     private fun openAddress(rawAddress: String) {
         val parsed = ExamUrlPolicy.parseInitialUrl(rawAddress)
         if (parsed == null) {
@@ -746,45 +651,17 @@ class MainActivity : ComponentActivity() {
             return
         }
         examOrigin = parsed.second
-        val saved = getSharedPreferences(PREFERENCES, MODE_PRIVATE)
-            .getStringSet(ALLOWED_HOSTS_KEY, emptySet()).orEmpty()
-        allowedHosts = saved.toSet() + parsed.second.host
+        refreshProctorHostPolicy()
         statusValue = AppLanguage.fromTag(appLanguageValue).text("status.opening_host") + parsed.second.host
         progressValue = 0
         isLoadingValue = true
         browserEngine.loadUrl(parsed.first.toString())
     }
 
-    private fun editAllowedHosts() {
-        val saved = getSharedPreferences(PREFERENCES, MODE_PRIVATE)
-            .getStringSet(ALLOWED_HOSTS_KEY, emptySet()).orEmpty()
-        val editor = EditText(this).apply {
-            minLines = 4
-            maxLines = 8
-            inputType = InputType.TYPE_CLASS_TEXT or
-                InputType.TYPE_TEXT_FLAG_MULTI_LINE or
-                InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-            hint = ui("native.host_hint")
-            setText(saved.sorted().joinToString("\n"))
-            contentDescription = ui("native.host_desc")
-        }
-        AlertDialog.Builder(this)
-            .setTitle(ui("native.allowed"))
-            .setMessage(ui("native.allowed_help"))
-            .setView(editor)
-            .setNegativeButton(ui("native.cancel"), null)
-            .setPositiveButton("Save") { _, _ ->
-                val parsedHosts = editor.text.toString()
-                    .lineSequence()
-                    .mapNotNull(ExamUrlPolicy::parseAllowedHost)
-                    .toSet()
-                getSharedPreferences(PREFERENCES, MODE_PRIVATE).edit()
-                    .putStringSet(ALLOWED_HOSTS_KEY, parsedHosts)
-                    .apply()
-                allowedHosts = parsedHosts + listOfNotNull(examOrigin?.host)
-                statusValue = "Saved " + parsedHosts.size + " exact allowed host(s)."
-            }
-            .show()
+    private fun refreshProctorHostPolicy() {
+        val prefs = getSharedPreferences(PREFERENCES, MODE_PRIVATE)
+        allowedHosts = ProctorHostPolicy.allowedHosts(prefs) + listOfNotNull(examOrigin?.host)
+        blockedHosts = ProctorHostPolicy.blockedHosts(prefs)
     }
 
     private fun styledButton(
@@ -828,7 +705,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onPause() {
         if (::browserEngine.isInitialized) {
-            ExamBridgeSnapshot.update(statusValue, browserEngine.currentUrl, allowedHosts.size)
+            ExamBridgeSnapshot.update(
+                statusValue,
+                browserEngine.currentUrl,
+                allowedHosts.size,
+                examOrigin?.host,
+                NativeExamUrlPolicy.usesNativeEngine
+            )
             browserEngine.onPause()
         }
         super.onPause()
@@ -836,6 +719,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        refreshProctorHostPolicy()
         if (::browserEngine.isInitialized) browserEngine.onResume()
     }
 
@@ -853,7 +737,6 @@ class MainActivity : ComponentActivity() {
         private const val APPEARANCE_PROFILE_KEY = "appearance_profile"
         private const val NATIVE_TYPEFACE_PROFILE_KEY = "native_typeface_profile"
         private const val APP_LANGUAGE_KEY = "app_language"
-        private const val ALLOWED_HOSTS_KEY = "allowed_exact_https_hosts"
         private const val EXAM_SHORTCUTS_KEY = "local_exam_shortcuts"
         private const val MAX_EDX_PACKAGE_BYTES = 64 * 1024 * 1024
         private const val CURRENT_URL_KEY = "exambrodx_current_url"

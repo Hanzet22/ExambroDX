@@ -26,6 +26,12 @@
             android:name=".QrScannerActivity"
             android:exported="false" />
         <activity
+            android:name=".ExamDirectoryActivity"
+            android:exported="false" />
+        <activity
+            android:name=".EdxAuthoringActivity"
+            android:exported="false" />
+        <activity
             android:name=".MainActivity"
             android:exported="false" />
     </application>

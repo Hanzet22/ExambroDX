@@ -50,8 +50,8 @@ class AppLanguageTest {
         assertEquals("Tambah soalan pilihan berganda", AppLanguage.MS_MY.text("native.add_multiple"))
         assertEquals("Hapus data situs web?", AppLanguage.ID_ID.text("native.clear_title"))
         assertEquals("Padam data laman web?", AppLanguage.MS_MY.text("native.clear_title"))
-        assertEquals("Host HTTPS yang diizinkan", AppLanguage.ID_ID.text("native.allowed"))
-        assertEquals("Hos HTTPS yang dibenarkan", AppLanguage.MS_MY.text("native.allowed"))
+        assertEquals("Allowlist dan blocklist hanya diprovision oleh Proctor Version. Murid tidak dapat mengedit host.", AppLanguage.ID_ID.text("settings.hosts_provisioned"))
+        assertEquals("Senarai dibenarkan dan disekat hanya diperuntukkan oleh Proctor Version. Pelajar tidak boleh menyunting hos.", AppLanguage.MS_MY.text("settings.hosts_provisioned"))
     }
 
     @Test

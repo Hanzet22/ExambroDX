@@ -40,11 +40,13 @@ class FlutterToolsActivity : FlutterActivity() {
         protocolVersion = PROTOCOL_VERSION,
         status = status,
         currentUrl = currentUrl,
-        allowedHostCount = allowedHostCount.toLong()
+        allowedHostCount = allowedHostCount.toLong(),
+        policyEngine = policyEngine,
+        originHost = originHost
     )
 
     companion object {
         private const val TAG = "ExambroDXBridge"
-        private const val PROTOCOL_VERSION = 1L
+        private const val PROTOCOL_VERSION = 2L
     }
 }

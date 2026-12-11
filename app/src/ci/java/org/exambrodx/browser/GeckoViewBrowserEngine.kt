@@ -31,6 +31,7 @@ class GeckoViewBrowserEngine(context: Context) : BrowserEngine {
     private var client: BrowserEngine.Client? = null
     private var currentUrlValue: String? = null
     private var session: GeckoSession? = null
+    private var sessionActive = true
     private var destroyed = false
     private var canBack = false
     private var canForward = false
@@ -58,10 +59,12 @@ class GeckoViewBrowserEngine(context: Context) : BrowserEngine {
     }
 
     override fun onPause() {
+        sessionActive = false
         session?.setActive(false)
     }
 
     override fun onResume() {
+        sessionActive = true
         session?.setActive(true)
     }
 
@@ -261,6 +264,7 @@ class GeckoViewBrowserEngine(context: Context) : BrowserEngine {
         next.open(runtime)
         geckoView.setSession(next)
         session = next
+        next.setActive(sessionActive)
         canBack = false
         canForward = false
     }
