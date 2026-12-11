@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ShortcutManager
 import android.net.Uri
+import java.io.File
 
 /**
  * EDX Zero-State Reset (ZSR): return ExambroDX to the exact state of a freshly
@@ -31,6 +32,8 @@ object ZeroStateReset {
     }
 
     fun wipeAllData(activity: Activity): Result {
+        runCatching { releasePersistedUriGrants(activity) }
+        runCatching { deleteAppSpecificExternalStorage(activity) }
         runCatching { activity.stopLockTask() }
         runCatching {
             (activity.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager)?.cancelAll()
@@ -53,6 +56,38 @@ object ZeroStateReset {
             Result.UninstallRequested
         } catch (_: Exception) {
             Result.Unavailable
+        }
+    }
+
+    /**
+     * clearApplicationUserData() does not remove OBB expansion files, and on
+     * some OEM builds it leaves app-specific external directories on
+     * removable media untouched. Delete every app-owned external root by hand
+     * before the system wipe so the reset cannot leave residue behind.
+     */
+    private fun deleteAppSpecificExternalStorage(activity: Activity) {
+        val roots = sequence<File?> {
+            yieldAll(activity.getExternalFilesDirs(null).asSequence())
+            yieldAll(activity.getExternalCacheDirs().asSequence())
+            yieldAll(activity.obbDirs.asSequence())
+        }
+        roots.filterNotNull().forEach { root ->
+            if (root.exists()) root.deleteRecursively()
+        }
+    }
+
+    /**
+     * The system clears persisted URI grants during the wipe; releasing them
+     * first is defensive and keeps SAF access from lingering if the system
+     * wipe is refused.
+     */
+    private fun releasePersistedUriGrants(activity: Activity) {
+        val resolver = activity.contentResolver
+        resolver.persistedUriPermissions.forEach { permission ->
+            resolver.releasePersistableUriPermission(
+                permission.uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            )
         }
     }
 }

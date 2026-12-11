@@ -13,7 +13,22 @@ ZSR uses the user-level Android API `ActivityManager.clearApplicationUserData()`
 
 The system then force-stops the application process. No callback is guaranteed after the wipe; the next launch goes through `CrashRecoveryEntryActivity` into a `MainActivity` that behaves exactly like a first run after download.
 
-The only data that survives a ZSR wipe is user content stored outside app-owned directories — for example SAF documents the user saved to their own Downloads or Documents folders.
+## Platform behavior audit
+
+`clearApplicationUserData()` is the same operation behind the system **Clear storage** button. Auditing the Android platform sources and platform documentation (AOSP `ActivityManagerService.clearApplicationUserData` → `PackageManagerService.clear` → `installd clearAppData`, and the platform javadoc), it clears: all internal app data (databases, `shared_prefs`, `files`, `cache`, `code_cache`, `no_backup`), the app's private area on external storage, all runtime permissions (reset to install state), the app's keystore namespace, all persisted URI grants, the notification state, all JobScheduler jobs, and the native library link. The preceding force stop also cancels package alarms and lets launchers clean dynamic shortcuts.
+
+Three things are **not** covered by the system call, which the pre-wipe sequence and manifest handle:
+
+1. **OBB expansion files** — the javadoc explicitly states they are not removed. ZSR deletes every app-owned `getObbDirs()` root manually before the wipe.
+2. **App-specific external directories on some OEM builds and removable media** — documented cases exist where they survive the system wipe. ZSR deletes every `getExternalFilesDirs()` and `getExternalCacheDirs()` root manually before the wipe.
+3. **Cloud restore after reinstall** — Auto Backup could resurrect data on the next install. ExambroDX disables it with `android:allowBackup="false"` in the manifest, so no cloud or device-to-device restore of app data can ever occur.
+
+Known acceptable survivors after a ZSR wipe:
+
+- **Pinned launcher shortcuts** created by the user: no public API can remove them, they simply become stale. Dynamic shortcuts are removed both by the system and defensively by ZSR.
+- **User content outside app-owned directories** — for example SAF documents the user saved to their own Downloads or Documents folders.
+
+Persisted SAF URI grants are revoked by the system during the wipe; ZSR also releases them beforehand so access cannot linger if the system wipe is refused.
 
 ## What ZSR is not
 
