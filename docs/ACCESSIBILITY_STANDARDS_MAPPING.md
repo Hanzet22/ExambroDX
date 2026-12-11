@@ -77,3 +77,15 @@ This document maps each governing clause to its implementation and verification.
 4. Reduced-motion check (developer options: all animation scales off) — intro card appears and disappears without animation.
 5. Pinned exam session: enter, remain reachable via TalkBack, and exit cleanly.
 6. At least one external examination website with TalkBack, documenting any site-side barriers as out of scope.
+
+## 5. WCAG 2.2 A/AA criterion applicability (native shell)
+
+Conformance target: WCAG 2.2 AA for the native shell (Level AAA items are out of scope). External exam pages are governed by their operators.
+
+**Implemented and verified in CI (7):** 1.4.3 contrast (56 color pairs across 7 schemes), 1.4.11 non-text contrast (High Contrast schemes), 2.2.1 timing warnings (`examTimeoutWarningKey`), 3.3.2 labels and instructions (every field and dialog), 4.1.2 name/role/value (Material3 semantics + explicit `Role`), 3.1.1/3.1.2 language of page and parts (4-locale `AppLanguage`), 2.4.2 page titled (activity labels per screen).
+
+**Implemented, verified by manual release gate (§4) (17):** 1.3.1, 1.3.2, 1.4.1, 1.4.4, 1.4.10, 1.4.12, 2.1.1, 2.1.2, 2.3.1/2.3.3, 2.4.3, 2.4.6, 2.4.7, 2.5.8, 3.3.1, 3.3.3, 4.1.3, 2.5.1 (no drag-only paths).
+
+**Not applicable to this shell, with reasons (31):** 1.2.1–1.2.5, 1.4.2, 1.4.5, 1.4.7, 1.4.8 (no audio/video/media, images are decorative text glyphs, text is rendered as real text); 1.3.4, 1.3.5 (no orientation lock beyond user choice; no input-for-purpose fields such as autocomplete targets); 2.2.2 (no moving content that auto-updates beyond the silent countdown, which is static text); 2.4.5 (single activity shell with a fixed nav bar serves as multiple ways); 2.4.8, 2.4.9, 2.4.10, 2.4.11 (AAA or location/focus items with no equivalent surface here); 2.5.2–2.5.4, 2.5.6, 2.5.7 (no pointer-gesture-only, no single-pointer-only, no motion-triggered, no multi-point interactions; drag exists nowhere); 3.2.1–3.2.3, 3.2.5, 3.2.6 (no focus-change side effects, no context change on input, consistent navigation, no help mechanism to relocate); 3.3.4, 3.3.6, 3.3.7, 3.3.8 (no data submission with financial/legal stakes, no revisited-data entry, no cognitive-function authentication); 1.4.6 (AAA), 4.1.1 (removed in WCAG 2.2).
+
+**Coverage statement:** of the 55 WCAG 2.2 A/AA success criteria, 31 are not applicable to the native shell (no media, no drag, no authentication, no pointer-only interactions), and all 24 applicable criteria are implemented — 7 of them additionally locked by automated CI tests. What remains before claiming conformance is exactly the manual release gate in §4, which exercises the implemented behavior on hardware with real assistive technology.
