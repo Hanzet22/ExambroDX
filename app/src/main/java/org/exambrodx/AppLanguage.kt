@@ -37,6 +37,7 @@ internal enum class AppLanguage(val tag: String, val label: String) {
             "home.history" to listOf("Last Session History", "Last Session History", "Riwayat Sesi Terakhir", "Sejarah Sesi Terdahulu"),
             "home.no_history" to listOf("No previous exam session.", "No previous exam session.", "Belum ada sesi ujian sebelumnya.", "Tiada sesi peperiksaan terdahulu."),
             "home.exam_link" to listOf("HTTPS exam link", "HTTPS exam link", "Tautan ujian HTTPS", "Pautan peperiksaan HTTPS"),
+            "home.address_help" to listOf("Enter an HTTPS examination address. Plain HTTP is blocked.", "Enter an HTTPS examination address. Plain HTTP is blocked.", "Masukkan alamat ujian HTTPS. HTTP biasa diblokir.", "Masukkan alamat peperiksaan HTTPS. HTTP biasa disekat."),
             "home.file" to listOf("Input File", "Choose File", "Pilih Berkas", "Pilih Fail"),
             "home.link" to listOf("Input Link", "Open Link", "Buka Tautan", "Buka Pautan"),
             "home.scan_qr" to listOf("Scan QR", "Scan QR", "Pindai QR", "Imbas QR"),

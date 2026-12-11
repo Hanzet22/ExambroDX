@@ -31,18 +31,18 @@ This document maps each governing clause to its implementation and verification.
 
 | Clause | Requirement | Implementation | Verification |
 |---|---|---|---|
-| 2.1.1 / 11.3.3.1 | Keyboard | All controls are Material3 focusable components; no gesture-only operations | External keyboard / D-pad |
+| 2.1.1 / 11.3.3.1 | Keyboard | All controls are Material3 focusable components; no gesture-only operations; the exam-link field uses the IME Go action so software and external keyboards open the exam directly | External keyboard / D-pad |
 | 2.2.1 / 11.2.4.1 | Timing adjustable | Exam timer warns politely at five minutes and one minute before auto-submit (`examTimeoutWarningKey`); the time itself is proctor-controlled exam data | `ExamTimeoutWarningTest` + AppLanguage tests |
 | 2.3.1 / 2.3.3 | Animation from interactions | Intro card transitions are suppressed entirely when the system animator scale is 0 (`reducedMotion`) | Enable "Remove animations" / set Developer-options scales to 0 |
 | 2.4.6 / 2.4.7 | Headings and labels; focus visible | Headings everywhere; M3 default focus indicators; High Contrast strengthens them | Keyboard traversal |
-| 2.5.8 / 11.2.5.8 | Target size minimum | Action buttons request ≥48–52 dp, including settings/UA text buttons; M3 interactive components carry ≥48 dp touch targets | Layout inspection; buttons use `heightIn(min = 48.dp)` |
+| 2.5.8 / 11.2.5.8 | Target size minimum | Every action button in the shell (Home, browser controls, Settings, UA, Create/Import, Session) requests ≥48–52 dp; M3 interactive components carry ≥48 dp touch targets | Layout inspection; buttons use `heightIn(min = 48.dp)` |
 | — | No drag-only interactions | None exist | Code review |
 
 ### Understandable
 
 | Clause | Requirement | Implementation | Verification |
 |---|---|---|---|
-| 3.3.1 / 3.3.3 | Error identification and suggestion | Invalid HTTPS address, import failures, and package errors produce explicit text messages with the next safe action | Manual + copy review |
+| 3.3.1 / 3.3.3 | Error identification and suggestion | The exam-link field marks invalid non-blank input with `isError` plus persistent `supportingText` explaining the HTTPS rule; invalid HTTPS address, import failures, and package errors produce explicit text messages with the next safe action | Manual + copy review |
 | 3.3.2 | Labels or instructions | Every dialog and editor has title, help text, and hints | Copy review |
 | 3.2 / 11.3.4.x | Consistent, predictable navigation | Fixed bottom tab order; settings grouped by function | Code review |
 

@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -37,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -236,8 +239,14 @@ private fun HomePage(
             onValueChange = { linkDraft = it; onAddressChange(it) },
             modifier = Modifier.fillMaxWidth().testTag("home-exam-link"),
             singleLine = true,
+            isError = linkDraft.isNotBlank() && !linkDraft.startsWith("https://", ignoreCase = true),
             label = { Text(locale.text("home.exam_link")) },
-            placeholder = { Text("https://exam.example") }
+            placeholder = { Text("https://exam.example") },
+            supportingText = { Text(locale.text("home.address_help")) },
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+            keyboardActions = KeyboardActions(
+                onGo = { if (linkDraft.startsWith("https://", ignoreCase = true)) onOpen() }
+            )
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Button(onClick = onImportFile, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
@@ -293,11 +302,11 @@ private fun HomePage(
                     )
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = onBack, enabled = canGoBack,
-                            modifier = Modifier.weight(1f)) { Text(locale.text("browser.back")) }
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text(locale.text("browser.back")) }
                         Button(onClick = onForward, enabled = canGoForward,
-                            modifier = Modifier.weight(1f)) { Text(locale.text("browser.forward")) }
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text(locale.text("browser.forward")) }
                         Button(onClick = if (isLoading) onStop else onReload,
-                            modifier = Modifier.weight(1f)) {
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
                             Text(if (isLoading) locale.text("browser.stop") else locale.text("browser.reload"))
                         }
                     }
@@ -407,7 +416,7 @@ private fun SettingsPage(
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(AppLanguage.fromTag(language).text("settings.app_controls"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
                 Text(AppLanguage.fromTag(language).text("settings.screen_pinning_help"))
-                Button(onClick = onPinApp, modifier = Modifier.fillMaxWidth()) {
+                Button(onClick = onPinApp, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                     Text(AppLanguage.fromTag(language).text("settings.request_screen_pinning"))
                 }
                 TextButton(onClick = onOpenDiagnosticLogs, modifier = Modifier.heightIn(min = 48.dp)) {
@@ -419,7 +428,7 @@ private fun SettingsPage(
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(AppLanguage.fromTag(language).text("settings.website_data"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
                 Text(AppLanguage.fromTag(language).text("settings.data_help"))
-                Button(onClick = onClearWebsiteData, modifier = Modifier.fillMaxWidth()) {
+                Button(onClick = onClearWebsiteData, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                     Text(AppLanguage.fromTag(language).text("settings.clear_data"))
                 }
             }
@@ -567,7 +576,7 @@ private fun UserAgentPage(current: String, onApply: (String) -> Unit, language: 
                 Button(
                     onClick = { onApply(draft.trim()) },
                     enabled = draft.isBlank() || draft.trim().length >= 20,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                 ) { Text(AppLanguage.fromTag(language).text("ua.apply")) }
                 Text(AppLanguage.fromTag(language).text("ua.future"), style = MaterialTheme.typography.bodySmall)
             }
@@ -601,16 +610,16 @@ private fun CreateImportPage(
                 Text(locale.text("create.selected").replace("{value}", importedFileName), style = MaterialTheme.typography.bodySmall)
                 Text(locale.text("create.unlocked").replace("{value}", importedExamTitle), style = MaterialTheme.typography.bodySmall)
                 Text(locale.text("create.count").replace("{value}", importedQuestionCount.toString()), style = MaterialTheme.typography.bodySmall)
-                Button(onClick = onImportFile, modifier = Modifier.fillMaxWidth()) {
+                Button(onClick = onImportFile, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                     Text(locale.text("create.import_button"))
                 }
-                Button(onClick = onCreateEdx, modifier = Modifier.fillMaxWidth()) {
+                Button(onClick = onCreateEdx, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                     Text(locale.text("create.package"))
                 }
                 Button(
                     onClick = onStartExam,
                     enabled = importedQuestionCount > 0,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                 ) { Text(locale.text("create.start")) }
             }
         }
@@ -621,7 +630,7 @@ private fun CreateImportPage(
                 Button(
                     onClick = onCreateShortcut,
                     enabled = address.startsWith("https://", ignoreCase = true),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                 ) { Text(locale.text("create.shortcut_save")) }
             }
         }
