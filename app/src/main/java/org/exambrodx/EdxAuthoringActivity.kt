@@ -2,8 +2,10 @@ package org.exambrodx
 
 import android.app.AlertDialog
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.text.InputType
+import android.text.TextUtils
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.CheckBox
@@ -12,22 +14,42 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
+import java.io.ByteArrayOutputStream
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 import org.exambrodx.security.EdxExamDocument
 import org.exambrodx.security.EdxOption
+import org.exambrodx.security.EdxPackageCodec
 import org.exambrodx.security.EdxQuestion
 import org.exambrodx.security.EdxQuestionType
 
 /**
  * Standalone authoring surface for .edx exam content. Collects the exam
- * document and hands it back as JSON; password handling and AES packaging
- * remain in MainActivity so authoring state never touches key material.
+ * document and hands it back as JSON; final packaging stays in MainActivity.
+ * Existing .edx packages can be imported with their password, edited here,
+ * and re-exported through the normal save flow; the password is used only
+ * for decryption and is wiped immediately afterwards.
  */
 class EdxAuthoringActivity : ComponentActivity() {
     private lateinit var language: AppLanguage
     private val questions = mutableListOf<EdxQuestion>()
+    private var authoredTitle = ""
+    private var authoredDescription = ""
+    private var authoredInstructions = ""
+    private var authoredDurationText = ""
+    private var pendingImportUri: Uri? = null
+
+    private val importEdxDocument = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) {
+            return@registerForActivityResult
+        }
+        pendingImportUri = uri
+        promptImportPassword()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -49,20 +71,24 @@ class EdxAuthoringActivity : ComponentActivity() {
         val title = EditText(this).apply {
             hint = language.text("native.exam_title")
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            setText(authoredTitle)
         }
         val description = EditText(this).apply {
             hint = language.text("native.description_optional")
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
             minLines = 2
+            setText(authoredDescription)
         }
         val instructions = EditText(this).apply {
             hint = language.text("native.instructions_optional")
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
             minLines = 2
+            setText(authoredInstructions)
         }
         val durationMinutes = EditText(this).apply {
             hint = language.text("native.time_limit")
             inputType = InputType.TYPE_CLASS_NUMBER
+            setText(authoredDurationText)
         }
         val addQuestionButton = Button(this).apply {
             text = "${language.text("native.add_question")} — ${questions.size}"
@@ -73,6 +99,14 @@ class EdxAuthoringActivity : ComponentActivity() {
                 }
             }
         }
+        val reviewQuestionsButton = Button(this).apply {
+            text = "${language.text("authoring.review_questions")} — ${questions.size}"
+            setOnClickListener { showQuestionReviewDialog() }
+        }
+        val importEdxButton = Button(this).apply {
+            text = language.text("authoring.import_edx")
+            setOnClickListener { launchImport() }
+        }
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(8), dp(20), 0)
@@ -81,6 +115,8 @@ class EdxAuthoringActivity : ComponentActivity() {
             addView(instructions, matchWrap())
             addView(durationMinutes, matchWrap())
             addView(addQuestionButton, matchWrap())
+            addView(reviewQuestionsButton, matchWrap())
+            addView(importEdxButton, matchWrap())
         }
         AlertDialog.Builder(this)
             .setTitle(language.text("native.create_title"))
@@ -105,6 +141,10 @@ class EdxAuthoringActivity : ComponentActivity() {
         instructions: String,
         durationText: String
     ) {
+        authoredTitle = title
+        authoredDescription = description
+        authoredInstructions = instructions
+        authoredDurationText = durationText
         if (title.isBlank()) {
             Toast.makeText(this, language.text("native.question_needed"), Toast.LENGTH_LONG).show()
             showAuthoringDialog()
@@ -147,6 +187,40 @@ class EdxAuthoringActivity : ComponentActivity() {
         finish()
     }
 
+    private fun showQuestionReviewDialog() {
+        if (questions.isEmpty()) {
+            Toast.makeText(this, language.text("native.question_needed"), Toast.LENGTH_LONG).show()
+            return
+        }
+        val labels = questions.mapIndexed { index, question ->
+            "${index + 1}. ${question.prompt.take(80)} (${question.type})"
+        }
+        AlertDialog.Builder(this)
+            .setTitle(language.text("authoring.review_questions"))
+            .setItems(labels.toTypedArray()) { _, which ->
+                showQuestionActionDialog(which)
+            }
+            .setNegativeButton(language.text("native.cancel"), null)
+            .show()
+    }
+
+    private fun showQuestionActionDialog(index: Int) {
+        val options = arrayOf(language.text("authoring.edit"), language.text("authoring.delete"))
+        AlertDialog.Builder(this)
+            .setTitle(questions[index].prompt.take(120))
+            .setItems(options) { _, which ->
+                when (which) {
+                    0 -> showQuestionEditor(questions[index].type, index)
+                    else -> {
+                        questions.removeAt(index)
+                        showQuestionReviewDialog()
+                    }
+                }
+            }
+            .setNegativeButton(language.text("native.cancel"), null)
+            .show()
+    }
+
     private fun promptQuestionType(onSave: (EdxQuestion) -> Unit) {
         val types = arrayOf(
             language.text("native.single"),
@@ -163,33 +237,47 @@ class EdxAuthoringActivity : ComponentActivity() {
         AlertDialog.Builder(this)
             .setTitle(language.text("native.choose_type"))
             .setItems(types) { _, selected ->
-                showQuestionEditor(questionTypes[selected], onSave)
+                showQuestionEditor(questionTypes[selected], onSave = onSave)
             }
             .setNegativeButton(language.text("native.cancel"), null)
             .show()
     }
 
-    private fun showQuestionEditor(type: EdxQuestionType, onSave: (EdxQuestion) -> Unit) {
+    private fun showQuestionEditor(
+        type: EdxQuestionType,
+        editIndex: Int = -1,
+        onSave: ((EdxQuestion) -> Unit)? = null
+    ) {
+        val existing = questions.getOrNull(editIndex)
         val prompt = EditText(this).apply {
             hint = language.text("native.prompt")
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or
                 InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
             minLines = 2
+            setText(existing?.prompt.orEmpty())
         }
         val options = EditText(this).apply {
             hint = language.text("native.options")
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
             minLines = 4
-            setText("Option A\nOption B")
+            setText(
+                when {
+                    existing != null && existing.options.isNotEmpty() ->
+                        existing.options.joinToString("\n") { it.text }
+                    type == EdxQuestionType.SHORT_ANSWER -> ""
+                    else -> "Option A\nOption B"
+                }
+            )
+            isEnabled = type != EdxQuestionType.SHORT_ANSWER && type != EdxQuestionType.TRUE_FALSE
         }
         val points = EditText(this).apply {
             hint = language.text("native.points")
             inputType = InputType.TYPE_CLASS_NUMBER
-            setText("1")
+            setText((existing?.points ?: 1).toString())
         }
         val required = CheckBox(this).apply {
             text = language.text("native.required")
-            isChecked = true
+            isChecked = existing?.required ?: true
         }
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -240,25 +328,113 @@ class EdxAuthoringActivity : ComponentActivity() {
                     Toast.makeText(this, language.text("native.points_error"), Toast.LENGTH_LONG).show()
                     return@setPositiveButton
                 }
-                onSave(
-                    EdxQuestion(
-                        id = "q_${java.util.UUID.randomUUID().toString().replace("-", "")}",
-                        prompt = prompt.text.toString().trim(),
-                        type = type,
-                        required = required.isChecked,
-                        points = pointValue,
-                        options = optionTexts.mapIndexed { index, text ->
-                            EdxOption(
-                                id = if (type == EdxQuestionType.TRUE_FALSE) {
-                                    if (index == 0) "true" else "false"
-                                } else "o${index + 1}",
-                                text = text
-                            )
-                        }
-                    )
+                val question = EdxQuestion(
+                    id = existing?.id
+                        ?: "q_${java.util.UUID.randomUUID().toString().replace("-", "")}",
+                    prompt = prompt.text.toString().trim(),
+                    type = type,
+                    required = required.isChecked,
+                    points = pointValue,
+                    options = optionTexts.mapIndexed { index, text ->
+                        EdxOption(
+                            id = if (type == EdxQuestionType.TRUE_FALSE) {
+                                if (index == 0) "true" else "false"
+                            } else "o${index + 1}",
+                            text = text
+                        )
+                    }
                 )
+                if (onSave != null) {
+                    onSave(question)
+                } else if (editIndex >= 0) {
+                    questions[editIndex] = question
+                }
             }
             .show()
+    }
+
+    private fun launchImport() {
+        importEdxDocument.launch(arrayOf("application/vnd.exambrodx.edx", "application/octet-stream"))
+    }
+
+    private fun promptImportPassword() {
+        val password = EditText(this).apply {
+            hint = language.text("native.password_12")
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        AlertDialog.Builder(this)
+            .setTitle(language.text("native.unlock"))
+            .setMessage(language.text("native.unlock_help"))
+            .setView(password)
+            .setNegativeButton(language.text("native.cancel")) { _, _ ->
+                password.text.clear()
+                pendingImportUri = null
+            }
+            .setOnCancelListener {
+                password.text.clear()
+                pendingImportUri = null
+            }
+            .setPositiveButton(language.text("native.unlock_action")) { _, _ ->
+                val passwordChars = password.takePasswordChars()
+                val uri = pendingImportUri
+                pendingImportUri = null
+                if (uri == null) {
+                    passwordChars.fill('\u0000')
+                    return@setPositiveButton
+                }
+                Thread {
+                    val result = runCatching {
+                        val bytes = readPackageBytes(uri)
+                        try {
+                            EdxPackageCodec.inspect(bytes, passwordChars)
+                        } finally {
+                            bytes.fill(0)
+                        }
+                    }
+                    passwordChars.fill('\u0000')
+                    runOnUiThread {
+                        result.onSuccess { info ->
+                            questions.clear()
+                            questions.addAll(info.exam.questions)
+                            authoredTitle = info.exam.title
+                            authoredDescription = info.exam.description
+                            authoredInstructions = info.exam.instructions
+                            authoredDurationText = info.exam.durationSeconds
+                                ?.let { (it / 60).toString() }
+                                .orEmpty()
+                            Toast.makeText(
+                                this,
+                                "${questions.size} ${language.text("authoring.import_success")}",
+                                Toast.LENGTH_LONG
+                            ).show()
+                            showAuthoringDialog()
+                        }.onFailure { error ->
+                            Toast.makeText(
+                                this,
+                                "${language.text("authoring.import_failed")}: ${error.message ?: "unknown error"}",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    }
+                }.start()
+            }
+            .show()
+    }
+
+    private fun readPackageBytes(uri: Uri): ByteArray {
+        contentResolver.openInputStream(uri)?.use { input ->
+            val buffer = ByteArrayOutputStream()
+            val chunk = ByteArray(64 * 1024)
+            var total = 0
+            var read = input.read(chunk)
+            while (read >= 0) {
+                total += read
+                require(total <= MAX_IMPORT_BYTES) { "Package exceeds the 64 MB size limit." }
+                buffer.write(chunk, 0, read)
+                read = input.read(chunk)
+            }
+            return buffer.toByteArray()
+        } ?: error("Unable to read selected file.")
     }
 
     private fun matchWrap() = LinearLayout.LayoutParams(
@@ -268,11 +444,20 @@ class EdxAuthoringActivity : ComponentActivity() {
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()
 
+    private fun EditText.takePasswordChars(): CharArray {
+        val editable = text
+        val result = CharArray(editable.length)
+        TextUtils.getChars(editable, 0, editable.length, result, 0)
+        editable.clear()
+        return result
+    }
+
     companion object {
         const val EXTRA_LANGUAGE = "org.exambrodx.extra.LANGUAGE"
         const val EXTRA_EXAM_JSON = "org.exambrodx.extra.AUTHORED_EXAM_JSON"
         const val EXTRA_SUGGESTED_NAME = "org.exambrodx.extra.AUTHORED_NAME"
         private const val STATE_QUESTIONS = "org.exambrodx.state.AUTHORED_QUESTIONS"
+        private const val MAX_IMPORT_BYTES = 64 * 1024 * 1024
         private val FORMAT = Json { ignoreUnknownKeys = false }
     }
 }
