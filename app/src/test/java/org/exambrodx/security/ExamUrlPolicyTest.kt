@@ -31,6 +31,15 @@ class ExamUrlPolicyTest {
         assertFalse(ExamUrlPolicy.allowsMainFrameNavigation("https://attacker.test/", allowed))
     }
 
+    @Test fun sessionOriginPinsTheOpenedHost() {
+        assertTrue(ExamUrlPolicy.allowsSessionOrigin("https://exam.example/next?step=2", "EXAM.example"))
+        assertFalse(ExamUrlPolicy.allowsSessionOrigin("https://login.example/exam", "exam.example"))
+        assertFalse(ExamUrlPolicy.allowsSessionOrigin("http://exam.example/", "exam.example"))
+        assertFalse(ExamUrlPolicy.allowsSessionOrigin("https://exam.example/", "attacker.test"))
+        assertFalse(ExamUrlPolicy.allowsSessionOrigin("https://exam.example/", "not a host"))
+        assertFalse(ExamUrlPolicy.allowsSessionOrigin("not a url", "exam.example"))
+    }
+
     @Test fun rejectsNumericAndNonAsciiHostFormsInKotlinFallback() {
         for (url in listOf(
             "https://127.0.0.1/",

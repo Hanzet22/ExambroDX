@@ -98,6 +98,20 @@ pub fn allows_main_frame_navigation(raw: &str, allowed_hosts: &HashSet<String>) 
         .any(|entry| parse_allowed_host(entry).as_deref() == Some(target.origin.host.as_str()))
 }
 
+/// Real-time session continuity check: verify a navigation target still
+/// belongs to the exam origin captured when the session opened. The exact-host
+/// allowlist remains the authority for what may load; this check only reports
+/// that the examination moved to a different allowlisted origin.
+pub fn allows_session_origin(raw: &str, pinned_host: &str) -> bool {
+    let Some(pinned) = parse_allowed_host(pinned_host) else {
+        return false;
+    };
+    match parse_initial_url(raw) {
+        Some(target) => target.origin.host == pinned,
+        None => false,
+    }
+}
+
 fn validated_domain(url: &Url) -> Option<String> {
     let Host::Domain(domain) = url.host()? else {
         return None;
@@ -184,6 +198,31 @@ pub unsafe extern "C" fn edx_allows_main_frame_navigation(
     }
 
     allows_main_frame_navigation(raw, &normalized_hosts)
+}
+
+/// C ABI entry point for the real-time session-origin continuity check.
+///
+/// # Safety
+/// Both pointers must be null or point to valid NUL-terminated UTF-8 C strings.
+#[no_mangle]
+pub unsafe extern "C" fn edx_allows_session_origin(
+    raw_url: *const std::ffi::c_char,
+    pinned_host: *const std::ffi::c_char,
+) -> bool {
+    if raw_url.is_null() || pinned_host.is_null() {
+        return false;
+    }
+
+    let raw = match unsafe { std::ffi::CStr::from_ptr(raw_url) }.to_str() {
+        Ok(value) => value,
+        Err(_) => return false,
+    };
+    let pinned = match unsafe { std::ffi::CStr::from_ptr(pinned_host) }.to_str() {
+        Ok(value) => value,
+        Err(_) => return false,
+    };
+
+    allows_session_origin(raw, pinned)
 }
 
 #[cfg(test)]
@@ -332,5 +371,25 @@ mod tests {
         ] {
             assert!(parse_initial_url(input).is_none(), "accepted: {input}");
         }
+    }
+
+    #[test]
+    fn session_origin_pins_the_opened_host() {
+        assert!(allows_session_origin(
+            "https://example.com/exam?attempt=7",
+            "EXAMPLE.com"
+        ));
+        assert!(allows_session_origin(
+            "https://example.com:443/submit",
+            "example.com"
+        ));
+        assert!(!allows_session_origin(
+            "https://login.example.com/exam",
+            "example.com"
+        ));
+        assert!(!allows_session_origin("http://example.com/", "example.com"));
+        assert!(!allows_session_origin("https://evil.test/", "example.com"));
+        assert!(!allows_session_origin("https://example.com/", "not a host"));
+        assert!(!allows_session_origin("not a url", "example.com"));
     }
 }

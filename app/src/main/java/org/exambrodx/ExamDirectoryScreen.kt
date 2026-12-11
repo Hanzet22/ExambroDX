@@ -88,6 +88,17 @@ internal fun ExamDirectoryScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                Text(
+                    locale.text(
+                        if (NativeExamUrlPolicy.usesNativeEngine) {
+                            "directory.engine_native"
+                        } else {
+                            "directory.engine_fallback"
+                        }
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
                 OutlinedTextField(
                     value = filter,
                     onValueChange = { filter = it },

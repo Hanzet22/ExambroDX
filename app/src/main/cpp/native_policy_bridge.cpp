@@ -10,6 +10,11 @@ extern "C" bool edx_allows_main_frame_navigation(
     std::size_t host_count
 );
 
+extern "C" bool edx_allows_session_origin(
+    const char* raw_url,
+    const char* pinned_host
+);
+
 extern "C" JNIEXPORT jboolean JNICALL
 Java_org_exambrodx_security_NativeExamUrlPolicy_nativeAllowsMainFrameNavigation(
     JNIEnv* env,
@@ -56,6 +61,35 @@ Java_org_exambrodx_security_NativeExamUrlPolicy_nativeAllowsMainFrameNavigation(
         host_pointers.size()
     );
 
+    env->ReleaseStringUTFChars(raw_url, raw_chars);
+    return allowed ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_org_exambrodx_security_NativeExamUrlPolicy_nativeAllowsSessionOrigin(
+    JNIEnv* env,
+    jobject /* instance */,
+    jstring raw_url,
+    jstring pinned_host
+) {
+    if (raw_url == nullptr || pinned_host == nullptr) {
+        return JNI_FALSE;
+    }
+
+    const char* raw_chars = env->GetStringUTFChars(raw_url, nullptr);
+    if (raw_chars == nullptr) {
+        return JNI_FALSE;
+    }
+
+    const char* pinned_chars = env->GetStringUTFChars(pinned_host, nullptr);
+    if (pinned_chars == nullptr) {
+        env->ReleaseStringUTFChars(raw_url, raw_chars);
+        return JNI_FALSE;
+    }
+
+    const bool allowed = edx_allows_session_origin(raw_chars, pinned_chars);
+
+    env->ReleaseStringUTFChars(pinned_host, pinned_chars);
     env->ReleaseStringUTFChars(raw_url, raw_chars);
     return allowed ? JNI_TRUE : JNI_FALSE;
 }

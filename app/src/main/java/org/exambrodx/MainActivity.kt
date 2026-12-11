@@ -322,7 +322,10 @@ class MainActivity : ComponentActivity() {
                 if (!request.isMainFrame) return NavigationDecision.ALLOW
                 if (NativeExamUrlPolicy.allowsMainFrameNavigation(
                         request.uri.toString(), allowedHosts
-                    )) return NavigationDecision.ALLOW
+                    )) {
+                    notifyOriginDrift(request.uri.toString())
+                    return NavigationDecision.ALLOW
+                }
                 statusValue = "Blocked host or insecure top-level navigation."
                 Toast.makeText(
                     this@MainActivity,
@@ -617,6 +620,19 @@ class MainActivity : ComponentActivity() {
         examDirectoryLauncher.launch(intent)
     }
 
+    private fun notifyOriginDrift(target: String) {
+        val pinnedHost = examOrigin?.host ?: return
+        if (NativeExamUrlPolicy.allowsSessionOrigin(target, pinnedHost)) return
+        val targetHost = ExamUrlPolicy.parseInitialUrl(target)?.second?.host ?: return
+        statusValue = AppLanguage.fromTag(appLanguageValue).text("status.origin_changed")
+            .replace("{host}", targetHost)
+        DiagnosticLogStore.warn(
+            applicationContext,
+            "Security",
+            "Exam origin drifted from $pinnedHost to $targetHost during the session"
+        )
+    }
+
     private fun openAddress(rawAddress: String) {
         val parsed = ExamUrlPolicy.parseInitialUrl(rawAddress)
         if (parsed == null) {
@@ -706,7 +722,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onPause() {
         if (::browserEngine.isInitialized) {
-            ExamBridgeSnapshot.update(statusValue, browserEngine.currentUrl, allowedHosts.size)
+            ExamBridgeSnapshot.update(
+                statusValue,
+                browserEngine.currentUrl,
+                allowedHosts.size,
+                examOrigin?.host,
+                NativeExamUrlPolicy.usesNativeEngine
+            )
             browserEngine.onPause()
         }
         super.onPause()

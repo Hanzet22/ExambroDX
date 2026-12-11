@@ -56,6 +56,11 @@ object ExamUrlPolicy {
         return parsed.second.host in allowed
     }
 
+    fun allowsSessionOrigin(raw: String, pinnedHost: String): Boolean {
+        val pinned = parseAllowedHost(pinnedHost) ?: return false
+        return parseInitialUrl(raw)?.second?.host == pinned
+    }
+
     private fun rawAuthority(raw: String): String? {
         val separator = raw.indexOf("://")
         if (separator <= 0) return null
