@@ -54,7 +54,7 @@ object CommunityExamJson {
         return MappedExam(title, description, questions)
     }
 
-    private fun mapQuestion(index: Int, element: JsonElement, usedIds: MutableSetOf<String>): EdxQuestion {
+    private fun mapQuestion(index: Int, element: JsonElement, usedIds: MutableSet<String>): EdxQuestion {
         val entry = element.jsonObjectOrNull()
             ?: error("Question ${index + 1} is not a JSON object.")
         val prompt = entry.stringOf("question").orEmpty().trim()
@@ -109,7 +109,7 @@ object CommunityExamJson {
         )
     }
 
-    private fun uniqueQuestionId(index: Int, rawId: String?, usedIds: MutableSetOf<String>): String {
+    private fun uniqueQuestionId(index: Int, rawId: String?, usedIds: MutableSet<String>): String {
         val base = ID_CLEANUP.replace(rawId.orEmpty().trim(), "_")
             .trim('_')
             .take(MAX_ID_CHARS)
