@@ -51,34 +51,51 @@ jobs:
         with:
           gradle-version: '9.3.1'
 
-      - name: Decode release keystore from secrets
+      - name: Resolve release keystore
         env:
           KEYSTORE_B64: ${{ secrets.EXAMBRODX_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.EXAMBRODX_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.EXAMBRODX_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.EXAMBRODX_KEY_PASSWORD }}
+          PASSPHRASE: ${{ secrets.EXAMBRODX_RELEASE_PASSPHRASE }}
         run: |
           set -euo pipefail
-          if [ -z "$KEYSTORE_B64" ]; then
-            echo "SIGNED=false" >> "$GITHUB_ENV"
-            echo "::warning::EXAMBRODX_KEYSTORE_BASE64 is not configured; the release APK/AAB will be UNSIGNED and not installable. See docs/RELEASE.md."
+          if [ -n "$KEYSTORE_B64" ]; then
+            for required in KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+              if [ -z "${!required}" ]; then
+                echo "::error::$required secret is missing; configure all four EXAMBRODX_* keystore secrets per docs/RELEASE.md."
+                exit 1
+              fi
+            done
+            keystore_path="$RUNNER_TEMP/exambrodx-release.keystore"
+            printf '%s' "$KEYSTORE_B64" | base64 --decode > "$keystore_path"
+            {
+              echo "EXAMBRODX_KEYSTORE_FILE=$keystore_path"
+              echo "EXAMBRODX_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+              echo "EXAMBRODX_KEY_ALIAS=$KEY_ALIAS"
+              echo "EXAMBRODX_KEY_PASSWORD=$KEY_PASSWORD"
+              echo "SIGNED=true"
+            } >> "$GITHUB_ENV"
             exit 0
           fi
-          for required in "KEYSTORE_PASSWORD" "KEY_ALIAS" "KEY_PASSWORD"; do
-            if [ -z "${!required}" ]; then
-              echo "::error::$required secret is missing; configure all four EXAMBRODX_* secrets per docs/RELEASE.md."
+          if [ -f keystore/exambrodx-release.keystore.enc ]; then
+            if [ -z "$PASSPHRASE" ]; then
+              echo "::error::keystore/exambrodx-release.keystore.enc exists but EXAMBRODX_RELEASE_PASSPHRASE is not configured."
               exit 1
             fi
-          done
-          keystore_path="$RUNNER_TEMP/exambrodx-release.keystore"
-          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$keystore_path"
-          {
-            echo "EXAMBRODX_KEYSTORE_FILE=$keystore_path"
-            echo "EXAMBRODX_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
-            echo "EXAMBRODX_KEY_ALIAS=$KEY_ALIAS"
-            echo "EXAMBRODX_KEY_PASSWORD=$KEY_PASSWORD"
-            echo "SIGNED=true"
-          } >> "$GITHUB_ENV"
+            bundle_dir="$RUNNER_TEMP/keystore-bundle"
+            mkdir -p "$bundle_dir"
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 \
+              -in keystore/exambrodx-release.keystore.enc \
+              -pass env:PASSPHRASE \
+              | tar -xzf - -C "$bundle_dir"
+            python3 -c "import json,sys;creds=json.load(open(sys.argv[1]));print('EXAMBRODX_KEYSTORE_FILE=%s/exambrodx-release.keystore' % sys.argv[2]);print('EXAMBRODX_KEYSTORE_PASSWORD='+creds['store_password']);print('EXAMBRODX_KEY_ALIAS='+creds['key_alias']);print('EXAMBRODX_KEY_PASSWORD='+creds['key_password'])" \
+              "$bundle_dir/credentials.json" "$bundle_dir" >> "$GITHUB_ENV"
+            echo "SIGNED=true" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          echo "SIGNED=false" >> "$GITHUB_ENV"
+          echo "::warning::No signing material found (neither EXAMBRODX_KEYSTORE_BASE64 nor an encrypted keystore with EXAMBRODX_RELEASE_PASSPHRASE). The release will be published UNSIGNED and not installable. See docs/RELEASE.md."
 
       - name: Build signed release APK and AAB
         run: >-
