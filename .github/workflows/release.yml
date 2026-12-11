@@ -89,7 +89,7 @@ jobs:
               -in keystore/exambrodx-release.keystore.enc \
               -pass env:PASSPHRASE \
               | tar -xzf - -C "$bundle_dir"
-            python3 -c "import json,sys;creds=json.load(open(sys.argv[1]));print('EXAMBRODX_KEYSTORE_FILE=%s/exambrodx-release.keystore' % sys.argv[2]);print('EXAMBRODX_KEYSTORE_PASSWORD='+creds['store_password']);print('EXAMBRODX_KEY_ALIAS='+creds['key_alias']);print('EXAMBRODX_KEY_PASSWORD='+creds['key_password'])" \
+            python3 -c "import json,sys;creds=json.load(open(sys.argv[1]));print('EXAMBRODX_KEYSTORE_FILE=%s/exambrodx-release.keystore' % sys.argv[2]);print('EXAMBRODX_KEYSTORE_PASSWORD='+creds['store_password']);print('EXAMBRODX_KEY_ALIAS='+creds['key_alias']);print('EXAMBRODX_KEY_PASSWORD='+creds['store_password'])" \
               "$bundle_dir/credentials.json" "$bundle_dir" >> "$GITHUB_ENV"
             echo "SIGNED=true" >> "$GITHUB_ENV"
             exit 0

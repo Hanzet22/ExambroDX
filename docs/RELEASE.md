@@ -79,6 +79,11 @@ Without any signing material the release build stays unsigned and the release
 workflow publishes it as a **pre-release** with a warning instead of a
 production release.
 
+Note: PKCS#12 keystores do not support different store and key passwords —
+keytool encrypts the key with the store password. The bootstrap flow shares
+one random password between both, and the release workflow uses the store
+password as the key password when reading the decrypted keystore.
+
 ## Verifying a download
 
 ```bash

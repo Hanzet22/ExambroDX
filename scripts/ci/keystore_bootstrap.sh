@@ -13,29 +13,28 @@ fi
 bundle_dir=$(mktemp -d)
 trap 'rm -rf "$bundle_dir"' EXIT
 
-store_password=$(openssl rand -hex 24)
-key_password=$(openssl rand -hex 24)
+bundle_password=$(openssl rand -hex 24)
 
 keytool -genkeypair -v \
   -keystore "$bundle_dir/exambrodx-release.keystore" \
   -alias exambrodx \
   -keyalg RSA -keysize 2048 -validity 10950 \
   -storetype PKCS12 \
-  -storepass "$store_password" \
-  -keypass "$key_password" \
+  -storepass "$bundle_password" \
+  -keypass "$bundle_password" \
   -dname "CN=ExambroDX, OU=ExambroDX, O=ExambroDX, L=Dumai, ST=Riau, C=ID"
 
-python3 - "$bundle_dir" "$store_password" "$key_password" <<'PY'
+python3 - "$bundle_dir" "$bundle_password" <<'PY'
 import json
 import sys
 
-bundle_dir, store_password, key_password = sys.argv[1:4]
+bundle_dir, bundle_password = sys.argv[1:3]
 with open(f"{bundle_dir}/credentials.json", "w", encoding="utf-8") as handle:
     json.dump(
         {
             "key_alias": "exambrodx",
-            "store_password": store_password,
-            "key_password": key_password,
+            "store_password": bundle_password,
+            "key_password": bundle_password,
         },
         handle,
     )
