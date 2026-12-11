@@ -43,6 +43,7 @@ object EdxPackageCodec {
     private const val MAX_PACKAGE_BYTES = 64 * 1024 * 1024
     private const val MAX_ENTRY_BYTES = 2 * 1024 * 1024
     private const val MAX_ENTRIES = 64
+    private val SUPPORTED_MANIFEST_VERSIONS = setOf(1, 2)
     private val random = SecureRandom()
 
     data class PackageInfo(
@@ -56,7 +57,7 @@ object EdxPackageCodec {
         exam.validate(allowDraft = false)
         val normalizedExam = exam.copy(title = exam.title.trim(), description = exam.description.trim())
         val safeTitle = normalizedExam.title
-        val manifest = """{"format":"edx","version":1,"title":"${jsonEscape(safeTitle)}","description":"${jsonEscape(exam.description.trim())}","encryption":"AES-256-GCM","createdAt":"${java.time.Instant.now()}"}"""
+        val manifest = """{"format":"edx","version":2,"title":"${jsonEscape(safeTitle)}","description":"${jsonEscape(exam.description.trim())}","encryption":"AES-256-GCM","createdAt":"${java.time.Instant.now()}"}"""
         val output = WipingByteArrayOutputStream()
         val plainZip = try {
             ZipOutputStream(output).use { zip ->
@@ -158,9 +159,10 @@ object EdxPackageCodec {
             require(manifestObject.keys == setOf(
                 "format", "version", "title", "description", "encryption", "createdAt"
             )) { "Manifest contains missing or unsupported fields." }
+            val manifestVersion = manifestObject["version"]?.jsonPrimitive?.int
             require(
                 manifestObject["format"]?.jsonPrimitive?.content == "edx" &&
-                    manifestObject["version"]?.jsonPrimitive?.int == 1 &&
+                    manifestVersion != null && manifestVersion in SUPPORTED_MANIFEST_VERSIONS &&
                     manifestObject["encryption"]?.jsonPrimitive?.content == "AES-256-GCM"
             ) { "Unsupported EDX manifest version." }
             val title = manifestObject["title"]?.jsonPrimitive?.content.orEmpty()

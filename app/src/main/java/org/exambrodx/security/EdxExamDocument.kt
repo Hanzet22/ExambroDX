@@ -26,7 +26,9 @@ data class EdxQuestion(
     val type: EdxQuestionType,
     val options: List<EdxOption> = emptyList(),
     val required: Boolean = true,
-    val points: Int = 1
+    val points: Int = 1,
+    val answerKey: List<String> = emptyList(),
+    val explanation: String = ""
 )
 
 @Serializable
@@ -54,6 +56,34 @@ data class EdxExamDocument(
                 "Each question prompt must contain 1–4,000 characters."
             }
             require(question.points in 1..100) { "Question points must be between 1 and 100." }
+            require(question.explanation.length <= 2_000) { "A question explanation is limited to 2,000 characters." }
+            val answerKeyEntries = mutableSetOf<String>()
+            question.answerKey.forEach { key ->
+                require(key.isNotBlank() && key.length <= 500) {
+                    "Answer key entries must contain 1–500 characters."
+                }
+                require(answerKeyEntries.add(key)) { "Answer key entries must be unique." }
+            }
+            when (question.type) {
+                EdxQuestionType.SINGLE_CHOICE, EdxQuestionType.TRUE_FALSE -> {
+                    require(question.answerKey.size <= 1) {
+                        "Single-answer questions accept at most one answer key entry."
+                    }
+                    question.answerKey.forEach { key ->
+                        require(question.options.any { it.id == key }) {
+                            "Answer key entries must reference existing options."
+                        }
+                    }
+                }
+                EdxQuestionType.MULTIPLE_CHOICE -> question.answerKey.forEach { key ->
+                    require(question.options.any { it.id == key }) {
+                        "Answer key entries must reference existing options."
+                    }
+                }
+                EdxQuestionType.SHORT_ANSWER -> require(question.answerKey.size <= 20) {
+                    "Short-answer questions accept at most 20 answer key entries."
+                }
+            }
             when (question.type) {
                 EdxQuestionType.SINGLE_CHOICE, EdxQuestionType.MULTIPLE_CHOICE -> {
                     require(question.options.size in 2..10) { "Choice questions need 2–10 options." }

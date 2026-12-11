@@ -70,12 +70,14 @@ Companion to `docs/EDX_FORMAT_V1.md`.
 
 ## Recommendations (priority order)
 
-1. **`.edx` v2: optional `answerKey` + `explanation`** — encrypted with the
-   rest of the package; enables local auto-scoring and matches every
-   ecosystem format's capability set while keeping v1 packages readable
-   (v2 fields optional in the validator).
+1. **`.edx` v2: optional `answerKey` + `explanation`** — ✅ IMPLEMENTED.
+   Encrypted with the rest of the package; enables local auto-scoring and
+   matches every ecosystem format's capability set while keeping v1 packages
+   readable (v2 fields optional in the validator; new packages write manifest
+   `version: 2` and the inspector still accepts `version: 1`).
 2. **Import mapper for the community JSON shape** (`exam`/`questions[]`)
-   in the authoring screen, reusing the just-shipped import-to-edit flow.
+   in the authoring screen — ✅ IMPLEMENTED (`CommunityExamJson`), including
+   answer-index → encrypted answer key conversion and TRUE_FALSE detection.
 3. **CSV/Excel template import** — biggest teacher-adoption win, matches CBT
    conventions (columns above); needs an .xlsx parser dependency or CSV-only
    first pass.

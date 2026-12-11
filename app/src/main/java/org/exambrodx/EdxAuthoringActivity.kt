@@ -51,6 +51,55 @@ class EdxAuthoringActivity : ComponentActivity() {
         promptImportPassword()
     }
 
+    private val importJsonDocument = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) {
+            return@registerForActivityResult
+        }
+        Thread {
+            val result = runCatching {
+                readImportText(uri)?.let { text -> CommunityExamJson.parse(text) }
+                    ?: error("Unable to read selected file.")
+            }
+            runOnUiThread {
+                result.onSuccess { mapped ->
+                    val exam = EdxExamDocument(
+                        title = mapped.title,
+                        description = mapped.description,
+                        questions = mapped.questions
+                    )
+                    val validation = runCatching { exam.validate(allowDraft = false) }
+                    if (validation.isFailure) {
+                        Toast.makeText(
+                            this,
+                            "${language.text("authoring.json_import_failed")}: " +
+                                (validation.exceptionOrNull()?.message ?: "unknown error"),
+                            Toast.LENGTH_LONG
+                        ).show()
+                        return@runOnUiThread
+                    }
+                    questions.clear()
+                    questions.addAll(mapped.questions)
+                    authoredTitle = mapped.title
+                    authoredDescription = mapped.description
+                    Toast.makeText(
+                        this,
+                        "${questions.size} ${language.text("authoring.json_import_success")}",
+                        Toast.LENGTH_LONG
+                    ).show()
+                    showAuthoringDialog()
+                }.onFailure { error ->
+                    Toast.makeText(
+                        this,
+                        "${language.text("authoring.json_import_failed")}: ${error.message ?: "unknown error"}",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }.start()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         language = AppLanguage.fromTag(intent.getStringExtra(EXTRA_LANGUAGE))
@@ -107,6 +156,10 @@ class EdxAuthoringActivity : ComponentActivity() {
             text = language.text("authoring.import_edx")
             setOnClickListener { launchImport() }
         }
+        val importJsonButton = Button(this).apply {
+            text = language.text("authoring.import_json")
+            setOnClickListener { launchJsonImport() }
+        }
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(8), dp(20), 0)
@@ -117,6 +170,7 @@ class EdxAuthoringActivity : ComponentActivity() {
             addView(addQuestionButton, matchWrap())
             addView(reviewQuestionsButton, matchWrap())
             addView(importEdxButton, matchWrap())
+            addView(importJsonButton, matchWrap())
         }
         AlertDialog.Builder(this)
             .setTitle(language.text("native.create_title"))
@@ -275,6 +329,19 @@ class EdxAuthoringActivity : ComponentActivity() {
             inputType = InputType.TYPE_CLASS_NUMBER
             setText((existing?.points ?: 1).toString())
         }
+        val answerKey = EditText(this).apply {
+            hint = language.text("native.answer_key")
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            minLines = if (type == EdxQuestionType.SHORT_ANSWER) 2 else 1
+            setText(existing?.answerKey.toKeyFieldText(type))
+        }
+        val explanation = EditText(this).apply {
+            hint = language.text("native.explanation")
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            minLines = 2
+            setText(existing?.explanation.orEmpty())
+        }
         val required = CheckBox(this).apply {
             text = language.text("native.required")
             isChecked = existing?.required ?: true
@@ -287,6 +354,8 @@ class EdxAuthoringActivity : ComponentActivity() {
                 addView(options, matchWrap())
             }
             addView(points, matchWrap())
+            addView(answerKey, matchWrap())
+            addView(explanation, matchWrap())
             addView(required, matchWrap())
         }
         val heading = when (type) {
@@ -328,6 +397,26 @@ class EdxAuthoringActivity : ComponentActivity() {
                     Toast.makeText(this, language.text("native.points_error"), Toast.LENGTH_LONG).show()
                     return@setPositiveButton
                 }
+                val optionIds = optionTexts.mapIndexed { index, _ ->
+                    if (type == EdxQuestionType.TRUE_FALSE) {
+                        if (index == 0) "true" else "false"
+                    } else "o${index + 1}"
+                }
+                val parsedAnswerKey = when (type) {
+                    EdxQuestionType.SHORT_ANSWER -> answerKey.text.toString().lineSequence()
+                        .map(String::trim).filter(String::isNotBlank).toList()
+                    else -> {
+                        val entries = answerKey.text.toString().split(',')
+                            .map(String::trim).filter(String::isNotBlank)
+                        val numbers = entries.map(String::toIntOrNull)
+                        val invalid = numbers.any { parsed -> parsed == null || parsed < 1 || parsed > optionIds.size }
+                        if (invalid) {
+                            Toast.makeText(this, language.text("native.answer_key_error"), Toast.LENGTH_LONG).show()
+                            return@setPositiveButton
+                        }
+                        numbers.map { optionIds[requireNotNull(it) - 1] }
+                    }
+                }
                 val question = EdxQuestion(
                     id = existing?.id
                         ?: "q_${java.util.UUID.randomUUID().toString().replace("-", "")}",
@@ -336,13 +425,10 @@ class EdxAuthoringActivity : ComponentActivity() {
                     required = required.isChecked,
                     points = pointValue,
                     options = optionTexts.mapIndexed { index, text ->
-                        EdxOption(
-                            id = if (type == EdxQuestionType.TRUE_FALSE) {
-                                if (index == 0) "true" else "false"
-                            } else "o${index + 1}",
-                            text = text
-                        )
-                    }
+                        EdxOption(id = optionIds[index], text = text)
+                    },
+                    answerKey = parsedAnswerKey,
+                    explanation = explanation.text.toString().trim()
                 )
                 if (onSave != null) {
                     onSave(question)
@@ -355,6 +441,26 @@ class EdxAuthoringActivity : ComponentActivity() {
 
     private fun launchImport() {
         importEdxDocument.launch(arrayOf("application/vnd.exambrodx.edx", "application/octet-stream"))
+    }
+
+    private fun launchJsonImport() {
+        importJsonDocument.launch(arrayOf("application/json", "application/octet-stream", "text/*"))
+    }
+
+    private fun readImportText(uri: Uri): String? {
+        contentResolver.openInputStream(uri)?.use { input ->
+            val buffer = ByteArrayOutputStream()
+            val chunk = ByteArray(64 * 1024)
+            var total = 0
+            var read = input.read(chunk)
+            while (read >= 0) {
+                total += read
+                require(total <= MAX_IMPORT_TEXT_BYTES) { "The JSON exam exceeds the 8 MB size limit." }
+                buffer.write(chunk, 0, read)
+                read = input.read(chunk)
+            }
+            return buffer.toString("UTF-8")
+        } ?: return null
     }
 
     private fun promptImportPassword() {
@@ -437,6 +543,20 @@ class EdxAuthoringActivity : ComponentActivity() {
         } ?: error("Unable to read selected file.")
     }
 
+    private fun List<String>?.toKeyFieldText(type: EdxQuestionType): String = when (this) {
+        null -> ""
+        else -> when (type) {
+            EdxQuestionType.SHORT_ANSWER -> joinToString("\n")
+            else -> mapNotNull { key ->
+                when (key) {
+                    "true" -> "1"
+                    "false" -> "2"
+                    else -> key.removePrefix("o").toIntOrNull()?.toString()
+                }
+            }.joinToString(", ")
+        }
+    }
+
     private fun matchWrap() = LinearLayout.LayoutParams(
         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
     )
@@ -458,6 +578,7 @@ class EdxAuthoringActivity : ComponentActivity() {
         const val EXTRA_SUGGESTED_NAME = "org.exambrodx.extra.AUTHORED_NAME"
         private const val STATE_QUESTIONS = "org.exambrodx.state.AUTHORED_QUESTIONS"
         private const val MAX_IMPORT_BYTES = 64 * 1024 * 1024
+        private const val MAX_IMPORT_TEXT_BYTES = 8 * 1024 * 1024
         private val FORMAT = Json { ignoreUnknownKeys = false }
     }
 }
