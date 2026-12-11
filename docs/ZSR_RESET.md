@@ -58,9 +58,11 @@ Before `clearApplicationUserData()` is invoked, the application:
 
 Everything else (runtime permissions, WebView data, files, databases, preferences, logs) is revoked or destroyed by `clearApplicationUserData()` itself.
 
-## Proctor Version gate
+## Built into the student application, local by design
 
-In the student application ZSR is available from Settings. In the planned **Proctor Version**, ZSR will be gated behind the proctor exit code so only the proctor can trigger a device zero-state reset during an exam session. The wipe itself will also gain a pre-wipe diagnostic export step (crash traces and diagnostic logs shared out before destruction) in that phase.
+ZSR is a built-in system of the student application and runs entirely on the student device. The proctor has no remote control over it: there is no server, no push command, and no administrative channel that can trigger the reset. The proctor's only involvement is handing the student a short verification token, which the student must type after pressing Finish; the application itself performs every step of the wipe locally.
+
+In the planned **Proctor Version**, the same built-in system will additionally be gated behind the proctor exit code and will gain a pre-wipe diagnostic export step (crash traces and diagnostic logs shared out before destruction). The execution still stays local to the student device.
 
 ## Implementation
 
