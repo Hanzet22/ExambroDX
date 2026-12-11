@@ -33,14 +33,43 @@ Two confirmations gate the wipe:
 
 If the system refuses the wipe, the user sees a failure message and can retry or uninstall manually.
 
+## Exit gate during an exam
+
+The primary ZSR path during an examination is the **Finish** button in the top-right corner of the exam session screen:
+
+1. The student presses **Finish**. A dialog demands the token provided by the proctor.
+2. The application verifies the token offline with `ZsrExitGate` (HMAC-SHA256).
+3. On success the pre-wipe sequence runs and the wipe starts. On failure the session stays locked and a rejection message is shown.
+
+### Token mechanism
+
+- The `.edx` package may carry a `zsrSecret` (16–128 characters of `[A-Za-z0-9+/=_-]`). Packages without a secret fall back to the documented default secret, which is intended for trials only; real deployments must set a per-exam secret.
+- The expected token is the first 10 uppercase hex characters of `HMAC-SHA256(secret, "exambrodx-zsr-exit")`.
+- The Proctor Version will generate these tokens from the same secret so the proctor never has to compute them by hand.
+- Comparison is constant-time (`MessageDigest.isEqual`) and case-insensitive with surrounding whitespace trimmed.
+
+### Pre-wipe sequence
+
+Before `clearApplicationUserData()` is invoked, the application:
+
+1. Leaves screen pinning (`stopLockTask()`).
+2. Cancels all app notifications.
+3. Removes all dynamic shortcuts.
+
+Everything else (runtime permissions, WebView data, files, databases, preferences, logs) is revoked or destroyed by `clearApplicationUserData()` itself.
+
 ## Proctor Version gate
 
 In the student application ZSR is available from Settings. In the planned **Proctor Version**, ZSR will be gated behind the proctor exit code so only the proctor can trigger a device zero-state reset during an exam session. The wipe itself will also gain a pre-wipe diagnostic export step (crash traces and diagnostic logs shared out before destruction) in that phase.
 
 ## Implementation
 
-- `app/src/main/java/org/exambrodx/platform/ZeroStateReset.kt` — the two operations (`wipeAllData`, `requestSystemUninstall`) and their results.
-- `app/src/main/java/org/exambrodx/MainActivity.kt` — the two confirmation dialogs and status reporting.
+- `app/src/main/java/org/exambrodx/platform/ZeroStateReset.kt` — the two operations (`wipeAllData`, `requestSystemUninstall`), the pre-wipe sequence, and their results.
+- `app/src/main/java/org/exambrodx/platform/ZsrExitGate.kt` — offline HMAC-SHA256 token verification for the exit gate.
+- `app/src/main/java/org/exambrodx/ExamSessionActivity.kt` — the Finish button handler and proctor-token dialog.
+- `app/src/main/java/org/exambrodx/ExamSessionScreen.kt` — the top-right Finish button.
+- `app/src/main/java/org/exambrodx/security/EdxExamDocument.kt` — the optional `zsrSecret` field on the `.edx` exam document.
+- `app/src/main/java/org/exambrodx/MainActivity.kt` — the Settings confirmation dialogs and status reporting.
 - `app/src/main/java/org/exambrodx/ExambroBrowserScreen.kt` — the ZSR settings card.
 
 ## Testing notes

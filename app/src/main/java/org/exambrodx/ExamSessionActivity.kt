@@ -1,9 +1,14 @@
 package org.exambrodx
 
+import android.app.AlertDialog
 import android.os.Bundle
+import android.text.InputType
+import android.widget.EditText
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import org.exambrodx.platform.ZeroStateReset
+import org.exambrodx.platform.ZsrExitGate
 import org.exambrodx.security.EdxExamDocument
 
 class ExamSessionActivity : ComponentActivity() {
@@ -29,9 +34,30 @@ class ExamSessionActivity : ComponentActivity() {
                 language = language.tag,
                 appearanceProfile = profile,
                 nativeTypefaceProfile = nativeTypefaceProfile,
-                onExit = { finish() }
+                onExit = { finish() },
+                onFinish = { confirmZeroStateToken(exam) }
             )
         }
+    }
+
+    private fun confirmZeroStateToken(exam: EdxExamDocument) {
+        val language = AppLanguage.fromTag(intent.getStringExtra(EXTRA_LANGUAGE))
+        val input = EditText(this)
+        input.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        input.hint = language.text("zsr.token_hint")
+        AlertDialog.Builder(this)
+            .setTitle(language.text("zsr.token_title"))
+            .setView(input)
+            .setNegativeButton(language.text("native.cancel"), null)
+            .setPositiveButton(language.text("zsr.finish")) { _, _ ->
+                if (ZsrExitGate.tokenMatches(exam.zsrSecret, input.text.toString())) {
+                    Toast.makeText(this, language.text("zsr.exit_started"), Toast.LENGTH_LONG).show()
+                    ZeroStateReset.wipeAllData(this)
+                } else {
+                    Toast.makeText(this, language.text("zsr.token_invalid"), Toast.LENGTH_LONG).show()
+                }
+            }
+            .show()
     }
 
     companion object {

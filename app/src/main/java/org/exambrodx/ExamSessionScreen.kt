@@ -53,7 +53,8 @@ internal fun ExamSessionScreen(
     language: String,
     appearanceProfile: AppearanceProfile,
     nativeTypefaceProfile: NativeTypefaceProfile,
-    onExit: () -> Unit
+    onExit: () -> Unit,
+    onFinish: () -> Unit
 ) {
     var answers by rememberSaveable { mutableStateOf(emptyMap<String, String>()) }
     var submitted by rememberSaveable { mutableStateOf(false) }
@@ -92,7 +93,14 @@ internal fun ExamSessionScreen(
                 modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(locale.text("session.title"), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(locale.text("session.title"), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
+                    TextButton(onClick = onFinish) { Text(locale.text("zsr.finish")) }
+                }
                 Text(exam.title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
                 if (exam.description.isNotBlank()) Text(exam.description)
                 if (exam.instructions.isNotBlank()) {

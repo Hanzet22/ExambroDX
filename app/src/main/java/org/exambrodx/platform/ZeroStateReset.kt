@@ -2,8 +2,10 @@ package org.exambrodx.platform
 
 import android.app.Activity
 import android.app.ActivityManager
+import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ShortcutManager
 import android.net.Uri
 
 /**
@@ -29,6 +31,11 @@ object ZeroStateReset {
     }
 
     fun wipeAllData(activity: Activity): Result {
+        runCatching { activity.stopLockTask() }
+        runCatching {
+            (activity.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager)?.cancelAll()
+        }
+        runCatching { activity.getSystemService(ShortcutManager::class.java)?.removeAllDynamicShortcuts() }
         val activityManager = activity.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
             ?: return Result.Unavailable
         return if (activityManager.clearApplicationUserData()) {

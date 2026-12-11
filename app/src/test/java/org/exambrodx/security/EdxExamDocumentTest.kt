@@ -31,6 +31,23 @@ class EdxExamDocumentTest {
         EdxExamDocument(title = "Draft").validate(allowDraft = false)
     }
 
+    @Test
+    fun jsonRoundTripPreservesZsrSecret() {
+        val exam = EdxExamDocument(title = "Ujian ZSR", zsrSecret = "a1b2c3d4e5f6g7h8")
+        assertEquals(exam, EdxExamDocument.fromJson(exam.toJson()))
+        assertEquals("", EdxExamDocument.fromJson("{\"title\":\"Legacy\"}").zsrSecret)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsTooShortZsrSecret() {
+        EdxExamDocument(title = "Ujian", zsrSecret = "short").validate()
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsZsrSecretWithIllegalCharacters() {
+        EdxExamDocument(title = "Ujian", zsrSecret = "has space in the secret value here").validate()
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun rejectsMalformedTrueFalseOptions() {
         val question = EdxQuestion(
