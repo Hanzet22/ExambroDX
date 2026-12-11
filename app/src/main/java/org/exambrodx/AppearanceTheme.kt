@@ -124,7 +124,7 @@ private val ExambroShapes = Shapes(
     large = RoundedCornerShape(20.dp)
 )
 
-private val LightScheme = lightColorScheme(
+internal val LightScheme = lightColorScheme(
     primary = Color(0xFF2457C5),
     onPrimary = Color(0xFFFFFFFF),
     primaryContainer = Color(0xFFDCE6FF),
@@ -142,7 +142,7 @@ private val LightScheme = lightColorScheme(
     onError = Color(0xFFFFFFFF)
 )
 
-private val IpsBlackScheme = darkColorScheme(
+internal val IpsBlackScheme = darkColorScheme(
     primary = Color(0xFF9ABEFF),
     onPrimary = Color(0xFF09234D),
     primaryContainer = Color(0xFF1D3B68),
@@ -160,7 +160,7 @@ private val IpsBlackScheme = darkColorScheme(
     onError = Color(0xFF690005)
 )
 
-private val AmoledBlackScheme = darkColorScheme(
+internal val AmoledBlackScheme = darkColorScheme(
     primary = Color(0xFFB5C8FF),
     onPrimary = Color(0xFF102B60),
     primaryContainer = Color(0xFF294780),
@@ -178,7 +178,7 @@ private val AmoledBlackScheme = darkColorScheme(
     onError = Color(0xFF690005)
 )
 
-private val SuperAmoledBlackScheme = darkColorScheme(
+internal val SuperAmoledBlackScheme = darkColorScheme(
     primary = Color(0xFF8FC7FF),
     onPrimary = Color(0xFF002F4D),
     primaryContainer = Color(0xFF004A70),
@@ -196,7 +196,7 @@ private val SuperAmoledBlackScheme = darkColorScheme(
     onError = Color(0xFF690005)
 )
 
-private val BlackNormalScheme = darkColorScheme(
+internal val BlackNormalScheme = darkColorScheme(
     primary = Color(0xFFADC6FF),
     onPrimary = Color(0xFF102F60),
     primaryContainer = Color(0xFF294777),
@@ -214,7 +214,7 @@ private val BlackNormalScheme = darkColorScheme(
     onError = Color(0xFF601410)
 )
 
-private val HighContrastDarkScheme = darkColorScheme(
+internal val HighContrastDarkScheme = darkColorScheme(
     primary = Color(0xFFFFFF00),
     onPrimary = Color(0xFF000000),
     primaryContainer = Color(0xFF242400),
@@ -232,7 +232,7 @@ private val HighContrastDarkScheme = darkColorScheme(
     onError = Color(0xFF000000)
 )
 
-private val HighContrastLightScheme = lightColorScheme(
+internal val HighContrastLightScheme = lightColorScheme(
     primary = Color(0xFF001F8A),
     onPrimary = Color(0xFFFFFFFF),
     primaryContainer = Color(0xFFE2E8FF),

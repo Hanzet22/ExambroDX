@@ -47,6 +47,18 @@ import org.exambrodx.security.EdxExamDocument
 import org.exambrodx.security.EdxQuestion
 import org.exambrodx.security.EdxQuestionType
 
+/**
+ * WCAG 2.2.1 (Timing Adjustable) / EN 301 549 11.2.4.1: well before an exam
+ * timer runs out, the student is warned politely at five minutes and one
+ * minute remaining. Returns the i18n key for the warning at exactly those
+ * marks, or null for every other second.
+ */
+internal fun examTimeoutWarningKey(remainingSeconds: Int): String? = when (remainingSeconds) {
+    300 -> "session.time_warning_5m"
+    60 -> "session.time_warning_1m"
+    else -> null
+}
+
 @Composable
 internal fun ExamSessionScreen(
     exam: EdxExamDocument,
@@ -60,6 +72,7 @@ internal fun ExamSessionScreen(
     var submitted by rememberSaveable { mutableStateOf(false) }
     var timedOut by rememberSaveable { mutableStateOf(false) }
     var showSubmitConfirmation by rememberSaveable { mutableStateOf(false) }
+    var timeoutWarningKey by rememberSaveable { mutableStateOf<String?>(null) }
     var remainingSeconds by rememberSaveable { mutableIntStateOf(exam.durationSeconds ?: -1) }
     var deadlineElapsedRealtime by rememberSaveable {
         mutableLongStateOf(exam.durationSeconds?.let { SystemClock.elapsedRealtime() + it * 1_000L } ?: -1L)
@@ -75,6 +88,7 @@ internal fun ExamSessionScreen(
             val remainingMillis = deadlineElapsedRealtime - SystemClock.elapsedRealtime()
             val seconds = ((remainingMillis.coerceAtLeast(0L) + 999L) / 1_000L).toInt()
             remainingSeconds = seconds
+            examTimeoutWarningKey(seconds)?.let { timeoutWarningKey = it }
             if (seconds == 0) {
                 timedOut = true
                 submitted = true
@@ -99,7 +113,7 @@ internal fun ExamSessionScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(locale.text("session.title"), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
-                    TextButton(onClick = onFinish) { Text(locale.text("zsr.finish")) }
+                    TextButton(onClick = onFinish, modifier = Modifier.heightIn(min = 48.dp)) { Text(locale.text("zsr.finish")) }
                 }
                 Text(exam.title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
                 if (exam.description.isNotBlank()) Text(exam.description)
@@ -119,6 +133,14 @@ internal fun ExamSessionScreen(
                 if (remainingSeconds >= 0 && !submitted) {
                     val timeLabel = String.format(Locale.ROOT, "%02d:%02d", remainingSeconds / 60, remainingSeconds % 60)
                     Text(locale.text("session.time_remaining").replace("{value}", timeLabel), style = MaterialTheme.typography.titleMedium)
+                }
+                timeoutWarningKey?.let { key ->
+                    Text(
+                        locale.text(key),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                    )
                 }
                 exam.questions.forEachIndexed { index, question ->
                     Card(Modifier.fillMaxWidth()) {
@@ -228,14 +250,14 @@ internal fun ExamSessionScreen(
                             }
                         }
                     }
-                    Button(onClick = onExit, modifier = Modifier.fillMaxWidth()) { Text(locale.text("session.close")) }
+                    Button(onClick = onExit, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(locale.text("session.close")) }
                 } else {
                     Button(
                         onClick = { showSubmitConfirmation = true },
                         enabled = exam.questions.isNotEmpty() && requiredUnanswered == 0,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                     ) { Text(if (requiredUnanswered == 0) locale.text("session.submit") else locale.text("session.required").replace("{value}", requiredUnanswered.toString())) }
-                    TextButton(onClick = onExit, modifier = Modifier.fillMaxWidth()) { Text(locale.text("session.exit")) }
+                    TextButton(onClick = onExit, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(locale.text("session.exit")) }
                 }
                 Spacer(Modifier.height(12.dp))
             }

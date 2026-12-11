@@ -33,6 +33,30 @@ class AppLanguageTest {
     }
 
     @Test
+    fun localizesAddressHelpAcrossAllLocales() {
+        assertEquals("Enter an HTTPS examination address. Plain HTTP is blocked.", AppLanguage.EN_US.text("home.address_help"))
+        assertEquals("Masukkan alamat ujian HTTPS. HTTP biasa diblokir.", AppLanguage.ID_ID.text("home.address_help"))
+        assertEquals("Masukkan alamat peperiksaan HTTPS. HTTP biasa disekat.", AppLanguage.MS_MY.text("home.address_help"))
+        for (locale in AppLanguage.entries) {
+            assertEquals(false, locale.text("home.address_help").isBlank())
+        }
+    }
+
+    @Test
+    fun localizesExamTimeoutWarningsAcrossAllLocales() {
+        assertEquals("Five minutes remaining. Finish and submit your work.", AppLanguage.EN_US.text("session.time_warning_5m"))
+        assertEquals("Tersisa lima menit. Selesaikan dan kirim pekerjaanmu.", AppLanguage.ID_ID.text("session.time_warning_5m"))
+        assertEquals("Baki lima minit. Selesaikan dan hantar kerja anda.", AppLanguage.MS_MY.text("session.time_warning_5m"))
+        assertEquals("One minute remaining. The exam will submit itself when time ends.", AppLanguage.EN_GB.text("session.time_warning_1m"))
+        assertEquals("Tersisa satu menit. Ujian akan terkirim otomatis saat waktu habis.", AppLanguage.ID_ID.text("session.time_warning_1m"))
+        for (locale in AppLanguage.entries) {
+            for (key in listOf("session.time_warning_5m", "session.time_warning_1m")) {
+                assertEquals(false, locale.text(key).isBlank())
+            }
+        }
+    }
+
+    @Test
     fun localizesSessionAndCreateImportSurfacesAcrossAllLocales() {
         assertEquals("Sesi Ujian ExambroDX", AppLanguage.ID_ID.text("session.title"))
         assertEquals("Sesi Peperiksaan ExambroDX", AppLanguage.MS_MY.text("session.title"))
