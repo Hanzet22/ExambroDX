@@ -113,7 +113,7 @@ internal fun ExamSessionScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(locale.text("session.title"), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
-                    TextButton(onClick = onFinish) { Text(locale.text("zsr.finish")) }
+                    TextButton(onClick = onFinish, modifier = Modifier.heightIn(min = 48.dp)) { Text(locale.text("zsr.finish")) }
                 }
                 Text(exam.title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
                 if (exam.description.isNotBlank()) Text(exam.description)

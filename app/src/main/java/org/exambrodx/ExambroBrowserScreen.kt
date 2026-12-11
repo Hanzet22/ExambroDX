@@ -437,7 +437,7 @@ private fun SettingsPage(
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(AppLanguage.fromTag(language).text("zsr.title"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
                 Text(AppLanguage.fromTag(language).text("zsr.help"))
-                Button(onClick = onZeroStateReset, modifier = Modifier.fillMaxWidth()) {
+                Button(onClick = onZeroStateReset, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                     Text(AppLanguage.fromTag(language).text("zsr.reset_data"))
                 }
             }
