@@ -78,14 +78,54 @@ class CrashRecoveryActivity : Activity() {
             .orEmpty()
     }.getOrDefault("")
 
-    private fun reportBody(logContent: String, maxChars: Int): String = buildString {
-        appendLine("ExambroDX crash report")
-        appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL}")
-        appendLine("Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
-        appendLine("App version: ${appVersion()}")
-        appendLine()
-        appendLine("---- Local diagnostic log tail ----")
-        appendLine(logContent.takeLast(maxChars))
+    private fun reportBody(logContent: String, maxChars: Int): String {
+        val lines = logContent.lineSequence().filter { it.isNotBlank() }.toList()
+        var start = maxOf(0, lines.size - INITIAL_LOG_LINES)
+        while (true) {
+            val json = renderReport(lines, start)
+            if (json.length <= maxChars || lines.size - start <= MIN_LOG_LINES) {
+                return json
+            }
+            start += maxOf(1, (lines.size - start) / 4)
+        }
+    }
+
+    private fun renderReport(lines: List<String>, start: Int): String {
+        val entries = org.json.JSONArray()
+        for (line in lines.subList(start, lines.size)) {
+            val match = LOG_ENTRY.matchEntire(line)
+            if (match == null) {
+                entries.put(org.json.JSONObject().put("raw", line))
+            } else {
+                entries.put(
+                    org.json.JSONObject()
+                        .put("timestamp", match.groupValues[1])
+                        .put("level", match.groupValues[2])
+                        .put("tag", match.groupValues[3].trim())
+                        .put("message", match.groupValues[4])
+                )
+            }
+        }
+        return org.json.JSONObject()
+            .put("reportType", "exambrodx-crash-report")
+            .put("generatedAt", java.time.Instant.now().toString())
+            .put("logTruncated", start > 0)
+            .put(
+                "app",
+                org.json.JSONObject()
+                    .put("version", appVersion())
+                    .put("packageName", packageName)
+            )
+            .put(
+                "device",
+                org.json.JSONObject()
+                    .put("manufacturer", Build.MANUFACTURER)
+                    .put("model", Build.MODEL)
+                    .put("androidRelease", Build.VERSION.RELEASE)
+                    .put("apiLevel", Build.VERSION.SDK_INT)
+            )
+            .put("diagnostics", entries)
+            .toString(2)
     }
 
     private fun sendCrashReportEmail() {
@@ -207,6 +247,9 @@ class CrashRecoveryActivity : Activity() {
         const val MAX_DISPLAY_CHARS = 48 * 1024
         const val MAX_EMAIL_BODY_CHARS = 3_500
         const val MAX_WHATSAPP_BODY_CHARS = 2_000
+        const val MIN_LOG_LINES = 5
+        const val INITIAL_LOG_LINES = 60
+        private val LOG_ENTRY = Regex("^(\\S+) (INFO|WARN|ERROR)/([^:]+): (.*)$")
         const val REPORT_RECIPIENT = "hypergarudatkj@gmail.com"
         const val WHATSAPP_PRIMARY_NUMBER = "6285272995674"
         const val WHATSAPP_BACKUP_NUMBER = "6281927278410"

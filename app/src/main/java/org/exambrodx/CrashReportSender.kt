@@ -7,11 +7,15 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.widget.Toast
+import java.time.Instant
+import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * User-initiated crash report delivery to the developer. Email opens the
  * device mail client with a prefilled report; WhatsApp opens a chat via a
- * wa.me deep link. No report leaves the device until the user sends it;
+ * wa.me deep link. The report payload is pretty-printed JSON built from the
+ * local diagnostic log; nothing leaves the device until the user sends it.
  * ExambroDX holds no SMTP credentials and runs no cloud service.
  */
 internal object CrashReportSender {
@@ -20,6 +24,9 @@ internal object CrashReportSender {
     private const val WHATSAPP_BACKUP = "6281927278410"
     private const val MAX_EMAIL_BODY_CHARS = 3_500
     private const val MAX_WHATSAPP_BODY_CHARS = 2_000
+    private const val MIN_LOG_LINES = 5
+    private const val INITIAL_LOG_LINES = 60
+    private val LOG_ENTRY = Regex("^(\\S+) (INFO|WARN|ERROR)/([^:]+): (.*)$")
 
     val whatsappTargets: List<Pair<String, String>> = listOf(
         "WhatsApp primary (+62 852-7299-5674)" to WHATSAPP_PRIMARY,
@@ -27,18 +34,11 @@ internal object CrashReportSender {
     )
 
     fun sendEmail(context: Context, logContent: String) {
-        val subject = "ExambroDX crash report (${appVersion(context)})"
-        val body = buildString {
-            appendLine(header(context))
-            appendLine()
-            appendLine("---- Local diagnostic log tail ----")
-            appendLine(logContent.takeLast(MAX_EMAIL_BODY_CHARS))
-        }
         val intent = Intent(Intent.ACTION_SENDTO).apply {
             data = Uri.parse("mailto:").buildUpon()
                 .appendQueryParameter("to", RECIPIENT_EMAIL)
-                .appendQueryParameter("subject", subject)
-                .appendQueryParameter("body", body)
+                .appendQueryParameter("subject", "ExambroDX crash report (${appVersion(context)})")
+                .appendQueryParameter("body", buildReportJson(context, logContent, MAX_EMAIL_BODY_CHARS))
                 .build()
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
@@ -54,14 +54,9 @@ internal object CrashReportSender {
     }
 
     fun sendWhatsApp(context: Context, logContent: String, whatsappNumber: String) {
-        val body = buildString {
-            appendLine(header(context))
-            appendLine()
-            appendLine("---- Local diagnostic log tail ----")
-            appendLine(logContent.takeLast(MAX_WHATSAPP_BODY_CHARS))
-        }
         val intent = Intent(Intent.ACTION_VIEW).apply {
-            data = Uri.parse("https://wa.me/$whatsappNumber?text=${Uri.encode(body)}")
+            data = Uri.parse("https://wa.me/$whatsappNumber?text=" +
+                Uri.encode(buildReportJson(context, logContent, MAX_WHATSAPP_BODY_CHARS)))
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         try {
@@ -75,11 +70,54 @@ internal object CrashReportSender {
         }
     }
 
-    private fun header(context: Context): String = buildString {
-        appendLine("ExambroDX crash report")
-        appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL}")
-        appendLine("Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
-        append("App version: ${appVersion(context)}")
+    private fun buildReportJson(context: Context, logContent: String, maxBodyChars: Int): String {
+        val lines = logContent.lineSequence().filter { it.isNotBlank() }.toList()
+        var start = maxOf(0, lines.size - INITIAL_LOG_LINES)
+        while (true) {
+            val json = renderReport(context, lines, start)
+            if (json.length <= maxBodyChars || lines.size - start <= MIN_LOG_LINES) {
+                return json
+            }
+            start += maxOf(1, (lines.size - start) / 4)
+        }
+    }
+
+    private fun renderReport(context: Context, lines: List<String>, start: Int): String {
+        val entries = JSONArray()
+        for (line in lines.subList(start, lines.size)) {
+            val match = LOG_ENTRY.matchEntire(line)
+            if (match == null) {
+                entries.put(JSONObject().put("raw", line))
+            } else {
+                entries.put(
+                    JSONObject()
+                        .put("timestamp", match.groupValues[1])
+                        .put("level", match.groupValues[2])
+                        .put("tag", match.groupValues[3].trim())
+                        .put("message", match.groupValues[4])
+                )
+            }
+        }
+        return JSONObject()
+            .put("reportType", "exambrodx-crash-report")
+            .put("generatedAt", Instant.now().toString())
+            .put("logTruncated", start > 0)
+            .put(
+                "app",
+                JSONObject()
+                    .put("version", appVersion(context))
+                    .put("packageName", context.packageName)
+            )
+            .put(
+                "device",
+                JSONObject()
+                    .put("manufacturer", Build.MANUFACTURER)
+                    .put("model", Build.MODEL)
+                    .put("androidRelease", Build.VERSION.RELEASE)
+                    .put("apiLevel", Build.VERSION.SDK_INT)
+            )
+            .put("diagnostics", entries)
+            .toString(2)
     }
 
     @Suppress("DEPRECATION")
