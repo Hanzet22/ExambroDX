@@ -37,7 +37,8 @@ data class EdxExamDocument(
     val description: String = "",
     val instructions: String = "",
     val durationSeconds: Int? = null,
-    val questions: List<EdxQuestion> = emptyList()
+    val questions: List<EdxQuestion> = emptyList(),
+    val zsrSecret: String = ""
 ) {
     fun validate(allowDraft: Boolean = true) {
         require(title.isNotBlank() && title.length <= 120) { "Exam title must be 1–120 characters." }
@@ -45,6 +46,9 @@ data class EdxExamDocument(
         require(instructions.length <= 5_000) { "Exam instructions are too long." }
         require(durationSeconds == null || durationSeconds in 60..86_400) {
             "Exam duration must be between 60 seconds and 24 hours."
+        }
+        require(zsrSecret.isEmpty() || ZSR_SECRET_PATTERN.matches(zsrSecret)) {
+            "The ZSR secret must be 16-128 letters, digits or +/= _ - characters when present."
         }
         require(questions.size <= MAX_QUESTIONS) { "An EDX exam can contain at most $MAX_QUESTIONS questions." }
         require(allowDraft || questions.isNotEmpty()) { "The exam needs at least one question before it can start." }
@@ -119,6 +123,7 @@ data class EdxExamDocument(
     companion object {
         private const val MAX_QUESTIONS = 100
         private val ID_PATTERN = Regex("[A-Za-z0-9_-]{1,64}")
+        private val ZSR_SECRET_PATTERN = Regex("[A-Za-z0-9+/=_-]{16,128}")
         private val FORMAT = Json {
             ignoreUnknownKeys = false
             explicitNulls = false

@@ -18,6 +18,8 @@ The application does not request broad storage permissions. URI access is limite
 
 The native **Clear website data** action requires explicit confirmation and clears WebView cookies, cache, history, form data, SSL preferences, and Web Storage. This may sign the user out of external exam websites. The local exact-host allowlist and ExambroDX preferences are retained. The operation is local to the device.
 
+For a full reset that matches a freshly downloaded install (not just browser data), see `ZSR_RESET.md` (EDX Zero-State Reset).
+
 ## Security boundaries
 
 - HTTPS and exact-host policy remain required for top-level navigation.
