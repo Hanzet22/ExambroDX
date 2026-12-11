@@ -42,6 +42,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.progressBarRangeInfo
@@ -209,7 +210,7 @@ private fun HomePage(
                 Column(Modifier.fillMaxWidth().padding(18.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("✓", style = MaterialTheme.typography.displayMedium,
+                    Text("✓", style = MaterialTheme.typography.displayMedium, modifier = Modifier.clearAndSetSemantics { },
                         color = MaterialTheme.colorScheme.primary)
                     Text("ExambroDX", style = MaterialTheme.typography.headlineMedium)
                     Text(locale.text("intro.tagline"), style = MaterialTheme.typography.bodySmall,
@@ -409,7 +410,7 @@ private fun SettingsPage(
                 Button(onClick = onPinApp, modifier = Modifier.fillMaxWidth()) {
                     Text(AppLanguage.fromTag(language).text("settings.request_screen_pinning"))
                 }
-                TextButton(onClick = onOpenDiagnosticLogs) {
+                TextButton(onClick = onOpenDiagnosticLogs, modifier = Modifier.heightIn(min = 48.dp)) {
                     Text(AppLanguage.fromTag(language).text("settings.open_local_logs"))
                 }
             }
@@ -437,7 +438,7 @@ private fun SettingsPage(
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(AppLanguage.fromTag(language).text("settings.diagnostics"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
                     Text(AppLanguage.fromTag(language).text("settings.diagnostics_help"))
-                    TextButton(onClick = onOpenFlutterTools) { Text(AppLanguage.fromTag(language).text("settings.open_diagnostics")) }
+                    TextButton(onClick = onOpenFlutterTools, modifier = Modifier.heightIn(min = 48.dp)) { Text(AppLanguage.fromTag(language).text("settings.open_diagnostics")) }
                 }
             }
         }
@@ -544,7 +545,7 @@ private fun UserAgentPage(current: String, onApply: (String) -> Unit, language: 
                     "Safari iPhone" to "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1"
                 )
                 presets.forEachIndexed { index, preset ->
-                    TextButton(onClick = { draft = preset.second }, modifier = Modifier.fillMaxWidth()) {
+                    TextButton(onClick = { draft = preset.second }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                         Column(Modifier.fillMaxWidth()) {
                             Text("${index + 1}. ${preset.first}", style = MaterialTheme.typography.titleSmall)
                             Text(if (preset.second.isBlank()) AppLanguage.fromTag(language).text("ua.webview_default") else preset.second.take(88) + "…",

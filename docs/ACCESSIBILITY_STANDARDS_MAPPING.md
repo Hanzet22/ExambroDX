@@ -19,10 +19,10 @@ This document maps each governing clause to its implementation and verification.
 
 | Clause | Requirement | Implementation | Verification |
 |---|---|---|---|
-| 1.3.1 / 11.3.1.1 | Info and relationships | Semantic headings on every screen; Material3 roles for controls | `semantics { heading() }` on Home, Settings, UA, Create/Import, Requirements, About, Session title/exam title |
+| 1.3.1 / 11.3.1.1 | Info and relationships | Semantic headings on every screen; decorative graphics (intro checkmark) removed from the accessibility tree; Material3 roles for controls | `semantics { heading() }` on Home, Settings, UA, Create/Import, Requirements, About, Session title/exam title/question prompts; `clearAndSetSemantics` on decorations |
 | 1.3.2 / 11.3.1.2 | Meaningful sequence | Compose declaration order matches task order | TalkBack traversal |
 | 1.4.1 / 11.3.1.3 | Use of color | Status, errors, and required answers always carry text | Status line, question counters |
-| 1.4.3 / 11.3.2.1 | Contrast 4.5:1 | Four appearance profiles; `AccessibilityContrast` calculator + unit tests; High Contrast profile | `AccessibilityContrastTest` in CI |
+| 1.4.3 / 11.3.2.1 | Contrast 4.5:1 | Seven explicit color schemes; `AppearanceContrastTest` asserts every foreground/background pair (background, surface, surfaceVariant, primary, primaryContainer, secondary, error) meets 4.5:1 in CI; High Contrast profile strengthens both themes | `AppearanceContrastTest` + `AccessibilityContrastTest` in CI |
 | 1.4.4 / 11.3.2.2 | Text resize 200% | All text uses `sp` via Material typography; scrollable columns; no fixed-height text containers | Font-scale matrix (see §4) |
 | 1.4.10 / 11.3.2.4 | Reflow | Vertical scroll on all screens; `fillMaxWidth` layouts; no horizontal-scroll-only content | Orientation + narrow-screen review |
 | 1.4.11 / 11.3.2.5 | Non-text contrast 3:1 | High Contrast profile strengthens controls and focus states | Theme review + contrast tests |
@@ -35,7 +35,7 @@ This document maps each governing clause to its implementation and verification.
 | 2.2.1 / 11.2.4.1 | Timing adjustable | Exam timer warns politely at five minutes and one minute before auto-submit (`examTimeoutWarningKey`); the time itself is proctor-controlled exam data | `ExamTimeoutWarningTest` + AppLanguage tests |
 | 2.3.1 / 2.3.3 | Animation from interactions | Intro card transitions are suppressed entirely when the system animator scale is 0 (`reducedMotion`) | Enable "Remove animations" / set Developer-options scales to 0 |
 | 2.4.6 / 2.4.7 | Headings and labels; focus visible | Headings everywhere; M3 default focus indicators; High Contrast strengthens them | Keyboard traversal |
-| 2.5.8 / 11.2.5.8 | Target size minimum | Action buttons request ≥48–52 dp; M3 interactive components carry ≥48 dp touch targets | Layout inspection; buttons use `heightIn(min = 48.dp)` |
+| 2.5.8 / 11.2.5.8 | Target size minimum | Action buttons request ≥48–52 dp, including settings/UA text buttons; M3 interactive components carry ≥48 dp touch targets | Layout inspection; buttons use `heightIn(min = 48.dp)` |
 | — | No drag-only interactions | None exist | Code review |
 
 ### Understandable
